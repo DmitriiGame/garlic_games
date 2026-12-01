@@ -20,7 +20,6 @@ var story: Label
 var mob_card: Control
 var animating := false
 var photo: TextureRect
-var hero_figure: TextureRect
 var card_scene: TextureRect
 var scene_bg: TextureRect
 var card_name: Label
@@ -30,7 +29,6 @@ var hero_label: Label
 var shield_label: Label
 var enemy_name: Label
 var enemy_fill: ColorRect
-var enemy_portrait: TextureRect
 var intent: Label
 var energy_segs: Array = []
 var energy_label: Label
@@ -150,33 +148,15 @@ func _story_card() -> Control:
 	card_blur.set_shader_parameter("blur_px", 1.6)
 	card_scene.material = card_blur
 	art.add_child(card_scene)
-	photo.anchor_left = 0.46
-	photo.anchor_right = 1.0
-	photo.anchor_top = 0.0
-	photo.anchor_bottom = 1.0
-	photo.offset_left = 0
-	photo.offset_top = 0
-	photo.offset_right = 0
-	photo.offset_bottom = 0
+	photo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	photo.offset_left = 8
+	photo.offset_top = 8
+	photo.offset_right = -8
+	photo.offset_bottom = -40
 	art.add_child(photo)
-	hero_figure = TextureRect.new()
-	hero_figure.anchor_left = 0.0
-	hero_figure.anchor_right = 0.52
-	hero_figure.anchor_top = 0.0
-	hero_figure.anchor_bottom = 1.0
-	hero_figure.offset_left = 2
-	hero_figure.offset_top = 4
-	hero_figure.offset_right = 0
-	hero_figure.offset_bottom = -4
-	hero_figure.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	hero_figure.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	hero_figure.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hero_figure.texture = load("res://art/ui/hero_fight.png")
-	hero_figure.material = _figure_mat()
-	art.add_child(hero_figure)
 	var name_strip := Panel.new()
 	name_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	name_strip.anchor_left = 0.48
+	name_strip.anchor_left = 0.0
 	name_strip.anchor_right = 1.0
 	name_strip.anchor_top = 1.0
 	name_strip.anchor_bottom = 1.0
@@ -330,12 +310,6 @@ func _hero_row() -> Control:
 func _enemy_row() -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
-	enemy_portrait = TextureRect.new()
-	enemy_portrait.custom_minimum_size = Vector2(64, 64)
-	enemy_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	enemy_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	enemy_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(enemy_portrait)
 	var col := VBoxContainer.new()
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_theme_constant_override("separation", 4)
@@ -492,8 +466,6 @@ func refresh() -> void:
 		extra = " +%d" % int(fight.minion_hp)
 	enemy_name.text = "Враг: %d/%d%s" % [int(fight.enemy["hp"]), enemy_max, extra]
 	_set_fill(enemy_fill, float(int(fight.enemy["hp"])) / float(enemy_max))
-	var portrait := "%s_%s" % [str(fight.enemy.get("id", "")), str(fight.enemy.get("subtype", "a"))]
-	enemy_portrait.texture = _portrait(portrait)
 	intent.text = "задумано: %s" % str(fight.enemy.get("intent", ""))
 	var energy := int(fight.energy)
 	energy_label.text = "%d/10" % energy
