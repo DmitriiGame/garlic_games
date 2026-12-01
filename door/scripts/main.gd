@@ -1246,26 +1246,24 @@ func _on_choice(which: String) -> void:
 	var reveal: Dictionary = Game.choose(which)
 	if OS.is_debug_build() and OS.has_feature("web"):
 		JavaScriptBridge.eval("window.DOOR_EVENT=%s;" % var_to_str("%s battle=%s" % [str(reveal.get("event_id", "")), str(reveal.get("battle", false))]), true)
-	if bool(reveal.get("battle", false)):
-		if not Game.tutorial_match3:
-			_show_tutorial("match3", func() -> void:
-				screens.battle.call("refresh")
-				_show_screen(screens.battle)
-			)
-			return
-		screens.battle.call("refresh")
-		_show_screen(screens.battle)
-		return
 	_show_reveal(reveal)
 
 
 func _on_battle_done(won: bool) -> void:
 	var reveal: Dictionary = Game.finish_battle(won)
+	if bool(reveal.get("dead", false)):
+		_show_end()
+		return
 	_show_reveal(reveal)
 
 
 func _show_reveal(reveal: Dictionary) -> void:
-	_type_into(reveal_text, Game.shown_outcome(reveal))
+	var body := Game.shown_outcome(reveal)
+	if bool(reveal.get("battle_gate", false)):
+		var lead := Game.shown_lead(reveal)
+		if lead != "":
+			body += "\n\n" + lead
+	_type_into(reveal_text, body)
 	var notes: Array = reveal.get("notes", [])
 	reveal_notes.text = "\n".join(notes)
 	for child in delta_box.get_children():
@@ -1293,7 +1291,10 @@ func _show_reveal(reveal: Dictionary) -> void:
 		reveal_stamp.visible = highlight
 	var bad := bool(reveal.get("bad", false)) or bool(reveal.get("dead", false))
 	_soft_reaction(bad)
-	if bool(reveal.get("dead", false)):
+	if bool(reveal.get("battle_gate", false)):
+		next_button.text = Game.L("to_fight")
+		Sfx.play("ui/bad", -6.0)
+	elif bool(reveal.get("dead", false)):
 		next_button.text = Game.L("the_end")
 		Sfx.play("ui/bad", -2.0)
 	elif bool(reveal.get("won", false)):
@@ -1311,11 +1312,26 @@ func _show_reveal(reveal: Dictionary) -> void:
 	_show_screen(screens.reveal)
 
 
+func _enter_battle() -> void:
+	Game.begin_battle()
+	if not Game.tutorial_match3:
+		_show_tutorial("match3", func() -> void:
+			screens.battle.call("refresh")
+			_show_screen(screens.battle)
+		)
+		return
+	screens.battle.call("refresh")
+	_show_screen(screens.battle)
+
+
 func _on_next() -> void:
 	if current != screens.reveal:
 		return
 	Sfx.note_input()
 	Sfx.play("ui/tap", -8.0)
+	if Game.battle_gate:
+		_enter_battle()
+		return
 	if Game.run_over:
 		_show_end()
 	elif Game.chapter_break:
@@ -1496,6 +1512,9 @@ func _maybe_debug_fight() -> bool:
 	_apply_chrome()
 	if screens.has("battle"):
 		screens.battle.call("apply_locale")
+	if href.find("trans=1") >= 0:
+		_debug_transition()
+		return true
 	if href.find("offer=1") >= 0:
 		_debug_offer()
 		return true
@@ -1530,16 +1549,34 @@ func _debug_fight() -> void:
 	Game.run_effects.clear()
 	Game.day = 8
 	Game.chapter = 1
-	Game._battle_pack = {"spec": {"reward": {"ammo": 2, "health": 1}, "weapon": "crowbar", "enemy": "zombie_dog"}}
+	Game._battle_pack = {"spec": {"reward": {"ammo": 2, "health": 1}, "enemy": "zombie_dog", "blurb": "На площадке Колина дворняга — уже не живая."}}
 	Game.battle = preload("res://scripts/battle.gd").new()
 	Game.battle.start(Game, {"enemy": "zombie_dog", "subtype": "a"})
-	Game.battle.energy = 4
-	Game.battle.lure = 4
+	Game.battle.energy = 3
+	Game.battle.lure = 0
 	screens.battle.call("apply_locale")
 	screens.battle.call("refresh")
 	_show_screen(screens.battle)
-	if href.find("hit=1") >= 0:
+	if href.find("brief=1") >= 0:
+		screens.battle.call("pose_win_brief")
+	elif href.find("hit=1") >= 0:
 		screens.battle.call("pose_enemy_hit")
+
+
+func _debug_transition() -> void:
+	Game.tutorial_story = true
+	Game.tutorial_match3 = true
+	Game.start_run(4)
+	Game.lang = "ru"
+	Game._apply_lang_meta()
+	Game.tutorial_story = true
+	Game.loadout_done = true
+	if Game.by_id.has("dog_whimper"):
+		Game.pending = Game.by_id["dog_whimper"]
+	var reveal: Dictionary = Game.choose("a")
+	_apply_chrome()
+	_show_reveal(reveal)
+	_skip_type()
 
 
 func _debug_offer() -> void:

@@ -96,6 +96,7 @@ func player_swap(r1: int, c1: int, r2: int, c2: int) -> bool:
 		return false
 	pops.clear()
 	swapped = true
+	stat_turns += 1
 	if game.battle_hints < 3:
 		game.battle_hints += 1
 		game._save_meta()
@@ -219,6 +220,8 @@ func _award(run: Dictionary) -> void:
 	var type := str(run.get("type", ""))
 	var n := int(run.get("n", 0))
 	var combo := int(run.get("combo", 1))
+	if combo > stat_combo:
+		stat_combo = combo
 	if type == "_shuffle" or n <= 0:
 		log_line = "Поле перемешалось."
 		return
@@ -326,6 +329,7 @@ func _weapon_damage(tier: int) -> int:
 
 
 func _hurt_enemy(amount: int) -> void:
+	stat_dealt += amount
 	var left := amount
 	var pierce := bool(enemy.get("pierce_next", false))
 	enemy["pierce_next"] = false
@@ -354,6 +358,12 @@ func _ensure_board() -> void:
 
 
 var hero_hit: Dictionary = {}
+var stat_dealt := 0
+var stat_taken := 0
+var stat_healed := 0
+var stat_blocked := 0
+var stat_turns := 0
+var stat_combo := 0
 var block_next := false
 var pill_cut := 0
 var quiet_effects := false
@@ -421,8 +431,12 @@ func _hurt_hero(amount: int) -> void:
 		shield -= absorbed
 		left -= absorbed
 	hp = maxi(0, hp - left)
-	hero_hit["absorbed"] = int(hero_hit.get("absorbed", 0)) + (shield_before - shield)
-	hero_hit["hurt"] = int(hero_hit.get("hurt", 0)) + (hp_before - hp)
+	var soaked := shield_before - shield
+	var lost := hp_before - hp
+	hero_hit["absorbed"] = int(hero_hit.get("absorbed", 0)) + soaked
+	hero_hit["hurt"] = int(hero_hit.get("hurt", 0)) + lost
+	stat_blocked += soaked
+	stat_taken += lost
 	if left > 0 and not quiet_effects:
 		var species := str(enemy.get("id", ""))
 		if species == "cockroach":
@@ -444,7 +458,9 @@ func _heal(amount: int, capped: bool) -> void:
 		heal_used += healed
 		shield += grant - healed
 		grant = healed
+	var before_hp := hp
 	hp = mini(hero_max(), hp + grant)
+	stat_healed += hp - before_hp
 	game.stats["health"] = hp
 
 

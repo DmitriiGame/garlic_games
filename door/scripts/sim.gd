@@ -212,6 +212,8 @@ func _play(game: Node, policy: String, seed: int) -> Dictionary:
 		var which := _pick_choice(game, policy)
 		var before := int(game.chapter)
 		game.choose(which)
+		if game.battle_gate:
+			game.begin_battle()
 		if game.awaiting_battle and game.battle:
 			var battle_won: bool = game.battle.autoplay()
 			game.finish_battle(battle_won)

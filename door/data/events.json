@@ -312,7 +312,15 @@
 				},
 				"set_flags": [
 					"has_dog"
-				]
+				],
+				"battle": {
+					"enemy": "cockroach",
+					"reward": {
+						"food": 1
+					},
+					"blurb": "В открытую дверь вбежал таракан."
+				},
+				"lead": "Вы впустили Барбоса, но в открытую дверь вбежал таракан."
 			},
 			"b": {
 				"label": "Прогнать",
@@ -331,13 +339,7 @@
 				"max_day": 10,
 				"chapter": 1
 			},
-			"chapter": 1,
-			"battle": {
-				"enemy": "cockroach",
-				"reward": {
-					"food": 1
-				}
-			}
+			"chapter": 1
 		},
 		{
 			"id": "dog_warns",
@@ -603,7 +605,15 @@
 						"death_title": "Сладкий подвал",
 						"death_line": "Ты спустился на звон ложки. Ложка была не одна."
 					}
-				]
+				],
+				"battle": {
+					"enemy": "rat",
+					"reward": {
+						"food": 2
+					},
+					"blurb": "В подвале на тушёнку сидит крыса."
+				},
+				"lead": "На банке «Главпродукт» уже сидит крыса. Она не собирается уступать."
 			},
 			"b": {
 				"label": "Заколотить люк",
@@ -622,14 +632,7 @@
 				"max_day": 12,
 				"chapter": 1
 			},
-			"chapter": 1,
-			"battle": {
-				"enemy": "rat",
-				"weapon": "pan",
-				"reward": {
-					"food": 2
-				}
-			}
+			"chapter": 1
 		},
 		{
 			"id": "basement_smell",
@@ -680,7 +683,15 @@
 				},
 				"set_flags": [
 					"has_radio"
-				]
+				],
+				"battle": {
+					"enemy": "rat",
+					"reward": {
+						"sanity": 1
+					},
+					"blurb": "Из ящика под раковиной вылезла крыса."
+				},
+				"lead": "Пока вы доставали «ВЭФ», из ящика под раковиной вылезла крыса."
 			},
 			"b": {
 				"label": "Разобрать",
@@ -690,7 +701,15 @@
 				},
 				"set_flags": [
 					"radio_parts"
-				]
+				],
+				"battle": {
+					"enemy": "rat",
+					"reward": {
+						"sanity": 1
+					},
+					"blurb": "Из ящика под раковиной вылезла крыса."
+				},
+				"lead": "Пока вы доставали «ВЭФ», из ящика под раковиной вылезла крыса."
 			},
 			"once": true,
 			"weight": 2,
@@ -699,13 +718,7 @@
 				"max_day": 14,
 				"chapter": 1
 			},
-			"chapter": 1,
-			"battle": {
-				"enemy": "pigeon",
-				"reward": {
-					"sanity": 1
-				}
-			}
+			"chapter": 1
 		},
 		{
 			"id": "radio_name",
@@ -805,7 +818,15 @@
 				},
 				"set_flags": [
 					"window_watcher"
-				]
+				],
+				"battle": {
+					"enemy": "pigeon",
+					"reward": {
+						"sanity": 1
+					},
+					"blurb": "В кухню врывается голубь."
+				},
+				"lead": "Стекло не выдержало. В кухню врывается голубь."
 			},
 			"once": true,
 			"weight": 2,
@@ -813,13 +834,7 @@
 				"max_day": 12,
 				"chapter": 1
 			},
-			"chapter": 1,
-			"battle": {
-				"enemy": "pigeon",
-				"reward": {
-					"sanity": 1
-				}
-			}
+			"chapter": 1
 		},
 		{
 			"id": "window_fingers",
@@ -875,7 +890,15 @@
 				},
 				"set_flags": [
 					"has_kid"
-				]
+				],
+				"battle": {
+					"enemy": "rat",
+					"reward": {
+						"food": 1
+					},
+					"blurb": "Вместе с Митей в квартиру забежала крыса."
+				},
+				"lead": "Вместе с мокрыми кроссовками в квартиру забегает крыса."
 			},
 			"b": {
 				"label": "Не открывать",
@@ -894,13 +917,7 @@
 				"max_day": 16,
 				"chapter": 1
 			},
-			"chapter": 1,
-			"battle": {
-				"enemy": "rat",
-				"reward": {
-					"food": 1
-				}
-			}
+			"chapter": 1
 		},
 		{
 			"id": "kid_fever",
@@ -996,7 +1013,15 @@
 				},
 				"set_flags": [
 					"mirror_broken"
-				]
+				],
+				"battle": {
+					"enemy": "rat",
+					"reward": {
+						"sanity": 1
+					},
+					"blurb": "Из-за шкафчика выскочила крыса."
+				},
+				"lead": "Из-за шкафчика, когда зеркало сыпется в раковину, выскакивает крыса."
 			},
 			"b": {
 				"label": "Досмотреть",
@@ -1015,13 +1040,7 @@
 				"max_day": 20,
 				"chapter": 1
 			},
-			"chapter": 1,
-			"battle": {
-				"enemy": "rat",
-				"reward": {
-					"sanity": 1
-				}
-			}
+			"chapter": 1
 		},
 		{
 			"id": "mirror_day",
@@ -1088,7 +1107,15 @@
 				},
 				"set_flags": [
 					"cult_debt"
-				]
+				],
+				"battle": {
+					"enemy": "small_zombie",
+					"reward": {
+						"food": 2
+					},
+					"blurb": "Вместе с тушёнкой в дверь вошёл «хорист»."
+				},
+				"lead": "За плечом у Зины «хорист» в халате уже не поёт. Он входит следом за банкой."
 			},
 			"b": {
 				"label": "Послать хор",
@@ -1107,13 +1134,7 @@
 				"max_day": 24,
 				"chapter": 1
 			},
-			"chapter": 1,
-			"battle": {
-				"enemy": "small_zombie",
-				"reward": {
-					"food": 2
-				}
-			}
+			"chapter": 1
 		},
 		{
 			"id": "cult_due",
@@ -1182,7 +1203,16 @@
 					"set_flags": [
 						"believed_soldier"
 					]
-				}
+				},
+				"battle": {
+					"enemy": "zombie_dog",
+					"reward": {
+						"ammo": 2,
+						"health": 1
+					},
+					"blurb": "На площадке Колина дворняга — уже не живая."
+				},
+				"lead": "На площадке Колина «служебная» дворняга. Живой она уже не выглядит."
 			},
 			"b": {
 				"label": "Не пускать",
@@ -1201,15 +1231,7 @@
 				"max_day": 20,
 				"chapter": 1
 			},
-			"chapter": 1,
-			"battle": {
-				"enemy": "zombie_dog",
-				"reward": {
-					"ammo": 2,
-					"health": 1
-				},
-				"weapon": "crowbar"
-			}
+			"chapter": 1
 		},
 		{
 			"id": "evac_lie",
@@ -1257,7 +1279,15 @@
 				},
 				"set_flags": [
 					"warned_27"
-				]
+				],
+				"battle": {
+					"enemy": "cockroach",
+					"reward": {
+						"food": 1
+					},
+					"blurb": "Вместе с письмом под дверь пролез таракан."
+				},
+				"lead": "Вместе с письмом под дверь пролез таракан."
 			},
 			"b": {
 				"label": "Сжечь на плите",
@@ -1267,7 +1297,15 @@
 				},
 				"set_flags": [
 					"warned_27"
-				]
+				],
+				"battle": {
+					"enemy": "cockroach",
+					"reward": {
+						"food": 1
+					},
+					"blurb": "Вместе с письмом под дверь пролез таракан."
+				},
+				"lead": "Вместе с письмом под дверь пролез таракан."
 			},
 			"once": true,
 			"weight": 1,
@@ -1276,13 +1314,7 @@
 				"max_day": 26,
 				"chapter": 1
 			},
-			"chapter": 1,
-			"battle": {
-				"enemy": "cockroach",
-				"reward": {
-					"food": 1
-				}
-			}
+			"chapter": 1
 		},
 		{
 			"id": "day27",
@@ -1318,7 +1350,16 @@
 						"death_title": "Сам себе не друг",
 						"death_line": "Двадцать седьмой. Ты предупреждал. Ты не послушал."
 					}
-				]
+				],
+				"battle": {
+					"enemy": "zombie_dog",
+					"reward": {
+						"ammo": 1,
+						"health": 1
+					},
+					"blurb": "За дверью скребётся уже не живая дворняга."
+				},
+				"lead": "За дверью скребётся дворняга. Дворняга давно не живая."
 			},
 			"once": true,
 			"weight": 80,
@@ -1331,14 +1372,7 @@
 				],
 				"chapter": 1
 			},
-			"chapter": 1,
-			"battle": {
-				"enemy": "zombie_dog",
-				"reward": {
-					"ammo": 1,
-					"health": 1
-				}
-			}
+			"chapter": 1
 		},
 		{
 			"id": "cat_food",
@@ -1436,7 +1470,16 @@
 				},
 				"set_flags": [
 					"seen_horde"
-				]
+				],
+				"battle": {
+					"enemy": "small_zombie",
+					"reward": {
+						"ammo": 1,
+						"health": 1
+					},
+					"blurb": "Один из толпы поднялся на площадку."
+				},
+				"lead": "Один из толпы замечает щель и поднимается на площадку."
 			},
 			"once": true,
 			"weight": 2,
@@ -1445,14 +1488,7 @@
 				"max_day": 28,
 				"chapter": 1
 			},
-			"chapter": 1,
-			"battle": {
-				"enemy": "small_zombie",
-				"reward": {
-					"ammo": 1,
-					"health": 1
-				}
-			}
+			"chapter": 1
 		},
 		{
 			"id": "quiet",
@@ -1636,13 +1672,7 @@
 				"max_day": 9,
 				"chapter": 1
 			},
-			"chapter": 1,
-			"battle": {
-				"enemy": "cockroach",
-				"reward": {
-					"ammo": 1
-				}
-			}
+			"chapter": 1
 		},
 		{
 			"id": "mailbox_rounds",
@@ -1819,7 +1849,16 @@
 					"effects": {
 						"sanity": -1
 					}
-				}
+				},
+				"battle": {
+					"enemy": "small_zombie",
+					"reward": {
+						"food": 1,
+						"health": 1
+					},
+					"blurb": "На лестнице остался один: выстрелов он не боится."
+				},
+				"lead": "Толпа шарахается, но на лестнице уже стоит один — выстрелов он не боится."
 			},
 			"b": {
 				"label": "Лечь и не дышать",
@@ -1835,14 +1874,7 @@
 				"max_day": 26,
 				"chapter": 1
 			},
-			"chapter": 1,
-			"battle": {
-				"enemy": "small_zombie",
-				"reward": {
-					"food": 1,
-					"health": 1
-				}
-			}
+			"chapter": 1
 		},
 		{
 			"id": "window_scare",
@@ -2051,7 +2083,17 @@
 				},
 				"set_flags": [
 					"left_flat"
-				]
+				],
+				"battle": {
+					"enemy": "uber_cop",
+					"reward": {
+						"ammo": 2,
+						"food": 2,
+						"health": 1
+					},
+					"blurb": "На площадке стоит участковый. Живым он так уже не стоит."
+				},
+				"lead": "На площадке стоит участковый. Живым он так уже не стоит."
 			},
 			"b": {
 				"label": "Бросить лишнее",
@@ -2062,18 +2104,19 @@
 				},
 				"set_flags": [
 					"left_flat"
-				]
-			},
-			"priority": true,
-			"battle": {
-				"enemy": "uber_cop",
-				"reward": {
-					"ammo": 2,
-					"food": 2,
-					"health": 1
+				],
+				"battle": {
+					"enemy": "uber_cop",
+					"reward": {
+						"ammo": 2,
+						"food": 2,
+						"health": 1
+					},
+					"blurb": "На площадке стоит участковый. Живым он так уже не стоит."
 				},
-				"weapon": "rifle"
-			}
+				"lead": "На площадке стоит участковый. Живым он так уже не стоит."
+			},
+			"priority": true
 		},
 		{
 			"id": "courier_cod",

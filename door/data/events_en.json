@@ -131,7 +131,9 @@
   "a_label": "Let Barbos in",
   "a_text": "Barbos lays his head on your sneaker and gives back the slipper that was yours anyway. The place is at once more cramped, and warmer.",
   "b_label": "Drive him off",
-  "b_text": "A collar stays on the landing, tagged \"don't open for the even ones.\""
+  "b_text": "A collar stays on the landing, tagged \"don't open for the even ones.\"",
+  "a_lead": "You let Barbos in, but a cockroach ran in through the open door.",
+  "a_blurb": "A cockroach ran in through the open door."
  },
  "dog_warns": {
   "setup": "Barbos growls a minute before the knock. The knock is even, like a metronome, without Semyonych's wheeze. The dog backs toward the bathroom and does not take his eyes off the peephole.",
@@ -173,7 +175,9 @@
   "a_label": "Go down with the flashlight",
   "a_text": "The flashlight takes you down twelve steps.",
   "b_label": "Board up the hatch",
-  "b_text": "You spend a board from the overhead cupboard and two nails. The silence becomes official, like a notice from the housing office."
+  "b_text": "You spend a board from the overhead cupboard and two nails. The silence becomes official, like a notice from the housing office.",
+  "a_lead": "A rat is already on the tinned meat. It is not giving it up.",
+  "a_blurb": "A rat is sitting on the stew in the basement."
  },
  "basement_smell": {
   "setup": "The smell climbs out of the hatch by itself, uninvited. The basement remembers a recipe in which you were the twelfth.",
@@ -187,7 +191,11 @@
   "a_label": "Switch it on",
   "a_text": "Static, then a cheerful voice: \"north warehouse, doors open, ask for Kolya.\" Too cheerful for a frequency that usually carries only snow.",
   "b_label": "Take it apart",
-  "b_text": "Wires, a speaker, and zero news. Sometimes that is a luxury. Sometimes you just broke the last rumor in the building."
+  "b_text": "Wires, a speaker, and zero news. Sometimes that is a luxury. Sometimes you just broke the last rumor in the building.",
+  "a_lead": "While you were pulling out the radio, a rat climbed out of the cupboard under the sink.",
+  "a_blurb": "A rat climbed out of the cupboard under the sink.",
+  "b_lead": "While you were pulling out the radio, a rat climbed out of the cupboard under the sink.",
+  "b_blurb": "A rat climbed out of the cupboard under the sink."
  },
  "radio_name": {
   "setup": "The announcer says your surname correctly, with the patronymic you don't like yourself. The rule is simple: don't open for anyone who knows what you are called.",
@@ -208,7 +216,9 @@
   "a_label": "Board it up",
   "a_text": "The board from the wardrobe is crooked, but the night becomes square and yours. The finger behind the glass takes offense and wipes the signature off.",
   "b_label": "Watch",
-  "b_text": "Until morning a silhouette in slippers stands behind the glass and, honestly, asks for nothing. Size-43 slippers. Semyonych did not wear those outside."
+  "b_text": "Until morning a silhouette in slippers stands behind the glass and, honestly, asks for nothing. Size-43 slippers. Semyonych did not wear those outside.",
+  "b_lead": "The glass gave way. A pigeon bursts into the kitchen.",
+  "b_blurb": "A pigeon bursts into the kitchen."
  },
  "window_fingers": {
   "setup": "Fingers count behind the glass. They reach four too confidently. Your own, if you have already written it down, stop at three.",
@@ -222,7 +232,9 @@
   "a_label": "Open for Mitya",
   "a_text": "The boy eats a cracker with both hands and sets his sneakers straight, toes to the door. His eyes are adult. A bad compliment at ten.",
   "b_label": "Don't open",
-  "b_text": "The voice sits on the mat until dawn and counts your steps across the kitchen. Then the mat is empty, and the sneakers are still there. Size 35."
+  "b_text": "The voice sits on the mat until dawn and counts your steps across the kitchen. Then the mat is empty, and the sneakers are still there. Size 35.",
+  "a_lead": "A rat runs in with the wet sneakers.",
+  "a_blurb": "A rat ran in with Mitya."
  },
  "kid_fever": {
   "setup": "By night Mitya has a fever. A scratch on his neck, which he calls \"the bush by the swings.\" The bushes in this yard have been biting since March.",
@@ -243,7 +255,9 @@
   "a_label": "Smash it",
   "a_text": "Seven years of bad luck is a funny price in a year like this. A shard falls into the sink and whispers a number you didn't ask for.",
   "b_label": "Watch to the end",
-  "b_text": "He whispers: \"you'll slip on the day the knock is even.\" The number is too round for a bathroom."
+  "b_text": "He whispers: \"you'll slip on the day the knock is even.\" The number is too round for a bathroom.",
+  "a_lead": "As the mirror spills into the sink, a rat jumps out from behind the cabinet.",
+  "a_blurb": "A rat jumped out from behind the cabinet."
  },
  "mirror_day": {
   "setup": "The same number is on the glass as on the fridge. The prophecy wants payment. The turn calendar has nothing to do with it.",
@@ -257,7 +271,9 @@
   "a_label": "Take the stew",
   "a_text": "The can is warm, the lid whole. Zina pushes a schedule of \"services\" at you and whispers: \"we'll write the debt in chalk. Our chalk is honest.\"",
   "b_label": "Send the choir off",
-  "b_text": "The singing stops politely. Politeness has teeth today, but it goes downstairs, humming someone else's surname."
+  "b_text": "The singing stops politely. Politeness has teeth today, but it goes downstairs, humming someone else's surname.",
+  "a_lead": "Behind Zina, a choir member in a robe is no longer singing. He follows the tin in.",
+  "a_blurb": "A choir member came in with the stew."
  },
  "cult_due": {
   "setup": "The choir is back, with chalk. Zina speaks into the keyhole: \"Today it is your turn to open. Not the door. Yourself. We brought an empty can, as a grade.\"",
@@ -271,7 +287,9 @@
   "a_label": "Trust Kolya",
   "a_text": "He nods like a man who is paid in nods, and writes you into a notebook. Noon sounds official. The notebook does not.",
   "b_label": "Don't let him in",
-  "b_text": "The uniform leaves. The posture stays military even on the broken step. Kolya throws it over his shoulder: \"noon will wait. It is stubborn.\""
+  "b_text": "The uniform leaves. The posture stays military even on the broken step. Kolya throws it over his shoulder: \"noon will wait. It is stubborn.\"",
+  "a_lead": "Kolya's work mutt is on the landing. It does not look alive anymore.",
+  "a_blurb": "Kolya's mutt on the landing is no longer alive."
  },
  "evac_lie": {
   "setup": "Noon was yesterday. An empty Gazon truck in the yard, and a megaphone that has been repeating \"noon\" for a full day, until the battery dies.",
@@ -285,14 +303,20 @@
   "a_label": "Trust yourself",
   "a_text": "You circle the 27 on the calendar on the fridge. Future you rarely writes for nothing.",
   "b_label": "Burn it on the stove",
-  "b_text": "The ash smells of you. The calendar pretends the numbers have nothing to do with it. The number still shows: the magnet did not burn."
+  "b_text": "The ash smells of you. The calendar pretends the numbers have nothing to do with it. The number still shows: the magnet did not burn.",
+  "a_lead": "A cockroach crawled in under the door with the letter.",
+  "a_blurb": "A cockroach crawled in under the door with the letter.",
+  "b_lead": "A cockroach crawled in under the door with the letter.",
+  "b_blurb": "A cockroach crawled in under the door with the letter."
  },
  "day27": {
   "setup": "On the calendar, under the Sochi magnet, today is that number. The knocking starts right when you decide it passed you by. Even, no wheeze, three times. No fourth: whoever this is, he knows the rule or he is parodying it.",
   "a_label": "Don't open",
   "a_text": "The day goes by, angry and powerless. Future you was right. A rarity worth a second letter.",
   "b_label": "Open to spite yourself",
-  "b_text": "Sometimes an argument with yourself ends in a draw. Sometimes it ends in you."
+  "b_text": "Sometimes an argument with yourself ends in a draw. Sometimes it ends in you.",
+  "b_lead": "A mutt is scratching behind the door. The mutt has not been alive for a long time.",
+  "b_blurb": "What scratches behind the door is a mutt that is no longer alive."
  },
  "cat_food": {
   "setup": "On the overhead cupboard, a can of Murzik cat food, chicken. No cat since February. The ambition is still here. The label is already lying twice: about the chicken, and about Murik.",
@@ -313,7 +337,9 @@
   "a_label": "Lie on the floor",
   "a_text": "Dust kisses your cheek. The crowd passes like very bad weather and drops someone's intercom key by the entrance.",
   "b_label": "Look through the crack",
-  "b_text": "You count to forty and quit. The faces repeat. Or you are the one repeating. On the forty-first: size-43 slippers."
+  "b_text": "You count to forty and quit. The faces repeat. Or you are the one repeating. On the forty-first: size-43 slippers.",
+  "b_lead": "One of the crowd notices the crack and comes up to the landing.",
+  "b_blurb": "One of the crowd came up to the landing."
  },
  "quiet": {
   "setup": "A short hour without a knock. Even the tap is silent, though lately it dripped out of spite. Silence knows how to ask, too. It just whispers.",
@@ -376,7 +402,9 @@
   "a_label": "Two shots in the air",
   "a_text": "The count breaks. The crowd shies toward the swings, like bad weather shown an umbrella. The stick stays by the door.",
   "b_label": "Lie down and don't breathe",
-  "b_text": "Dust packs your mouth. The crowd passes, drops the stick and a stranger's intercom. You breathe only when the shuffling fades."
+  "b_text": "Dust packs your mouth. The crowd passes, drops the stick and a stranger's intercom. You breathe only when the shuffling fades.",
+  "a_lead": "The crowd flinches, but one is already on the stairs. He is not afraid of shots.",
+  "a_blurb": "One stayed on the stairs: he is not afraid of shots."
  },
  "window_scare": {
   "setup": "A finger runs along the glass again, this time with a nail. The nail writes \"open\" and skips the soft sign. Grammar outside has gotten worse.",
@@ -418,7 +446,11 @@
   "a_label": "Take the cans and go up",
   "a_text": "You take two cans and the rug. The landing smells of wet lime. The roof is closer than it looked from the couch.",
   "b_label": "Leave the extra",
-  "b_text": "The extra stays with the apartment. You still pick one can up off a step. It was lying there as if it knew the schedule."
+  "b_text": "The extra stays with the apartment. You still pick one can up off a step. It was lying there as if it knew the schedule.",
+  "a_lead": "The constable is on the landing. He does not stand like a living man anymore.",
+  "a_blurb": "The constable is on the landing. He does not stand like a living man anymore.",
+  "b_lead": "The constable is on the landing. He does not stand like a living man anymore.",
+  "b_blurb": "The constable is on the landing. He does not stand like a living man anymore."
  },
  "courier_cod": {
   "setup": "A courier in a yellow raincoat looks through the peephole. The raincoat isn't yellow in places anymore. He holds up a bag and a tablet: \"Order from the third. Payment on delivery.\" The tablet is soaked, the total blinks. He knocks twice, like an ordinary person.",
