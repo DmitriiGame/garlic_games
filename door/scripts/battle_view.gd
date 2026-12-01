@@ -177,17 +177,17 @@ func _story_card() -> Control:
 	name_row.add_theme_constant_override("separation", 10)
 	name_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	card_name = _single_line("", 22)
-	card_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card_name.size_flags_horizontal = Control.SIZE_SHRINK_END
 	name_row.add_child(card_name)
-	enemy_name = _single_line("0/0", 22)
-	enemy_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	name_row.add_child(enemy_name)
 	var life := _bar()
 	enemy_fill = life[1]
 	enemy_fill.color = Palette.MARKER
-	life[0].size_flags_horizontal = Control.SIZE_SHRINK_END
-	life[0].custom_minimum_size = Vector2(96, 14)
+	life[0].size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	life[0].custom_minimum_size = Vector2(180, 16)
 	name_row.add_child(life[0])
+	enemy_name = _single_line("0/0", 22)
+	enemy_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	name_row.add_child(enemy_name)
 	name_strip.add_child(name_row)
 	art.add_child(name_strip)
 	var badge := Panel.new()
