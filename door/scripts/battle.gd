@@ -3,9 +3,9 @@ extends RefCounted
 
 const WEAPONS := {
 	"baguette": {"name": "Засохший батон", "dmg": [6, 8, 11], "stun": 0.0, "pierce": false, "ammo": false},
-	"pan": {"name": "Сковорода «тёщина»", "dmg": [8, 10, 13], "stun": 0.2, "pierce": false, "ammo": false},
+	"pan": {"name": "Сковорода «тёщина»", "dmg": [8, 11, 14], "stun": 0.2, "pierce": false, "ammo": false},
 	"crowbar": {"name": "Лом из подвала", "dmg": [10, 13, 16], "stun": 0.0, "pierce": true, "ammo": false},
-	"rifle": {"name": "Винтовка с чердака", "dmg": [14, 18, 22], "stun": 0.0, "pierce": false, "ammo": true},
+	"rifle": {"name": "Винтовка с чердака", "dmg": [16, 22, 28], "stun": 0.0, "pierce": false, "ammo": true},
 }
 const ORDER: Array[String] = ["baguette", "pan", "crowbar", "rifle"]
 
@@ -33,6 +33,8 @@ var whistled := false
 var first_hit := true
 var log_line := ""
 var weapon := "baguette"
+var art_cd: Dictionary = {}
+var art_spent: Dictionary = {}
 
 
 func start(owner: Node, spec: Dictionary) -> void:
@@ -40,14 +42,18 @@ func start(owner: Node, spec: Dictionary) -> void:
 	rng = owner.rng
 	board = preload("res://scripts/match3.gd").new()
 	board.build(rng)
-	weapon = str(owner.weapon)
+	weapon = owner.strike_weapon()
+	owner.weapon = weapon
 	hp = int(owner.stats.get("health", 40))
 	shield = 4 if owner.artifacts.has("plastic_bag") else 0
-	energy = 2 if owner.artifacts.has("coffee_3in1") else 0
+	energy = 3 if owner.has_gear("coffee") or owner.artifacts.has("coffee_3in1") else 0
+	if int(owner.run_effects.get("guard", 0)) > 0:
+		shield += 6
+		owner.run_effects.erase("guard")
 	if owner.artifacts.has("sticking_plaster"):
 		_heal(2, false)
 	enemy = _make_enemy(spec)
-	log_line = "%s смотрит на вас. %s" % [enemy["name"], enemy["intent"]]
+	log_line = _t("%s смотрит на вас. %s" % [enemy["name"], enemy["intent"]], "%s is looking at you. %s" % [enemy["name"], enemy["intent"]])
 	_ensure_board()
 
 
@@ -120,6 +126,7 @@ func player_swap(r1: int, c1: int, r2: int, c2: int) -> bool:
 
 
 func autoplay() -> bool:
+	quiet_effects = true
 	var guard := 0
 	while not over and guard < 48:
 		guard += 1
@@ -152,6 +159,7 @@ func autoplay() -> bool:
 
 
 func _enemy_phase() -> void:
+	tick_gear()
 	if over:
 		return
 	board.clear_curses()
@@ -237,8 +245,12 @@ func _award(run: Dictionary) -> void:
 	match type:
 		"baguette":
 			var dmg := _weapon_damage(tier) + lure + bonus
-			if game.artifacts.has("raisa_pepper"):
-				dmg += 2
+			if game.has_gear("pepper") or game.artifacts.has("raisa_pepper"):
+				dmg += 3
+			if int(game.run_effects.get("fury", 0)) > 0:
+				dmg += 3
+			if int(game.run_effects.get("weak", 0)) > 0:
+				dmg = maxi(1, dmg - 2)
 			if first_hit and game.artifacts.has("zhek_notebook"):
 				dmg = maxi(1, dmg / 2)
 			first_hit = false
@@ -251,16 +263,15 @@ func _award(run: Dictionary) -> void:
 			var bait := 8 if n >= 5 else (6 if n >= 4 else 4)
 			energy = mini(10, energy + mind + bonus)
 			lure += bait
-			if game.artifacts.has("radio_antenna"):
-				lure += 1
-				if n >= 4:
-					energy = mini(10, energy + 1)
+			if game.has_gear("antenna") or game.artifacts.has("radio_antenna"):
+				energy = mini(10, energy + 1)
+				lure += 2
 			pops.append("приманка +%d" % bait)
 			log_line = "Мозги: приманка +%d, энергия +%d." % [bait, mind]
 		"bandage":
 			var heal: int = int([0, 0, 0, 8, 12, 16][mini(5, n)]) + bonus
-			if game.artifacts.has("electrical_tape"):
-				heal += 2
+			if game.has_gear("tape") or game.artifacts.has("electrical_tape"):
+				heal += 4
 			_heal(heal, true)
 			if n >= 4:
 				board.clear_curses()
@@ -285,9 +296,8 @@ func _weapon_damage(tier: int) -> int:
 	var using := weapon
 	if bool(spec["ammo"]):
 		if int(game.stats.get("ammo", 0)) <= 0:
-			using = "crowbar"
-		else:
-			game.stats["ammo"] = int(game.stats["ammo"]) - 1
+			return int([8, 11, 14][tier])
+		game.stats["ammo"] = int(game.stats["ammo"]) - 1
 	var row: Array = WEAPONS[using]["dmg"]
 	var dmg := int(row[tier])
 	if float(WEAPONS[using]["stun"]) > 0.0 and rng.randf() < float(WEAPONS[using]["stun"]):
@@ -327,13 +337,76 @@ func _ensure_board() -> void:
 	log_line = "Поле перемешалось."
 
 
+var block_next := false
+var pill_cut := 0
+var quiet_effects := false
+
+
+func use_gear(id: String) -> bool:
+	if over or turn != "player":
+		return false
+	var item: Dictionary = game.gear_by_id(id)
+	if item.is_empty() or str(item.get("kind", "")) != "active":
+		return false
+	if bool(art_spent.get(id, false)):
+		return false
+	if int(art_cd.get(id, 0)) > 0:
+		return false
+	var cost := int(item.get("cost", 0))
+	if energy < cost:
+		log_line = "Мало энергии." if game.lang != "en" else "Not enough energy."
+		return false
+	energy -= cost
+	if bool(item.get("once", false)):
+		art_spent[id] = true
+	var cool := int(item.get("cooldown", 0))
+	if cool > 0:
+		art_cd[id] = cool
+	match id:
+		"chain":
+			block_next = true
+			log_line = "Цепочка держит следующий удар." if game.lang != "en" else "The chain holds the next hit."
+		"flashlight":
+			_scramble(6)
+			for _i in 2:
+				board.grid[rng.randi_range(0, 4)][rng.randi_range(0, 5)] = "baguette"
+			log_line = "Фонарик. Поле честнее." if game.lang != "en" else "Flashlight. The board is more honest."
+		"whistle":
+			enemy_stun += 1
+			log_line = "Свисток. Враг пропускает ход." if game.lang != "en" else "Whistle. The enemy skips a turn."
+		"pills":
+			pill_cut = 2
+			game.stats["sanity"] = mini(game.stat_max("sanity"), int(game.stats.get("sanity", 0)) + 1)
+			log_line = "Таблетки. На минуту вы человек." if game.lang != "en" else "Pills. For a minute you are a person."
+		_:
+			log_line = _t("Сработало.", "It works.")
+	return true
+
+
+func tick_gear() -> void:
+	for key in art_cd.keys():
+		art_cd[key] = maxi(0, int(art_cd[key]) - 1)
+
+
 func _hurt_hero(amount: int) -> void:
 	var left := amount
+	if block_next:
+		block_next = false
+		log_line = "Цепочка съела удар." if game.lang != "en" else "The chain ate the hit."
+		return
+	if pill_cut > 0:
+		left = maxi(0, left - pill_cut)
 	if shield > 0:
 		var absorbed := mini(shield, left)
 		shield -= absorbed
 		left -= absorbed
 	hp = maxi(0, hp - left)
+	if left > 0 and not quiet_effects:
+		var species := str(enemy.get("id", ""))
+		if species == "cockroach":
+			game.add_effect("poison", 2)
+		elif species == "pigeon":
+			game.add_effect("weak", 2)
 	game.stats["health"] = hp
 	if hp <= 0:
 		over = true
@@ -386,14 +459,30 @@ func _win() -> void:
 		game._save_meta()
 
 
+func _t(ru: String, en: String) -> String:
+	if game != null and str(game.lang) == "en":
+		return en
+	return ru
+
+
+func weapon_title() -> String:
+	if weapon == "baguette":
+		return _t("Засохший батон", "Dried baguette")
+	if game != null:
+		var named := str(game.gear_text(weapon, "name"))
+		if named != "":
+			return named
+	return _t(str(WEAPONS.get(weapon, {}).get("name", "Оружие")), "Weapon")
+
+
 func _intent_text() -> String:
 	if enemy_stun > 0:
-		return "пропустит ход"
+		return _t("пропустит ход", "skips a turn")
 	if str(enemy.get("trick", "")) == "shield" and (enemy_turns + 1) % 2 == 0:
-		return "поднимет щит"
+		return _t("поднимет щит", "raises a shield")
 	if int(enemy.get("club_every", 0)) > 0 and (enemy_turns + 1) % int(enemy["club_every"]) == 0:
-		return "дубинка %d" % int(enemy["club"])
-	return "удар %d" % int(enemy["atk"])
+		return _t("дубинка %d" % int(enemy["club"]), "club %d" % int(enemy["club"]))
+	return _t("удар %d" % int(enemy["atk"]), "hit %d" % int(enemy["atk"]))
 
 
 func _make_enemy(spec: Dictionary) -> Dictionary:
@@ -408,6 +497,8 @@ func _make_enemy(spec: Dictionary) -> Dictionary:
 	foe["subtype"] = subtype
 	foe["hp"] = int(foe["max_hp"])
 	foe["shield"] = 0
+	if game != null and str(game.lang) == "en" and str(foe.get("en", "")) != "":
+		foe["name"] = str(foe["en"])
 	enemy = foe
 	enemy["intent"] = _intent_text()
 	return enemy
@@ -416,33 +507,33 @@ func _make_enemy(spec: Dictionary) -> Dictionary:
 func _catalog() -> Dictionary:
 	return {
 		"cockroach": {
-			"a": {"name": "Таракан на дыбах", "max_hp": 24, "atk": 4, "trick": "swarm"},
-			"b": {"name": "Таракан в прыжке", "max_hp": 18, "atk": 5, "trick": "swarm"},
-			"v": {"name": "Таракан под тапком", "max_hp": 12, "atk": 3, "trick": "swarm"},
+			"a": {"name": "Таракан на дыбах", "en": "Cockroach reared up", "max_hp": 24, "atk": 4, "trick": "swarm"},
+			"b": {"name": "Таракан в прыжке", "en": "Cockroach mid-jump", "max_hp": 18, "atk": 5, "trick": "swarm"},
+			"v": {"name": "Таракан под тапком", "en": "Cockroach under a slipper", "max_hp": 12, "atk": 3, "trick": "swarm"},
 		},
 		"rat": {
-			"a": {"name": "Тощая крыса", "max_hp": 20, "atk": 6, "trick": "steal"},
-			"b": {"name": "Сытая крыса", "max_hp": 29, "atk": 4, "trick": "steal"},
-			"v": {"name": "Крыса с банкой", "max_hp": 22, "atk": 5, "trick": "steal"},
+			"a": {"name": "Тощая крыса", "en": "Thin rat", "max_hp": 20, "atk": 6, "trick": "steal"},
+			"b": {"name": "Сытая крыса", "en": "Fed rat", "max_hp": 29, "atk": 4, "trick": "steal"},
+			"v": {"name": "Крыса с банкой", "en": "Rat with a tin", "max_hp": 22, "atk": 5, "trick": "steal"},
 		},
 		"pigeon": {
-			"a": {"name": "Голубь", "max_hp": 16, "atk": 3, "trick": "poop"},
-			"b": {"name": "Голубь", "max_hp": 18, "atk": 3, "trick": "poop"},
-			"v": {"name": "Голубь", "max_hp": 14, "atk": 4, "trick": "poop"},
+			"a": {"name": "Голубь", "en": "Pigeon", "max_hp": 16, "atk": 3, "trick": "poop"},
+			"b": {"name": "Голубь", "en": "Pigeon", "max_hp": 18, "atk": 3, "trick": "poop"},
+			"v": {"name": "Голубь", "en": "Pigeon", "max_hp": 14, "atk": 4, "trick": "poop"},
 		},
 		"small_zombie": {
-			"a": {"name": "Зомби в худи", "max_hp": 40, "atk": 4, "trick": "jam", "jam_turns": 1},
-			"b": {"name": "Зомби в халате", "max_hp": 52, "atk": 4, "trick": "jam", "jam_turns": 1},
-			"v": {"name": "Зомби с пультом", "max_hp": 36, "atk": 5, "trick": "jam", "jam_turns": 2},
+			"a": {"name": "Зомби в худи", "en": "Zombie in a hoodie", "max_hp": 40, "atk": 4, "trick": "jam", "jam_turns": 1},
+			"b": {"name": "Зомби в халате", "en": "Zombie in a robe", "max_hp": 52, "atk": 4, "trick": "jam", "jam_turns": 1},
+			"v": {"name": "Зомби с пультом", "en": "Zombie with a remote", "max_hp": 36, "atk": 5, "trick": "jam", "jam_turns": 2},
 		},
 		"zombie_dog": {
-			"a": {"name": "Жалкий зомби-пёс", "max_hp": 36, "atk": 4, "trick": "lunge"},
-			"b": {"name": "Злой зомби-пёс", "max_hp": 44, "atk": 5, "trick": "lunge"},
-			"v": {"name": "Пёс с банкой на хвосте", "max_hp": 48, "atk": 5, "trick": "lunge"},
+			"a": {"name": "Жалкий зомби-пёс", "en": "Wretched zombie dog", "max_hp": 36, "atk": 4, "trick": "lunge"},
+			"b": {"name": "Злой зомби-пёс", "en": "Angry zombie dog", "max_hp": 44, "atk": 5, "trick": "lunge"},
+			"v": {"name": "Пёс с банкой на хвосте", "en": "Dog with a tin on its tail", "max_hp": 48, "atk": 5, "trick": "lunge"},
 		},
 		"uber_cop": {
-			"a": {"name": "Участковый, щиток поднят", "max_hp": 56, "atk": 4, "trick": "shield", "shield_gain": 3, "club": 8, "club_every": 3, "whistle": "cockroach"},
-			"b": {"name": "Участковый, щиток опущен", "max_hp": 72, "atk": 5, "trick": "shield", "shield_gain": 4, "club": 10, "club_every": 3, "whistle": "cockroach"},
-			"v": {"name": "Толстый участковый", "max_hp": 64, "atk": 4, "trick": "shield", "shield_gain": 3, "club": 9, "club_every": 3, "whistle": "rat"},
+			"a": {"name": "Участковый, щиток поднят", "en": "Constable, shield up", "max_hp": 56, "atk": 4, "trick": "shield", "shield_gain": 3, "club": 8, "club_every": 3, "whistle": "cockroach"},
+			"b": {"name": "Участковый, щиток опущен", "en": "Constable, shield down", "max_hp": 72, "atk": 5, "trick": "shield", "shield_gain": 4, "club": 10, "club_every": 3, "whistle": "cockroach"},
+			"v": {"name": "Толстый участковый", "en": "The fat constable", "max_hp": 64, "atk": 4, "trick": "shield", "shield_gain": 3, "club": 9, "club_every": 3, "whistle": "rat"},
 		},
 	}

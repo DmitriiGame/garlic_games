@@ -1,0 +1,1179 @@
+{
+ "_meta": {
+  "title": "Will you open it?",
+  "tagline": "Three chapters. Ninety turns. First the door, then the roof, then the road.",
+  "night_hint": "In the evening, every three turns, the cupboard reminds you if food did not go up. If sanity did not fall in those turns, it comes back a little. Flags carry between chapters.",
+  "win_title": "Three addresses, and you are still breathing",
+  "win_line": "The flat, the roof, the road. The camp turned out to be a dacha cooperative, but the gate opened. For a road like this, that is almost polite.",
+  "starve_line": "No food. The night eats you.",
+  "stats": {
+   "food": "food",
+   "health": "health",
+   "sanity": "sanity",
+   "ammo": "ammo"
+  },
+  "chapters": [
+   {
+    "name": "The flat",
+    "clear_line": "The pipe burst, the floor will not hold, the door still does. You take what fits in your hands and climb to where the city is all visible.",
+    "next_label": "To the roof"
+   },
+   {
+    "name": "The roof",
+    "clear_line": "The helicopter left with the menu, the rope still holds, the rain does not. Below is the city, and in it an address that does not knock.",
+    "next_label": "To the road"
+   },
+   {
+    "name": "The road",
+    "clear_line": "The gate is behind you. The seedlings count you as theirs.",
+    "next_label": "Onward"
+   }
+  ],
+  "epithets": {
+   "has_dog": "the dog was with you",
+   "dog_trusted": "the dog kept the door",
+   "dog_resent": "the dog kept a ledger of slights",
+   "dog_gone": "the whine went down the stairs",
+   "let_neighbor": "the neighbour drank from a lid",
+   "refused_neighbor": "the neighbour stayed outside",
+   "neighbor_inside": "the blanket started coughing",
+   "neighbor_turned": "you shut the please",
+   "has_keys": "keys to flat three",
+   "looted_neighbor": "someone else's soup became yours",
+   "trader_fair": "an honest tin",
+   "trader_robbed": "you robbed the trade",
+   "revenge_survived": "the coat did not come back",
+   "basement_loot": "the basement was generous",
+   "basement_horror": "the spoon knew your name",
+   "basement_shut": "the hatch is boarded",
+   "has_radio": "the radio is still alive",
+   "radio_off": "you switched off your name",
+   "knows_broadcast": "you know about the warehouse",
+   "windows_boarded": "night behind boards",
+   "window_watcher": "they stood behind the glass",
+   "fingers_cut": "the pan is a legend",
+   "has_kid": "there is a child in the flat",
+   "kid_saved": "the fever broke",
+   "kid_left": "the voice on the mat went quiet",
+   "kid_turned_out": "the cracker stayed outside",
+   "slipped_away": "you left through the basement",
+   "mirror_broken": "seven years of bad luck",
+   "mirror_knows": "the mirror named the day",
+   "survived_prophecy": "the prophecy missed",
+   "cult_debt": "you owe the choir",
+   "cult_enemy": "the choir is offended",
+   "believed_soldier": "you trusted the uniform",
+   "soldier_snubbed": "the uniform was not let in",
+   "warned_27": "the twenty-seventh is circled",
+   "survived_27": "the twenty-seventh passed by",
+   "ate_cat_food": "rations: chicken",
+   "saved_cat_food": "the feed waited for a black day",
+   "seen_horde": "you counted to forty",
+   "shot_stair": "a shot into the stairwell",
+   "found_mailbox": "a bill with rounds in it",
+   "bought_shells": "Raisa's honest rate",
+   "found_army_box": "a crate marked lost",
+   "took_kid_shells": "rounds from a torn pocket",
+   "took_belt": "the constable's belt",
+   "left_flat": "the flat was let go",
+   "on_roof": "slept in the tent",
+   "left_roof": "the roof was let go",
+   "on_road": "walked with the cart",
+   "reached_camp": "the gate opened",
+   "courier_paid": "paid a late order",
+   "zina_bunker": "saw the building manager's bunker",
+   "contest_entered": "went on the air",
+   "attended_wedding": "was on Lena's roof",
+   "pigeon_dealt": "made a deal with the pigeon",
+   "saw_heli": "caught a menu from the sky",
+   "met_kolya": "waved a flashlight at Kolya",
+   "mitya_live": "watched a stream at zero",
+   "met_raisa": "in Raisa's notebook",
+   "heard_six_seven": "heard six and seven",
+   "rule_three_knocks": "your own knock no more than three times",
+   "rule_breath": "if there is no wheeze, do not open",
+   "rule_even_knock": "do not open an even knock",
+   "rule_name": "do not trust a surname from someone else's mouth",
+   "sanity_brink": "already sat on the mat",
+   "courier_wrong": "opened the fourth knock"
+  }
+ },
+ "knock_soft": {
+  "setup": "Outside the door of apartment 12. Three short knocks with the knuckles, then a voice in the crack: \"Viktor Semyonych, third floor. The tap burst. Got a mug? And the bolt, for God's sake, not on the chain.\" Behind him, the stairs drip.",
+  "a_label": "Open on the chain",
+  "a_text": "Semyonych shoves through Lyubitelskie crackers and an empty mug with the apartment number. Hands in whitewash, eyes clear. \"I knock only three times. If there are more, or I knock differently — that is no longer me.\"",
+  "b_label": "Keep quiet",
+  "b_text": "The knocking breaks off. Semyonych mutters \"sit there, then\" and goes downstairs. A wet size-43 boot print on the mat. You heard the three knocks anyway."
+ },
+ "neighbor_later": {
+  "setup": "Semyonych is at the door again. He coughs into a checkered handkerchief, and the handkerchief isn't checkered anymore. \"Let me onto the couch. On the stairs someone is repeating my voice, only without the wheeze.\" He knocks three times, as promised, and does not add a fourth.",
+  "a_label": "Let him on the couch",
+  "a_text": "He lies down in his coat and asks you not to kill the night-light. The blanket smells of the stairwell. Semyonych stares at the ceiling and blinks off the beat. You write it down: our own wheeze.",
+  "b_label": "Don't let him in",
+  "b_text": "You say through the door: \"Go to Raisa, she's still trading.\" He answers in a voice that is already someone else's: \"Raisa ran out at noon.\" The steps leave evenly, without his limp."
+ },
+ "neighbor_note": {
+  "setup": "A Pyaterochka bag under the door. Inside, the keys to number three, half a pack of crackers, and a pencil note: \"If I knock without the wheeze — don't open. I wrote this, Viktor. Sorry about the mug.\"",
+  "a_label": "Take the keys",
+  "a_text": "The keys are cold. The tag says \"Semyonych / intercom doesn't work.\" A cracker crumbles straight into your palm. On the back, a postscript: \"Don't hit Barbos. He's one of ours.\"",
+  "b_label": "Don't touch it",
+  "b_text": "By morning the bag is gone. On the mat, a mug marked 3 and water that smells of the basement. You still managed to read the rule."
+ },
+ "keys_flat": {
+  "setup": "The keys to number three burn in your pocket. Behind Semyonych's door it is quiet. Only the Saratov fridge clicks, as if it still believes in electricity.",
+  "a_label": "Go in",
+  "a_text": "On the table: three cans of saury, a pack of 9mm rounds in a sock, and a photo of you and Semyonych on a bench. The sock is labeled: \"if the even ones come — don't spare them.\"",
+  "b_label": "Leave it",
+  "b_text": "You hang the keys back on the nail in your own hall. At night the Saratov fridge on the other side of the wall goes quiet by itself."
+ },
+ "dog_whimper": {
+  "setup": "Barbos is whimpering behind the door, Semyonych's mutt. The collar hits the jamb unevenly, not like a metronome. He pokes a wet nose into the crack and brings your slipper.",
+  "a_label": "Let Barbos in",
+  "a_text": "Barbos lays his head on your sneaker and gives back the slipper that was yours anyway. The place is at once more cramped, and warmer.",
+  "b_label": "Drive him off",
+  "b_text": "A collar stays on the landing, tagged \"don't open for the even ones.\""
+ },
+ "dog_warns": {
+  "setup": "Barbos growls a minute before the knock. The knock is even, like a metronome, without Semyonych's wheeze. The dog backs toward the bathroom and does not take his eyes off the peephole.",
+  "a_label": "Trust the dog",
+  "a_text": "You don't touch the bolt. Behind the door someone says \"Viktor, it's me\" three times, and all three are even. Barbos sits down and, for the first time this shift, does not beg to eat.",
+  "b_label": "Open anyway",
+  "b_text": "Behind the door, a smile without its owner. The size-43 boots are on the wrong feet."
+ },
+ "dog_hungry": {
+  "setup": "Barbos stares at the can of saury as if it were a joint mortgage and you had missed the payment.",
+  "a_label": "Share the saury",
+  "a_text": "He eats slowly, so you won't change your mind, and sets a clean lid in your palm. Like a receipt.",
+  "b_label": "Eat it in front of him",
+  "b_text": "The crunch is louder than your conscience. Barbos remembers. Mutts keep better books than the housing office."
+ },
+ "cans_trade": {
+  "setup": "Raisa stands in the stairwell with three cans. \"A bandage, or whatever is jingling in the drawer. I'll come back, if the door stays honest.\"",
+  "a_label": "Honest trade",
+  "a_text": "The cans are heavy, the lids not swollen. Raisa nods: \"I'll come back, if the door stays honest.\" She takes the bandage, and your luck for today with it.",
+  "b_label": "Take them by force",
+  "b_text": "You take aim. Raisa leaves the cans and walks off with the coat. The coat was the best part of the deal. The round was the worst."
+ },
+ "trader_back": {
+  "setup": "Raisa is here again, without the coat this time, but with a stack of rounds in a handkerchief. \"I remember honest doors. Your water isn't basement water yet?\"",
+  "a_label": "Let her in for a minute",
+  "a_text": "She drinks from a lid and does not look at the drawers. She sets the rounds on the cabinet: \"Two are yours. I'll keep one, in case you change your mind about being honest.\"",
+  "b_label": "Don't open",
+  "b_text": "A heel clicks off toward the elevator, which has not worked since Thursday. With it goes a person who still knew how to knock like a human."
+ },
+ "trader_revenge": {
+  "setup": "At night, a screwdriver scrapes in the lock. A gray coat on the landing, and today it is not alone: two of them breathe in time, as if they had rehearsed.",
+  "a_label": "Shoot",
+  "a_text": "One round is enough for a loud argument. The second argument rakes your side on the doorframe. The coat stays on the railing, nobody's now.",
+  "b_label": "Hold the door",
+  "b_text": "They don't come in. They eat your nerves until morning and leave a coat button on the peephole. Like a bill."
+ },
+ "basement": {
+  "setup": "Damp and tinned stew drift up from the basement. A spoon clinks on a Glavprodukt can down there, and the spoon knows your floor.",
+  "a_label": "Go down with the flashlight",
+  "a_text": "The flashlight takes you down twelve steps.",
+  "b_label": "Board up the hatch",
+  "b_text": "You spend a board from the overhead cupboard and two nails. The silence becomes official, like a notice from the housing office."
+ },
+ "basement_smell": {
+  "setup": "The smell climbs out of the hatch by itself, uninvited. The basement remembers a recipe in which you were the twelfth.",
+  "a_label": "Open the hatch",
+  "a_text": "There really is a can. Whatever was guarding it does not argue anymore. It is busy with its own silence.",
+  "b_label": "Don't sniff",
+  "b_text": "You cover your nose with your sleeve and step back. The hatch stays a board. Your head stays on."
+ },
+ "radio_find": {
+  "setup": "In the drawer under the sink, a VEF radio with a sticky Kosmos battery. The dial still believes in cities that are not in your stairwell.",
+  "a_label": "Switch it on",
+  "a_text": "Static, then a cheerful voice: \"north warehouse, doors open, ask for Kolya.\" Too cheerful for a frequency that usually carries only snow.",
+  "b_label": "Take it apart",
+  "b_text": "Wires, a speaker, and zero news. Sometimes that is a luxury. Sometimes you just broke the last rumor in the building."
+ },
+ "radio_name": {
+  "setup": "The announcer says your surname correctly, with the patronymic you don't like yourself. The rule is simple: don't open for anyone who knows what you are called.",
+  "a_label": "Switch it off for good",
+  "a_text": "You yank the Kosmos battery. Silence. The surname stays inside, where it belongs, next to the bills.",
+  "b_label": "Keep listening",
+  "b_text": "Next, an address: three cans under the yard stairs, by the swings. And your name, already a whisper, as if the announcer were embarrassed."
+ },
+ "yard_cache": {
+  "setup": "The yard. The stairs by the swings. Under them, a bundle wrapped in the Evening paper. The swings move, though there is no wind: someone is rehearsing an alibi.",
+  "a_label": "Take the bundle",
+  "a_text": "The cans are real. The paper is from last March. An empty seat on the swings looks at you and nods.",
+  "b_label": "Walk away",
+  "b_text": "You leave hungry and alive. A rare combination for this yard. Hold on to it."
+ },
+ "window": {
+  "setup": "The kitchen window onto the street shivers. Outside, a finger draws on the glass: not a knock, a signature. The signature looks like yours, only left-handed.",
+  "a_label": "Board it up",
+  "a_text": "The board from the wardrobe is crooked, but the night becomes square and yours. The finger behind the glass takes offense and wipes the signature off.",
+  "b_label": "Watch",
+  "b_text": "Until morning a silhouette in slippers stands behind the glass and, honestly, asks for nothing. Size-43 slippers. Semyonych did not wear those outside."
+ },
+ "window_fingers": {
+  "setup": "Fingers count behind the glass. They reach four too confidently. Your own, if you have already written it down, stop at three.",
+  "a_label": "The frying pan",
+  "a_text": "The hit lands. The Tradition pan becomes a legend of the yard. Legends don't get washed. They get hung over the stove.",
+  "b_label": "Don't look",
+  "b_text": "You turn away. The glass counts without you. In the notebook, if it is still open, four does not become a rule."
+ },
+ "kid": {
+  "setup": "A child's voice, hoarse from the stairs: \"It's Mitya from the fifth floor. Mom said you're kind, because you fed Barbos.\" A pause. \"Mom doesn't talk anymore. Can I come in? My sneakers are wet.\"",
+  "a_label": "Open for Mitya",
+  "a_text": "The boy eats a cracker with both hands and sets his sneakers straight, toes to the door. His eyes are adult. A bad compliment at ten.",
+  "b_label": "Don't open",
+  "b_text": "The voice sits on the mat until dawn and counts your steps across the kitchen. Then the mat is empty, and the sneakers are still there. Size 35."
+ },
+ "kid_fever": {
+  "setup": "By night Mitya has a fever. A scratch on his neck, which he calls \"the bush by the swings.\" The bushes in this yard have been biting since March.",
+  "a_label": "Nurse him",
+  "a_text": "You give him cooled tea and don't sleep. By morning the fever drops. Mitya whispers \"thank you\" so as not to wake the building.",
+  "b_label": "Turn him out",
+  "b_text": "You leave a cracker outside the door, and the sneakers beside it. The cracker doesn't argue. Neither do the sneakers. You don't feel any better."
+ },
+ "kid_night": {
+  "setup": "Mitya wakes you in a whisper. In the door crack, a scrap of squared paper. Your surname on it, and, crooked: \"don't open, this isn't Uncle Vitya.\"",
+  "a_label": "Leave through the basement",
+  "a_text": "You go out with him into the yard, where the swings are occupied by wind, not by teeth. Mitya carries the sneakers in his hands, like evidence.",
+  "b_label": "Open and ask",
+  "b_text": "The note is real. So are the teeth behind the door. Mitya pulls your sleeve from the threshold, and the sleeve agrees more than you do."
+ },
+ "mirror": {
+  "setup": "The mirror names a date, not a turn. The number matches the magnet on the fridge, or it lies with great confidence.",
+  "a_label": "Smash it",
+  "a_text": "Seven years of bad luck is a funny price in a year like this. A shard falls into the sink and whispers a number you didn't ask for.",
+  "b_label": "Watch to the end",
+  "b_text": "He whispers: \"you'll slip on the day the knock is even.\" The number is too round for a bathroom."
+ },
+ "mirror_day": {
+  "setup": "The same number is on the glass as on the fridge. The prophecy wants payment. The turn calendar has nothing to do with it.",
+  "a_label": "Open for no one",
+  "a_text": "They knock three times, evenly, no wheeze. You drink cold tea. The knocks go off to find someone less stubborn.",
+  "b_label": "Live out of spite",
+  "b_text": "You live as usual. Prophecies don't like that."
+ },
+ "cult": {
+  "setup": "A choir from the fifth floor sings your surname correctly, in two voices. The conductor, Aunt Zina, taps a tuning fork on the radiator: \"Tinned stew for a verse. The schedule is on the door.\"",
+  "a_label": "Take the stew",
+  "a_text": "The can is warm, the lid whole. Zina pushes a schedule of \"services\" at you and whispers: \"we'll write the debt in chalk. Our chalk is honest.\"",
+  "b_label": "Send the choir off",
+  "b_text": "The singing stops politely. Politeness has teeth today, but it goes downstairs, humming someone else's surname."
+ },
+ "cult_due": {
+  "setup": "The choir is back, with chalk. Zina speaks into the keyhole: \"Today it is your turn to open. Not the door. Yourself. We brought an empty can, as a grade.\"",
+  "a_label": "Refuse",
+  "a_text": "They leave you the empty can and wipe the chalk away. Zina sighs as if you had flunked a test in survival.",
+  "b_label": "Go out and sing",
+  "b_text": "The voice becomes shared. The body, too. The choir is pleased with the new timbre, and with your place by the radiator."
+ },
+ "soldier": {
+  "setup": "A man in a uniform with no patch introduces himself as Kolya. \"Evacuation at noon. Hand over the weapon. The questions, too. A truck in the yard, if you believe the megaphone.\"",
+  "a_label": "Trust Kolya",
+  "a_text": "He nods like a man who is paid in nods, and writes you into a notebook. Noon sounds official. The notebook does not.",
+  "b_label": "Don't let him in",
+  "b_text": "The uniform leaves. The posture stays military even on the broken step. Kolya throws it over his shoulder: \"noon will wait. It is stubborn.\""
+ },
+ "evac_lie": {
+  "setup": "Noon was yesterday. An empty Gazon truck in the yard, and a megaphone that has been repeating \"noon\" for a full day, until the battery dies.",
+  "a_label": "Search the bed",
+  "a_text": "Canned food, other people's badges, and one round in the glass holder. The evacuation happened. Just not to the right place, and not with the right people.",
+  "b_label": "Don't go out",
+  "b_text": "The megaphone rasps and dies mid-word. The word \"noon\" stays in the truck bed with no witnesses."
+ },
+ "letter": {
+  "setup": "A letter under the door, a page from a notebook. Your handwriting. The pen: blue, School No. 4. \"Don't open on the twenty-seventh. I already did.\" The signature is smeared with tea.",
+  "a_label": "Trust yourself",
+  "a_text": "You circle the 27 on the calendar on the fridge. Future you rarely writes for nothing.",
+  "b_label": "Burn it on the stove",
+  "b_text": "The ash smells of you. The calendar pretends the numbers have nothing to do with it. The number still shows: the magnet did not burn."
+ },
+ "day27": {
+  "setup": "On the calendar, under the Sochi magnet, today is that number. The knocking starts right when you decide it passed you by. Even, no wheeze, three times. No fourth: whoever this is, he knows the rule or he is parodying it.",
+  "a_label": "Don't open",
+  "a_text": "The day goes by, angry and powerless. Future you was right. A rarity worth a second letter.",
+  "b_label": "Open to spite yourself",
+  "b_text": "Sometimes an argument with yourself ends in a draw. Sometimes it ends in you."
+ },
+ "cat_food": {
+  "setup": "On the overhead cupboard, a can of Murzik cat food, chicken. No cat since February. The ambition is still here. The label is already lying twice: about the chicken, and about Murik.",
+  "a_label": "Eat it",
+  "a_text": "It tastes of chemicals and despair. You purr, out of politeness to the absent cat. Barbos, if he is here, pretends he doesn't know you.",
+  "b_label": "Leave it",
+  "b_text": "The black day eyes the can and takes a number between the saury and your dignity."
+ },
+ "black_day": {
+  "setup": "The black shift has arrived, and it even knocked politely. Your stomach yells in your voice and demands \"salmon,\" which is not on the label.",
+  "a_label": "Open the food",
+  "a_text": "The salmon was theoretical. The fullness is practical. Pride keeps quiet with its mouth full.",
+  "b_label": "Hold out",
+  "b_text": "Pride contains no calories. The stomach files this as an official protest, addressed to the empty pot."
+ },
+ "horde": {
+  "setup": "A crowd shuffles along the street. Not a parade. Parades don't smell of the stairwell, and they don't wear mismatched slippers as a pair. Someone up front is counting windows.",
+  "a_label": "Lie on the floor",
+  "a_text": "Dust kisses your cheek. The crowd passes like very bad weather and drops someone's intercom key by the entrance.",
+  "b_label": "Look through the crack",
+  "b_text": "You count to forty and quit. The faces repeat. Or you are the one repeating. On the forty-first: size-43 slippers."
+ },
+ "quiet": {
+  "setup": "A short hour without a knock. Even the tap is silent, though lately it dripped out of spite. Silence knows how to ask, too. It just whispers.",
+  "a_label": "Catch your breath",
+  "a_text": "You dream of a door that opens inward. When you open your eyes, it is still on the outside.",
+  "b_label": "Bandage up",
+  "b_text": "The bandage is crooked. The scratch has been demoted. The first-aid kit looks at you with an accountant's reproach."
+ },
+ "scraps": {
+  "setup": "The cupboard you already searched twice. You search a third time, because pride doesn't crunch, and Lyubitelskie crumbs sometimes do.",
+  "a_label": "Scrape the bottom",
+  "a_text": "A crumb, some dust, and the corner of a biscuit that once was a biscuit. You don't ask the date.",
+  "b_label": "Close the cupboard",
+  "b_text": "You shut the door with dignity. Dignity doesn't crunch, and it doesn't feed you."
+ },
+ "stair_zombie": {
+  "setup": "On the stairs between the second floor and the third, someone shuffles and calls your surname in an even voice. Barbos, if he is home, is already by the bathroom. The stairwell smells of wet concrete and someone else's soup.",
+  "a_label": "Shoot down the flight",
+  "a_text": "The bang slaps the tiles. The shuffling cuts off mid-syllable of your surname. The casing rings on the step, like change.",
+  "b_label": "Press flat and wait",
+  "b_text": "You stand there until the steps go off toward Semyonych. Then his apartment door slams by itself. You like that even less than the shot."
+ },
+ "marauders": {
+  "setup": "Three of them by the entrance, with a Lenta cart. The eldest, in a Dinamo hat, knocks on a hood: \"A can for passage. Or we'll listen to your drawer jingle.\"",
+  "a_label": "A shot in the air",
+  "a_text": "The hat jumps with the cart. They leave, and one can of sprats stays on the asphalt. The sprat looks stern.",
+  "b_label": "Hand over a can",
+  "b_text": "The cart rolls off. The hat shouts, \"you'll live.\" You will. Just without supper."
+ },
+ "mailbox_rounds": {
+  "setup": "The mailbox of apartment twelve jingles, though there has been no mail since March. Inside, an envelope with no stamp, and something heavy wrapped in the electricity bill.",
+  "a_label": "Pry the box open",
+  "a_text": "In the bill: six rounds and a note. \"Semyonych, if I don't collect them — you take them.\" The signature is illegible. The debt for the lights is not.",
+  "b_label": "Don't touch it",
+  "b_text": "The box jingles for another hour, then stops. Someone tidy collects the bill in the night. They still won't turn your power on."
+ },
+ "trader_shells": {
+  "setup": "Raisa knocks with her heel, exactly twice. \"Rounds for two cans. I don't rob honest doors. I feed them. The rate is honest today. Tomorrow it won't be.\"",
+  "a_label": "Buy the rounds",
+  "a_text": "Two cans go. Six rounds in the handkerchief, warm from a pocket. Raisa says: \"don't spend them on arguments. Arguments are cheaper than tins.\"",
+  "b_label": "Send her off",
+  "b_text": "The heel heads for the elevator. You keep the cans, and the feeling that you just lost on the rate."
+ },
+ "peephole_shot": {
+  "setup": "Someone breathes into the peephole, much too close. The breath is even, without Semyonych's cough. Steam stays on the glass, and in the steam a finger draws your apartment number.",
+  "a_label": "Shoot the peephole",
+  "a_text": "The peephole bursts into a star. Behind the door someone gasps and drops something metal. The steam on the glass doesn't draw anymore.",
+  "b_label": "Tape it over",
+  "b_text": "You tape the peephole crosswise. The breath takes offense and goes downstairs, counting doors. It skips yours."
+ },
+ "basement_lurker": {
+  "setup": "The spoon is under the hatch again, but today it scrapes a step, not a can. Twelve steps. Someone is coming up and stops on the seventh, as if reading a sign.",
+  "a_label": "A shot downward",
+  "a_text": "A bang in the shaft. The spoon falls and stops arguing. On the seventh step, a can of saury remains, already unguarded.",
+  "b_label": "Slam the hatch",
+  "b_text": "The lid hits someone else's fingers. The fingers take offense in silence. You sit on the lid until the shaking runs out."
+ },
+ "horde_warning": {
+  "setup": "The crowd turns toward your entrance. Someone in front jabs a stick at the windows and counts out loud. Four windows that aren't yours are left before yours.",
+  "a_label": "Two shots in the air",
+  "a_text": "The count breaks. The crowd shies toward the swings, like bad weather shown an umbrella. The stick stays by the door.",
+  "b_label": "Lie down and don't breathe",
+  "b_text": "Dust packs your mouth. The crowd passes, drops the stick and a stranger's intercom. You breathe only when the shuffling fades."
+ },
+ "window_scare": {
+  "setup": "A finger runs along the glass again, this time with a nail. The nail writes \"open\" and skips the soft sign. Grammar outside has gotten worse.",
+  "a_label": "Shoot the frame",
+  "a_text": "The glass gives no stars, only a hole and silence. The nail drops onto the ledge. The writing stays, but the author has gone off to study spelling.",
+  "b_label": "Draw the curtain",
+  "b_text": "The \"linen\" curtain covers the writing. The nail scrapes another minute and gives up. The linen holds better than your nerves."
+ },
+ "soldier_box": {
+  "setup": "Kolya leaves a green crate by the door, stenciled INVENTORY. Chalk on the lid: \"if Noon doesn't come, take it. I'll log it as a loss.\"",
+  "a_label": "Take the crate",
+  "a_text": "Inside, loose rounds and instructions on how not to shoot your own. The instructions are shorter than the list of your own.",
+  "b_label": "Leave it for Kolya",
+  "b_text": "The crate sits until evening and vanishes along with the chalk. Noon never called you by your surname. That's a plus."
+ },
+ "landing_shot": {
+  "setup": "You open the door a palm's width. On the landing stands a figure in size-forty-three slippers, holding your mug. The mug taps the railing: knock, knock, not even out of breath.",
+  "a_label": "Shoot onto the landing",
+  "a_text": "The mug flies apart. The figure drops a shard with apartment three's number and goes downstairs already barefoot. The slippers stay.",
+  "b_label": "Lock it again",
+  "b_text": "The bolt hits fingers. Not yours. The mug knocks another minute and goes quiet. Tea is cancelled today."
+ },
+ "kid_shells": {
+  "setup": "Mitya lays three rounds on the mat and whispers: \"Found them in Uncle Vitya's box. Mom said you don't eat iron. Can I leave them with you? My pockets have holes.\"",
+  "a_label": "Take the rounds",
+  "a_text": "Three rounds, warm from a child's palm. Mitya nods like a grown supply clerk. The post makes you uneasy.",
+  "b_label": "Let him keep them",
+  "b_text": "You teach him to hide the rounds in a sock, not a pocket. Mitya listens with a straight face. The sock immediately becomes the most guarded place on the fifth floor."
+ },
+ "radio_belt": {
+  "setup": "The VEF hisses and then says, like it's any other day: \"the dead sentry on the first floor still has his belt. The rounds are in the pouch. Don't call the elevator. It's already taken.\"",
+  "a_label": "Go down for the belt",
+  "a_text": "The sentry really is on the first floor, the belt is in place, and the elevator stays quiet out of politeness. The pouch is heavy. You don't look the sentry in the face longer than a second.",
+  "b_label": "Turn the news off",
+  "b_text": "You twist the volume knob to zero. The belt stays with its owner. The owner, it seems, doesn't mind."
+ },
+ "flat_falls": {
+  "setup": "The riser has burst. While you make it to the stairs, the drips count your cans out loud. The floor is filing a complaint. The door is still holding.",
+  "a_label": "Take the cans and go up",
+  "a_text": "You take two cans and the rug. The landing smells of wet lime. The roof is closer than it looked from the couch.",
+  "b_label": "Leave the extra",
+  "b_text": "The extra stays with the apartment. You still pick one can up off a step. It was lying there as if it knew the schedule."
+ },
+ "courier_cod": {
+  "setup": "A courier in a yellow raincoat looks through the peephole. The raincoat isn't yellow in places anymore. He holds up a bag and a tablet: \"Order from the third. Payment on delivery.\" The tablet is soaked, the total blinks. He knocks twice, like an ordinary person.",
+  "a_label": "Pay with a can",
+  "a_text": "He checks the can against the receipt, nods, and leaves the bag. Inside, noodles that have outlived more neighbors, and a sticker: \"thanks for choosing us.\"",
+  "b_label": "Say the addressee is gone",
+  "b_text": "The courier sighs as if this is already the hundredth departure of the shift, and goes downstairs. He takes the bag. The receipt stays under the door."
+ },
+ "nine_am": {
+  "setup": "At ten to nine someone walks to the stop that isn't there anymore. It's a habit of the city, not a turn number.",
+  "a_label": "Nod like a colleague",
+  "a_text": "He nods back and straightens a badge that isn't there. For a second you're ashamed you aren't at work. Then ashamed that you're ashamed.",
+  "b_label": "Don't stick your head out",
+  "b_text": "At nine sharp the shuffling dies by the pole. At nine-oh-five he walks back, already without the jacket and with somebody else's briefcase."
+ },
+ "zina_bunker": {
+  "setup": "Behind the panel where the fuses used to live, a plywood door with no number. Behind it a cot, a kettle, and a ledger of tenants. On the cover, in Aunt Zina's hand: \"not for the choir.\"",
+  "a_label": "Take the ledger",
+  "a_text": "In the ledger your surnames sit across from cans and debts. Viktor Semyonych has a note: \"snitched.\" Your line is still blank, and that is already a compliment.",
+  "b_label": "Close it and forget",
+  "b_text": "You shut the little plywood door. The kettle ticks anyway, as if the super's shift never ended."
+ },
+ "radio_contest": {
+  "setup": "The receiver, if it is alive, catches a host with porridge in his voice. A contest for the best survivor: the prize is a cot and three cans. You have to give a call sign and how many days you didn't open the door for nothing.",
+  "a_label": "Go on the air",
+  "a_text": "You give the call sign \"Door.\" The host repeats it as if it is already taken, and promises to call back. Nobody calls back. Still, they know you now by a name you never gave.",
+  "b_label": "Switch off mid-word",
+  "b_text": "The contest goes on without you. Someone wins a can live on air and immediately regrets giving an address."
+ },
+ "intercom_floor": {
+  "setup": "The intercom names a floor you don't live on. One rule or one trap. It doesn't say which.",
+  "a_label": "Name the floor",
+  "a_text": "The voice thanks you and wishes you a good day. After that, someone breathes in the handset and wishes you one too. Less officially.",
+  "b_label": "Stay quiet until the click",
+  "b_text": "The pause ends. The voice apologizes for the fault and moves on, to floors where nobody picks up anymore."
+ },
+ "tamagotchi_drawer": {
+  "setup": "A keychain beeps in the hall drawer, a pixel beast on its screen. Three buttons are worn off by fingers that still remember it had to be fed. The screen asks to eat. So do you.",
+  "a_label": "Feed it a crumb",
+  "a_text": "The beast stops beeping and falls asleep down to a pixel. You feel responsible for a technology that is already gone.",
+  "b_label": "Take the battery out",
+  "b_text": "The beep ends on a half note. The drawer gets more honest, and a little emptier."
+ },
+ "dialup_night": {
+  "setup": "At night the receiver starts screaming on its own, as if it is dialing a number down a long wire again: screech, pause, screech. The neighbors don't knock. They know this one too.",
+  "a_label": "Wait for the tone",
+  "a_text": "The tone comes, and it is someone else's breathing. You switch it off. Your hand still remembers waiting for the connection.",
+  "b_label": "Yank the power",
+  "b_text": "Silence comes back too fast. Even the faucet takes offense."
+ },
+ "sigma_landing": {
+  "setup": "A person in a hood sits on the landing eating tinned stew alone, back to the wall. Without looking up he says he is the sigma of the stairwell. The pack, according to him, has the day off.",
+  "a_label": "Sit beside him in silence",
+  "a_text": "You each eat your own. It is almost a club. He nods as if he put you on the staff with no interview.",
+  "b_label": "Walk on to your place",
+  "b_text": "He doesn't call after you. Sigmas, apparently, are not allowed to call after anyone. The smell of stew follows you to the mat."
+ },
+ "carpet_wall": {
+  "setup": "The carpet on the wall has slid sideways, and under it a map of the basement is drawn in pencil. The arrow leads to the panel. The caption is tiny: \"Zina knows. You can too.\"",
+  "a_label": "Copy the map",
+  "a_text": "You copy the arrow onto a utility bill. The bill finally becomes useful.",
+  "b_label": "Hang the carpet straight",
+  "b_text": "The carpet covers other people's secrets again. The dust settles as if nothing had been there."
+ },
+ "sweet_bread": {
+  "setup": "In the breadbox lies a piece someone already sprinkled with sugar. The sugar ticks like small change. Breakfast from the life where you still waited for Mom to get off work, only Mom isn't coming to tea anymore.",
+  "a_label": "Eat it with the sugar",
+  "a_text": "Sweet, stale, and honest. For a second the apartment is ordinary again.",
+  "b_label": "Leave it for Barbos or the shelf",
+  "b_text": "The piece stays. The sugar draws ants the building never had. Now it has them."
+ },
+ "mom_stair": {
+  "setup": "From the stairs, a child's voice, no longer a child's in pitch: \"I'm waiting for Mom to get off work.\" A line learned by heart. Then silence, and someone shifts a bag.",
+  "a_label": "Answer through the door",
+  "a_text": "You say that work is over for everyone. The voice thanks you. That is worse than if it had taken offense.",
+  "b_label": "Don't answer",
+  "b_text": "The line repeats twice more, quieter each time, and goes down toward the mailboxes."
+ },
+ "roof_wake": {
+  "setup": "You wake in a tent on tar paper. This is not the thirtieth night on the roof: you only just came up, and the city is not used to seeing you from above yet.",
+  "a_label": "Find a can in the carpet's pocket",
+  "a_text": "A sprat is stuck in the fringe. The pigeons file a collective complaint with a look.",
+  "b_label": "Count the neighboring roofs",
+  "b_text": "There are seven, and someone already lives on three of them. You wave. Not everyone waves back, and that is already statistics."
+ },
+ "roof_escape": {
+  "setup": "The helicopter circles and again drops leaflets, not a ladder. The rope to the next building creaks, but it holds. The stairs down are familiar. Only the view from above doesn't lie.",
+  "a_label": "Take the rope",
+  "a_text": "Your hands burn. On the other side an empty roof and someone else's mug meet you. You don't take the mug. You take yourself.",
+  "b_label": "Take the stairs down",
+  "b_text": "The steps count you back down. Below: the courtyard, a cart, and a road that has no need of your knocking."
+ },
+ "roof_rain": {
+  "setup": "The rain starts at once and means it. The tent holds exactly as far as the seam. The pigeons go under a sign that isn't there and look at you like a bad contractor.",
+  "a_label": "Hold out a pot",
+  "a_text": "The water collects cloudy, but it is water. You drink and pretend it is soup.",
+  "b_label": "Burrow into the carpet",
+  "b_text": "The carpet smells of the apartment. The rain knocks on it like that same neighbor, only without asking to be let in."
+ },
+ "pigeon_watch": {
+  "setup": "A pigeon lands on the rope and doesn't fly off. Electrical tape on its leg, a thread under the tape. It looks into the tent as if checking an inventory.",
+  "a_label": "Nod to it",
+  "a_text": "The pigeon nods back. Either it was trained, or the two of you already keep house.",
+  "b_label": "Shoo it with a towel",
+  "b_text": "It flies off low and offended. A minute later it is sitting in the same place, already without the thread. The thread is on your knee."
+ },
+ "pigeon_ultimatum": {
+  "setup": "The same pigeon, or its lawyer, drops a rolled note by the tent. Inside, in pencil: \"Crumbs by evening. Otherwise the beak knows your carpet.\" The signature is illegible. The seal, made of droppings, is perfectly legible.",
+  "a_label": "Pay with a crumb",
+  "a_text": "The pigeon eats slowly, with a creditor's dignity. By evening the rope is quieter.",
+  "b_label": "Write a refusal",
+  "b_text": "You write \"no\" on the back and return the roll. The pigeon reads it, as far as that is possible, and carries the petition off to an unknown office."
+ },
+ "drone_pass": {
+  "setup": "A drone buzzes over the roofs with a blinker that still believes in delivery. It drops lower, looks into the tent with its camera, and flies off without apologizing.",
+  "a_label": "Wave an empty can",
+  "a_text": "The drone hovers as if scanning a barcode. There is no barcode. It leaves, a disappointed accountant.",
+  "b_label": "Cover yourself with the carpet",
+  "b_text": "The camera loses interest. Under the carpet it is dark and smells of that apartment's dust."
+ },
+ "drone_wrong": {
+  "setup": "The drone comes back and drops a parcel into the wrong life. The parcel bursts on a sign: children's socks, a charger, and a note, \"leave it by the door.\" There is no door on the roof. There are socks.",
+  "a_label": "Take what's edible",
+  "a_text": "Nothing is edible, but the charger fits the flashlight. You pull the socks onto the kettle. The kettle says nothing, but it is warmer.",
+  "b_label": "Don't touch someone else's address",
+  "b_text": "The parcel soaks through. By evening another drone carries it off, already without the socks. The socks left on their own, and that is not your story."
+ },
+ "neighbor_roof": {
+  "setup": "On the roof across the courtyard, laundry is drying, and a man in slippers. He holds binoculars made of two cans. To him, you are a broadcast too.",
+  "a_label": "Show a can of food",
+  "a_text": "He shows his. An exchange of rates, no words. Today's rate is one to one, and both of you are unhappy.",
+  "b_label": "Hide behind the tank",
+  "b_text": "The binoculars watch the tank for another minute. Then the man gets bored and takes the socks off the antenna."
+ },
+ "rope_seen": {
+  "setup": "A rope hangs between your building and the next. Clothespins on it, and one child's mitten. The rope sags as if it already held someone and remembered.",
+  "a_label": "Touch the knot",
+  "a_text": "A sailor's knot, tied by someone proud. The rope hums in the wind like a string nobody asked for.",
+  "b_label": "Don't go near the edge",
+  "b_text": "You watch from the tent. The mitten swings and doesn't fall. It has a better character than the riser."
+ },
+ "flashlight_code": {
+  "setup": "At night a flashlight blinks from that roof: three short, a pause, two long. Either it is code, or a person who forgot the words and kept the rhythm.",
+  "a_label": "Answer with your own light",
+  "a_text": "They answer at once, too gladly. Then the signal breaks up, as if someone took the flashlight away.",
+  "b_label": "Don't shine",
+  "b_text": "The signal repeats for another hour and goes quiet mid-word. The dark becomes ordinary."
+ },
+ "kolya_light": {
+  "setup": "On the next roof a man with no shoulder boards waves a flashlight in time with the rain. If it is Kolya, he doesn't introduce himself a second time. The uniform lies the same way anyway, even wet.",
+  "a_label": "Knock back on the pipe",
+  "a_text": "The pipe carries the knock crooked. He knocks your name back, the one you never dictated. The stairwell is still talking, apparently.",
+  "b_label": "Put out your light",
+  "b_text": "He puts his flashlight out too. For a minute you both pretend the roofs don't exist."
+ },
+ "kolya_radio_roof": {
+  "setup": "Kolya, no doubt about it now, shouts from that roof with a radio, not a flashlight. The radio wheezes your call sign from the contest, or just the word \"door.\" He offers a frequency and doesn't promise there are people on it.",
+  "a_label": "Take the frequency",
+  "a_text": "You write the digits on a can. At night something sometimes breathes in them. That is almost mail.",
+  "b_label": "Say the battery died",
+  "b_text": "He nods as if batteries die for everyone on a schedule, and hides the radio in a bucket."
+ },
+ "dog_roof": {
+  "setup": "Barbos comes out of the tent, looks at the city, and sits so the wind isn't in his face. He has already decided the roof is an apartment with a bad housing office, which is to say a normal one.",
+  "a_label": "Give him the edge of a can",
+  "a_text": "He eats carefully, so as not to offend the pigeons. The pigeons take offense anyway.",
+  "b_label": "Let him guard the edge",
+  "b_text": "Barbos guards the edge of the roof the whole shift and barks at a drone once. The drone climbs."
+ },
+ "mitya_stream": {
+  "setup": "Mitya sets his phone on a brick and whispers into the camera. Viewers: zero. The chat is empty, but he says hello anyway and promises a roof review \"for those who get it.\" No one who gets it is in the chat either.",
+  "a_label": "Sit in frame and say nothing",
+  "a_text": "The counter becomes one for a second and goes dark. That was you, and you didn't subscribe. Mitya doesn't hold it against you. What matters to him is that the stream happened.",
+  "b_label": "Ask him to switch it off",
+  "b_text": "He switches it off and says the recording will stay for the archive. The archive is the phone's gallery and nobody else."
+ },
+ "stranger_stream": {
+  "setup": "On a brick by the antenna, a phone is streaming an empty roof. The chat is silent. Now and then a mitten on the rope crosses the corner of the frame. The host isn't in sight. The voice is young and trying very hard.",
+  "a_label": "Say \"I'm here\" into the mic",
+  "a_text": "The counter blinks and drops. The voice thanks the guest. The guest is you, and you are so embarrassed that even the pigeon looks away.",
+  "b_label": "Lay the phone screen down",
+  "b_text": "The stream goes black. Somewhere below, maybe someone sighs. Maybe not."
+ },
+ "mitya_zero": {
+  "setup": "Mitya rewatches yesterday's stream, the one where the viewers never happened. He cuts out the pauses and says editing is already a profession. The wind doesn't look at portfolios.",
+  "a_label": "Praise the shot with the pigeon",
+  "a_text": "He blushes as if it were a prize. That evening the pigeon in the frame behaves more professionally than both of you.",
+  "b_label": "Tell the truth about zero",
+  "b_text": "Mitya nods. The truth isn't news to him. He already keeps the numbers more honestly than the radio."
+ },
+ "raisa_stall": {
+  "setup": "A folding table on the next roof. Raisa Ivanovna takes cans and hands out thread, as if the trade had simply changed floors. She can come to terms even with the lock on someone else's hatch. That is almost rizz, only with invoices.",
+  "a_label": "Buy thread for a can",
+  "a_text": "The thread is strong. Raisa writes you into the notebook without spite, and that is worth more than the thread.",
+  "b_label": "Only say hello",
+  "b_text": "She says hello as if you already owe her the greeting, with interest. You leave empty-handed, and with a full notebook in her head."
+ },
+ "raisa_debt": {
+  "setup": "Raisa finds you with her eyes, faster than the pigeons. The notebook is open to the page where you took the extra, back in the apartment. She doesn't shout. She names the sum in cans and offers an installment plan. Roof terms.",
+  "a_label": "Give one can",
+  "a_text": "The page gets a check mark. Raisa says \"we live.\" In her mouth that is both a contract and a threat about the weather.",
+  "b_label": "Say the cans have run out",
+  "b_text": "She writes \"later\" and underlines it twice. The underline is audible."
+ },
+ "raisa_ledger": {
+  "setup": "A sheet is clipped to the rope with a clothespin. It is Raisa's statement: who owes the roof what. Your line is short if you paid, and very detailed if you didn't.",
+  "a_label": "Add \"received\"",
+  "a_text": "You put down a squiggle. By evening the sheet is gone. Accounting on the roof works faster than the mail.",
+  "b_label": "Take the sheet and burn it",
+  "b_text": "The ash blows toward Raisa. She most likely knows the text by heart. The fire was for your peace of mind, and the peace of mind didn't come back."
+ },
+ "zina_sheets": {
+  "setup": "Sheet music is tied to the antenna. Signed at the bottom: \"Zina, apt. 1.\" The choir you do or don't owe rehearses without you and without the building. The wind sings off-key, and honestly.",
+  "a_label": "Take one sheet",
+  "a_text": "On the back, a map of the roofs and the word \"dacha.\" Aunt Zina was planning farther than the stairwell.",
+  "b_label": "Leave the notes to the rain",
+  "b_text": "The ink runs. The melody gets shorter and, maybe, better."
+ },
+ "zina_antenna": {
+  "setup": "You hold the sheet music to Kolya's radio, if the frequency is still alive, or simply to your ear. Through the noise comes Aunt Zina's voice. She is not dictating a hymn. She is dictating a plot number.",
+  "a_label": "Write the number down",
+  "a_text": "The digits settle onto a can next to Kolya's frequency. The can becomes an archive.",
+  "b_label": "Crumple the sheet",
+  "b_text": "The voice takes offense and drowns in the static. The plot stays a rumor."
+ },
+ "wedding": {
+  "setup": "Two antennas over, a wedding on a roof. The bride is Lena from the ninth, the groom Pasha from the pharmacy, both in plastic bags over their good clothes. The pigeons sit in the front row and do not applaud. Someone shouts \"bitter,\" and by now that is about the rain.",
+  "a_label": "Raise a can instead of a glass",
+  "a_text": "They notice you and shout a toast your way. The toast is short: \"may she stay standing.\" Unclear whether they mean the roof or you. You drink rainwater and bow.",
+  "b_label": "Don't look",
+  "b_text": "The music from the phone dies with the battery. You hear only laughter, and one sob, very sober."
+ },
+ "helicopter_menu": {
+  "setup": "The helicopter hangs so low the tent wants to resign. Instead of a ladder, leaflets pour down. It is a menu: pizza, a pre-war price, a phone number made of the wrong digits. In the margin, by hand: \"kitchen's closed, but hang on.\"",
+  "a_label": "Pocket the menu",
+  "a_text": "The paper warms less than the carpet, but it has an address faded down to the word \"dacha.\"",
+  "b_label": "Wave so it leaves",
+  "b_text": "The pilot, if there is one in there, rocks the machine. That is either a hello or a no. The helicopter goes. The leaflet stays on your face."
+ },
+ "roof_vending": {
+  "setup": "By the lift housing stands a soda machine. The little bulb still believes in coins. The board says \"select a drink\", and one slot blinks, though inside there is only dust and, if you knock, a single tin stuck to a dream.",
+  "a_label": "Spend the last coins",
+  "a_text": "The machine thinks, buzzes, and pays out a tin with a sound like it is handing over its pension. Inside, it is sweet and warm. You do not argue.",
+  "b_label": "Hit the slot",
+  "b_text": "The tin drops onto your boot and stays in one piece. The machine goes dark, offended on behalf of the institution."
+ },
+ "rope_cross": {
+  "setup": "The rope creaks an invitation. On the far side someone has left a mug and a note: \"if you make it, the mug is not yours.\" The rain makes the knots more honest.",
+  "a_label": "Crawl across",
+  "a_text": "The middle sags until the courtyard is a cinema. You make it. You do not take the mug. You do bring a rusk someone dried on nothing but their word.",
+  "b_label": "Stay",
+  "b_text": "You wave at the mug. The mug does not wave. By evening you are calmer for it."
+ },
+ "rain_bucket": {
+  "setup": "The rain is on its third day of not asking. The tank is already knee-deep, and someone's badge floats in it, with no name.",
+  "a_label": "Bail it into bottles",
+  "a_text": "The bottles come away heavy and useful. You dry the badge. The name is still missing.",
+  "b_label": "Cover the tank with the carpet",
+  "b_text": "The carpet drinks the rain for you. By evening it weighs as much as a neighbour you would not let in."
+ },
+ "roof_crumbs": {
+  "setup": "Crumbs in the tent seam again. They are not yours, but the pigeon has not served a writ yet.",
+  "a_label": "Eat the seam",
+  "a_text": "Crumbs, thread, and the taste of carpet. Nutritious, conditionally. Insulting, for certain.",
+  "b_label": "Give the seam to the sky",
+  "b_text": "You shake the crumbs over the edge. From below, someone says \"thank you\", and not to you."
+ },
+ "roof_quiet": {
+  "setup": "An hour without wind. The antenna is silent. The pigeon is busy with a ledge that is not yours. You can shut your eyes without shutting the city.",
+  "a_label": "Catch your breath",
+  "a_text": "You dream a door that opens inward. When you open your eyes, it is still outside.",
+  "b_label": "Watch the edge",
+  "b_text": "By morning you know how many times the other lamp blinked. The number is not round, and so it is true."
+ },
+ "hatch_shot": {
+  "setup": "They push the hatch from below. They do not shout. They breathe as if they are counting the steps, and your rounds.",
+  "a_label": "Fire into the gap",
+  "a_text": "A bang, and the lid seats. The casing rolls off toward the pigeons, and they pretend the consumables are not theirs.",
+  "b_label": "Heave the tank on",
+  "b_text": "The tank is heavier than the argument. The knocking stops. The water smells faintly of iron, and of a plumber's victory."
+ },
+ "tank_rounds": {
+  "setup": "Under the water tank, a crate that once held cable. Inside it is not cable. It is rounds, in a sock. The sock has been washed. Someone prepared with manners.",
+  "a_label": "Take the sock",
+  "a_text": "The rounds are dry. You leave the sock. Even on a roof, there are limits.",
+  "b_label": "Close the crate",
+  "b_text": "Let it lie. Water has a poor enough name already. It did not need an arsenal on top of that."
+ },
+ "sigma_roof": {
+  "setup": "That same hood turns up on your roof. He says he moved higher because a sigma needs the view. He eats alone. He offers you a seat no closer than two metres: brand distance.",
+  "a_label": "Sit at your distance",
+  "a_text": "The two metres are kept. No talk is required. The wind works for both of you.",
+  "b_label": "Say the roof is taken",
+  "b_text": "He nods, as if that belongs to the look as well, and goes off along the rope so confidently that you are almost envious."
+ },
+ "aura_can": {
+  "setup": "Mitya, or the wind in his manner, says the tin's aura is in the minus today. An ordinary tin. Sprats. If the aura is real, it smells of tomato.",
+  "a_label": "Eat it despite the aura",
+  "a_text": "The aura's minus has no taste. Being full does. Mitya logs it as a disputed episode.",
+  "b_label": "Leave the tin until tomorrow",
+  "b_text": "Tomorrow the aura is no better. The pigeon does land closer, as if it is pricing an asset."
+ },
+ "skibidi_speaker": {
+  "setup": "Out of the speaker on the shed tears a word children were still yelling before any of this. The wind finishes it for them. Mitya, if he is nearby, nods like a connoisseur. You nod too, so you will not be that adult.",
+  "a_label": "Sing along off the beat",
+  "a_text": "What comes out is cringe of such density that even the drone climbs. Mitya says: \"based\". You do not ask which kind.",
+  "b_label": "Switch off the speaker",
+  "b_text": "The word cuts off. The silence after it is far too adult."
+ },
+ "base_sprat": {
+  "setup": "Kolya shouts from the other roof that sprats are base. You ask whether he means a military base or a base for living. He thinks, and answers: fish. The argument is closed.",
+  "a_label": "Raise the tin in agreement",
+  "a_text": "Kolya salutes with the flashlight. International protocol is observed.",
+  "b_label": "Eat without the salute",
+  "b_text": "A base stays a base with no ceremony. Kolya takes no offence. He has his own tin."
+ },
+ "npc_roof": {
+  "setup": "You catch yourself at the edge, standing there and choosing whether to wave, as if a bar hung over your head and you were a character they forgot to write a line for.",
+  "a_label": "Wave anyway",
+  "a_text": "The line turns up. The other roof waves back a beat late, as if they too had been waiting for the prompt.",
+  "b_label": "Stand until dark",
+  "b_text": "The bar never appears. Your legs go numb the honest way, with no interface."
+ },
+ "dialup_roof": {
+  "setup": "The radio suddenly howls a connection: a screech, a trill, a pause. Kolya swears it is not him. The sound is familiar, a wait that used to end in a click.",
+  "a_label": "Listen through to the click",
+  "a_text": "The click comes. After it, a woman's voice dictates a plot number and stops, as if the money on the card ran out.",
+  "b_label": "Turn the frequency",
+  "b_text": "The screech leaves. The rain stays, and at least the rain is free."
+ },
+ "carpet_tent": {
+  "setup": "The carpet you dragged up, or that dragged itself, wears its pattern on the outside. The ornament looks at the sky. The sky does not care. You do.",
+  "a_label": "Turn the pattern inward",
+  "a_text": "The tent feels like home, except the floor is roofing felt.",
+  "b_label": "Give a corner to the wind",
+  "b_text": "The corner flaps all night, like a door you no longer open."
+ },
+ "sweet_roof": {
+  "setup": "In the jacket pocket, sugar in a paper twist, and a rusk. It is that same sweet bread, only the bread is a rusk now, and the sugar has set into one expensive stone.",
+  "a_label": "Split it and eat",
+  "a_text": "Sweet, and dusty. For a second you are waiting for someone to say you will spoil your appetite.",
+  "b_label": "Give it to Mitya or the pigeon",
+  "b_text": "Whoever receives it does not ask what was in it. The crunch is grateful."
+ },
+ "bag_patch": {
+  "setup": "The bag of bags, which used to live in the overhead cupboard, becomes a patch. You work a bag into the hole, and the hole looks official.",
+  "a_label": "Patch it",
+  "a_text": "The rain looks for another way in and, for a time, gives up. The bags rustle like an archive.",
+  "b_label": "Leave the hole as a window",
+  "b_text": "Through the hole, a square of sky big enough for a helicopter. Lovely, and wet."
+ },
+ "six_seven": {
+  "setup": "At night a voice counts for no reason: four, five, and then, already a whisper, six... seven. Mitya, if he is not asleep, goes still, as if it were a password and not insomnia. You pretend you did not understand. Anyone who does, if such people exist, will.",
+  "a_label": "Count to seven aloud",
+  "a_text": "On seven the radio clicks, and for a second the lift music comes through. Then the rain again.",
+  "b_label": "Cut off the count",
+  "b_text": "The voice takes offence and starts again from the beginning. You switch off at three. The superstition stays with you."
+ },
+ "cringe_wave": {
+  "setup": "You wave at the wedding too widely. The groom waves back at the drone, not at you. The bride waves at you and regrets it at once. It shows, even without binoculars.",
+  "a_label": "Bow and hide",
+  "a_text": "The cringe settles like dust. The wedding goes on being a wedding without you in it, and everyone has an easier time.",
+  "b_label": "Shout congratulations",
+  "b_text": "The wind eats half the words. \"Bitter\" reaches them as \"bit\", and they decide it was the toast. You get the credit."
+ },
+ "mom_below": {
+  "setup": "From below, out of the stair shaft, someone is waiting again for Mum to get off work. The voice is already hoarse. The echo has added years of service.",
+  "a_label": "Shout that the shift is over",
+  "a_text": "The echo brings your words back kinder than you said them. Gratitude from below. You sit for a long time after.",
+  "b_label": "Close the hatch with the carpet",
+  "b_text": "The voice becomes furniture. It is not a decision. It is soundproofing."
+ },
+ "test_bars": {
+  "setup": "In the flat one floor down, the television is still showing colour bars and a tone. The screen shines into a puddle. Someone once waited for a film to start after the bars.",
+  "a_label": "Watch the bars for a minute",
+  "a_text": "The film does not start. The tone, though, levels your thoughts better than the radio.",
+  "b_label": "Throw a rag at the window",
+  "b_text": "You miss. The rag becomes a flag on the ledge. The television does not give up."
+ },
+ "horde_below": {
+  "setup": "The street under the block is thickening. They are not in ranks, but they all go one way, like a shift coming on, only this shift will not end. The tent suddenly seems high, and not high enough.",
+  "a_label": "Lie still and show no light",
+  "a_text": "The crowd passes without a head lifted. The roof is not their work yet.",
+  "b_label": "Go down and introduce yourself",
+  "b_text": "The introduction takes one step and then occupies nothing."
+ },
+ "rain_leak": {
+  "setup": "The tent seam gives way directly over your neck. The rain finds this funny.",
+  "a_label": "Move the carpet",
+  "a_text": "The neck is saved. The feet open negotiations with a puddle.",
+  "b_label": "Endure it and count the drops",
+  "b_text": "By a hundred you grow kinder. Past a hundred you cough."
+ },
+ "ammo_drone": {
+  "setup": "A drone hangs too low and too long. Someone else's bag is in its claws. Your tent is in its camera. The rounds in the sock suddenly become an argument.",
+  "a_label": "Shoot it down",
+  "a_text": "The drone sneezes a spark and drops the bag into your carpet. Inside, rusks and a stranger's bill. The rusks are yours by right of gravity.",
+  "b_label": "Do not spend the round",
+  "b_text": "The drone flies off. The rusks fly off with it. You are left with your principles and the hunger."
+ },
+ "road_first": {
+  "setup": "The asphalt starts at once. The cart creaks, the stairwell stays behind you, and this is not \"the first day of the road\". It is the first kilometre.",
+  "a_label": "Take the cart",
+  "a_text": "The wheel runs in eights, but the carpet fits in the cart. The road takes you seriously from the first step.",
+  "b_label": "Go light",
+  "b_text": "Your hands are free. By evening that is no longer an advantage. It is a draught."
+ },
+ "camp_gate": {
+  "setup": "The gate of the Dawn co-op. The number on the board has faded, and it matches the one they dictated on the radio. A guard in slippers checks surnames against a notebook. Behind him is a greenhouse, and someone in it is humming without words.",
+  "a_label": "Give your surname",
+  "a_text": "The surname is in the notebook. Beside it, a note: \"knocked, third floor.\" From the greenhouse, Semyonych nods, as if he wrote you in back at the stairwell. The gate opens without fanfare.",
+  "b_label": "Say you are from the contest",
+  "b_text": "They walk you to a garden bed. The prize is a cot by the wall, and seedlings that have outlived a great deal of news. The host, if there was one, is a watering can now."
+ },
+ "stairwell_last": {
+  "setup": "The last flight smells of the same soup as the first day. On the rail, someone's mitten, a city one now, not a roof one.",
+  "a_label": "Take the mitten",
+  "a_text": "It is almost dry. The road becomes personal at once.",
+  "b_label": "Do not touch what is not yours",
+  "b_text": "The mitten stays to guard the rail. Its contract runs longer than yours."
+ },
+ "car_locked": {
+  "setup": "At the kerb, a grey car with the boot open and the doors shut. On the mirror hangs a fob that used to squeak if nobody fed it.",
+  "a_label": "Search the boot",
+  "a_text": "A first-aid kit, a pump, and one tin. The pump is not for eating. The tin is.",
+  "b_label": "Do not get into a stranger's car",
+  "b_text": "The car remains a monument to a traffic jam. You go on by foot, and that is the more honest way."
+ },
+ "car_radio": {
+  "setup": "In another car the keys are in the ignition, and the stereo screams on its own, as if it has caught the line again: a screech, a pause, someone's digit. On the seat, a cassette and the pencil that used to rewind it.",
+  "a_label": "Hear it out",
+  "a_text": "After the screech the announcer repeats the plot number and stops mid-word, the way a tape runs out.",
+  "b_label": "Take the pencil",
+  "b_text": "The pencil still smells of graphite. You leave the stereo alone. Let it scream into the cabin, not at the road."
+ },
+ "car_glove": {
+  "setup": "The glovebox holds on its word of honour and a strip of electrical tape. Inside: a passport with no photo, a sweet wrapper, and two rounds wrapped in the wiper instructions.",
+  "a_label": "Take the rounds",
+  "a_text": "You leave the instructions. The wipers already know their work better than the city does.",
+  "b_label": "Shut the glovebox",
+  "b_text": "Let it lie. Someone has already made off with the car's peace."
+ },
+ "commute_nine": {
+  "setup": "At ten to nine, that same jacket is walking the highway, already without the jacket. He stops at a bus stop that is not there and looks at his wrist. At 09:00 he steps on, very punctual for a man who has nowhere to be late to.",
+  "a_label": "Let him go first",
+  "a_text": "You give the road to a habit. He nods the way people nod in a lift, and he does not eat you. Today he is on shift, not at lunch.",
+  "b_label": "Turn into a courtyard",
+  "b_text": "Through the courtyard you hear him pass, on time. The only lateness today is yours, and it is the one that saves you."
+ },
+ "nine_am_card": {
+  "setup": "An office pass lies in a puddle. The photo has washed off. The surname has not. It is his pass, or one very like it. The turnstile he is looking for stands two districts from here, and it is not waiting.",
+  "a_label": "Set it on the kerb",
+  "a_text": "Let him find it, if his route still includes kerbs. Other people's surnames do not warm you.",
+  "b_label": "Keep it in the cart",
+  "b_text": "The pass rides with you for a day and starts to seem like a ticket. It is not a ticket."
+ },
+ "contest_heats": {
+  "setup": "The receiver in the cart picks up the same contest. The host reads out the call signs, and \"Door\" comes between \"Tin\" and \"Stair\". He asks you to stay on a line that is not there.",
+  "a_label": "Answer with your call sign",
+  "a_text": "The air rasps and accepts you. They promise a cot. The promise weighs less than a tin, but it is pleasant not to have been crossed off.",
+  "b_label": "Turn it down",
+  "b_text": "The contest goes on for those who still need a prize. What you need, for now, is the road."
+ },
+ "contest_final": {
+  "setup": "The contest's last broadcast catches you at the roadside. The host names the winner in a rasp, then admits there is one cot and more finalists than that. The prize is cut up into seedlings. Your call sign is on the list, or the host is pretending he looked.",
+  "a_label": "Demand your row",
+  "a_text": "You are promised the third row by the fence. It is humiliating, and specific, which means it is already a plan.",
+  "b_label": "Switch off at the prize",
+  "b_text": "Someone else's call sign beats a tin of peas. You are not jealous. The peas are still somewhere ahead."
+ },
+ "dacha_sign": {
+  "setup": "A sign reading \"Allotments\" lies in the ditch, but the arrow is still trying. On the back, someone's list of seedlings: tomatoes, and, set apart, \"do not touch Zina's.\"",
+  "a_label": "Follow the arrow",
+  "a_text": "The arrow is wrong by half a kilometre and still brings you to a fence. The fence smells of green tops.",
+  "b_label": "Cut through the garages",
+  "b_text": "The garages are empty and they boom. In one of them, a carpet on the wall. You do not linger, but you bow to the habit."
+ },
+ "seedlings": {
+  "setup": "A greenhouse with no roof holds its seedlings all the same. The tomatoes are small, mean, and alive. They look at you as if you were the one late to water them, and not the end of the city. A handwritten sign beside them: \"do not eat without asking, they keep count.\"",
+  "a_label": "Ask for one",
+  "a_text": "You say it aloud, because the sign was not joking. A tomato falls off the plant by itself. Sour. Honest.",
+  "b_label": "Water them from the bottle",
+  "b_text": "The seedlings offer no thanks, but they stop condemning you. That is already a contract."
+ },
+ "raisa_invoice": {
+  "setup": "At the gate, not yours yet, a folding table. Raisa is writing an invoice for everything ever taken from her table, a look included. She counts aloud and is not angry. Anger has its own line, and a price.",
+  "a_label": "Sign and give a tin",
+  "a_text": "The line closes. Raisa stamps it with a lid and says she keeps a branch at the dacha. The branch looks like a stool.",
+  "b_label": "Say the notebook got wet",
+  "b_text": "She brings out a second notebook. Of course there was a copy. You are signed in it already, in her hand, and it looks very much like yours."
+ },
+ "raisa_pay": {
+  "setup": "Raisa catches the cart not at a run, but by debit. She remembers the honest tin from the stairwell and offers to trade rounds for a place in the greenhouse, if any rounds are left.",
+  "a_label": "Give a round for a place",
+  "a_text": "The place turns out to be a hook for a jacket. The jacket hangs. That is already an address.",
+  "b_label": "Keep the round",
+  "b_text": "She writes down the refusal with no grudge in it. The grudge ran out back on the roof. What remains is the bookkeeping."
+ },
+ "victor_closed": {
+  "setup": "Semyonych sits on a stool by the gate. The same man: third floor, the tap, the mug. He knew you before you knew him. He is quiet, as if the door were still between you, only now the door is mesh.",
+  "a_label": "Set down a mug, if you find one",
+  "a_text": "There is no mug. You set down a tin. He takes it as an apology and shifts along the stool by the width of a palm.",
+  "b_label": "Look away",
+  "b_text": "He looks away too. It does not cancel the pass, and it does not hurry it. The mesh rings in the wind."
+ },
+ "victor_tea": {
+  "setup": "Semyonych pours something brown into a lid and holds it out, the way he did then, only this lid is off a barrel, not a tin. He remembers that you opened. He still thinks it was a good idea.",
+  "a_label": "Drink",
+  "a_text": "Brown, hot, and it does not kill you. He says he is the housing office here, and laughs alone, briefly.",
+  "b_label": "Decline politely",
+  "b_text": "He takes no offence. He sets the lid on your cart to let it cool. It cools for a long time."
+ },
+ "zina_dacha": {
+  "setup": "In the far greenhouse, Zina is humming. No choir, no stairwell, rubber boots. She knows you by the register, or by your back, and says the plot is registered to the stairwell, and the stairwell is here now.",
+  "a_label": "Ask about the choir",
+  "a_text": "She waves the watering can. The choir was a way not to hear the riser. The riser is finished. She can sing alone, only quieter.",
+  "b_label": "Help tie up a bush",
+  "b_text": "The bush holds. Zina writes you in for half a row in the same register, and the word \"choir\" is no longer there."
+ },
+ "mitya_map": {
+  "setup": "Mitya shows the gallery on his phone. Between the empty broadcasts, a road got filmed by accident: a turn, garages, an arrow in the ditch. He says it isn't content, it's a map, and he surprises himself.",
+  "a_label": "Follow his frames",
+  "a_text": "The frames are off by one fence and still lead to the beet tops. Mitya walks in silence, no stream. This is his best episode.",
+  "b_label": "Don't light the screen at night",
+  "b_text": "The screen goes dark. The road stays in memory worse than in the gallery, but quieter."
+ },
+ "mitya_offline": {
+  "setup": "Mitya's battery dies on the last frame of the gate. He says 'well, that's it,' with no tragedy. The chat that was never there certainly won't notice.",
+  "a_label": "Give him the quiet",
+  "a_text": "You don't comfort him. He nods, as if that was the comment that had been missing.",
+  "b_label": "Promise he'll finish the shoot",
+  "b_text": "The promise is a light one. He smiles as if there is one viewer after all, and it is you."
+ },
+ "kolya_road": {
+  "setup": "Kolya sits on the guardrail and fixes the radio with a fingernail. There is even less uniform on him than there was on the roof. He says the frequency is alive, and the camp lies over it by exactly half: there are cots, there is no helicopter.",
+  "a_label": "Believe the half",
+  "a_text": "Half a truth is still more than a pizza menu. You write down which half he means. He gets muddled and admits it honestly.",
+  "b_label": "Take the radio for an hour",
+  "b_text": "For an hour you listen to static, and once to the word 'seedlings.' You hand the radio back. Kolya checks whether you ate the button."
+ },
+ "kolya_truth": {
+  "setup": "Kolya catches up, already off the guardrail, and says it plain: there was no evacuation. There was a deal between Zina and the dacha people. He is not the hero of that sentence. He is just tired of lying in uniform.",
+  "a_label": "Thank him for the plain speech",
+  "a_text": "He waves it off. Plain speech, he says, is cheaper than a round today, and just as single-use.",
+  "b_label": "Ask why the shoulder boards",
+  "b_text": "He looks at the shoulder where they aren't, and laughs shorter than needed. It is enough for both of you."
+ },
+ "dog_road": {
+  "setup": "Barbos walks beside the cart and does not pull the leash, because there is no leash. At the fork he sits and looks toward the beet tops, not toward the highway. Mutts come with a navigator and no ads.",
+  "a_label": "Follow him",
+  "a_text": "The fork turns out shorter than the highway by one awful bridge. Barbos makes no comment. He only checks that you have not fallen behind.",
+  "b_label": "Call him onto the highway",
+  "b_text": "He comes, but keeps the grudge in his ears all day. By evening he forgives you for a crust."
+ },
+ "camp_smoke": {
+  "setup": "By evening the smoke over the gardens is kitchen smoke, not black. It smells of soup, not of wiring. Someone still knows how to call people with food, not a siren.",
+  "a_label": "Follow the smell",
+  "a_text": "The smell leads to a gate and a queue of two. A queue is already civilization.",
+  "b_label": "Go around by the field",
+  "b_text": "The field is wet. You see the greenhouses before the guard in slippers sees you."
+ },
+ "road_berries": {
+  "setup": "By the pole, someone was drying berries back in that other life. The berries have turned to pebbles, but the pebbles are sweet if you don't think about the date.",
+  "a_label": "Chew a handful",
+  "a_text": "Sweet, dusty, and you go on living. The pole has no objection.",
+  "b_label": "Leave them for the birds",
+  "b_text": "The birds already left them for you. The gesture is handsome, and hungry."
+ },
+ "road_quiet": {
+  "setup": "A bus stop in the ditch. The highway isn't running. The crickets are working a shift nobody cancelled.",
+  "a_label": "Catch your breath",
+  "a_text": "You dream of a door that opens inward. When you open your eyes, it is still outside.",
+  "b_label": "Walk in the dark",
+  "b_text": "The dark is honest. The foot finds the curb before the eye."
+ },
+ "bandits": {
+  "setup": "By the garages, two with flashlights ask you to 'share the route.' The lights are aimed at your chest. They can see the route anyway. In a talk like this, a round sounds louder than an argument.",
+  "a_label": "Fire into the air",
+  "a_text": "The air takes the bullet. The two take the hint and dissolve between the garages. The echo keeps guard for one more minute.",
+  "b_label": "Hand over the rusk now",
+  "b_text": "The rusk suits them better than geography. They even say 'night.' Night doesn't step in. The teeth don't either."
+ },
+ "dendy_blow": {
+  "setup": "On the back seat, a gray box with a slot for a cartridge. The cartridge is dusty. Out of old memory you blow into it, and the dust goes up like gold. The screen, of course, does not light. The hand remembers.",
+  "a_label": "Blow once more",
+  "a_text": "Nothing switches on. For a minute you still feel like the one who fixes the world by breathing.",
+  "b_label": "Put it back for children who aren't there",
+  "b_text": "The box stays in the car. Let it wait for someone who still believes in the slot."
+ },
+ "icq_ooh": {
+  "setup": "For a second, a sound comes through the noise, the one that used to greet a message: a short 'oh-oh,' wooden and homey. Nobody sent anything. The sound simply remembered you.",
+  "a_label": "Answer into the void",
+  "a_text": "You say 'here.' The air doesn't tick the box. It is enough that you answered.",
+  "b_label": "Pretend it was static",
+  "b_text": "The static comes back, obedient. The 'oh-oh' doesn't poke out again."
+ },
+ "cassette_pencil": {
+  "setup": "A cassette with no case, a pencil with no eraser. You turn the spool the way your fingers were taught, and the tape doesn't tear. What's on it is unknown: no tape deck to hand, only the gesture.",
+  "a_label": "Rewind to the end",
+  "a_text": "There is an end. That is already more than a lot of stairwell conversations had.",
+  "b_label": "Leave it in the glovebox",
+  "b_text": "Let it ride with its car. The cart is enough for you."
+ },
+ "sugar_road": {
+  "setup": "In a bag by the pole, a heel of bread and sugar in its own paper twist. Someone was packing a child's breakfast and didn't get it there. The twist is intact.",
+  "a_label": "Eat it like back then",
+  "a_text": "The sugar grits on your teeth. The heel holds. For a minute you are small again, angry with happiness.",
+  "b_label": "Set it higher on the curb",
+  "b_text": "Maybe it gets carried the rest of the way. Maybe the birds. You choose not to decide for them."
+ },
+ "bags_luggage": {
+  "setup": "A bag of bags that rode down from the overhead cupboard bursts on a bump. The bags scatter across the highway like very cautious people.",
+  "a_label": "Gather them back",
+  "a_text": "Gathering them takes shame and ten minutes. The carpet fits in the bag again.",
+  "b_label": "Let them go on the wind",
+  "b_text": "Two bags fly off into the field and become someone else's harvest. The cart is easier to pull."
+ },
+ "tamagotchi_road": {
+  "setup": "The keychain beeps in your pocket again, though you seem to have taken the battery out. The pixel beast begs to be fed on the shoulder of the highway. Its demands are steadier than the city's.",
+  "a_label": "Give it a crumb",
+  "a_text": "The beeping stops. The beast falls asleep. You want to as well, but the highway is no pillow.",
+  "b_label": "Wrap it in a sock",
+  "b_text": "The beep becomes a secret. The sock holds. Conscience holds worse."
+ },
+ "six_gate": {
+  "setup": "Chalk on the gate reads six, and seven beside it, as if someone lost count and left both. Mitya, if he is with you, looks at it as if this is finally content. The guard in slippers says the children were counting garden beds, but he looks away himself.",
+  "a_label": "Say both numbers",
+  "a_text": "The slippers nod. The gate isn't magic, but the queue lets you forward by half a body. The children, if they were real, didn't count for nothing.",
+  "b_label": "Pretend you didn't see",
+  "b_text": "The chalk smears on your sleeve by accident. The guard sighs and writes the numbers again, straighter."
+ },
+ "sigma_road": {
+  "setup": "A hood walks the shoulder in the same direction, two meters off from you. Without turning, he says he is a highway sigma now. The pack, he says, has packed off.",
+  "a_label": "Keep your distance",
+  "a_text": "The two meters hold all the way to the turn. At the turn he nods and goes into the field alone. The brand is intact.",
+  "b_label": "Offer the cart",
+  "b_text": "He refuses so politely you are almost offended. The cart stays your pack."
+ },
+ "npc_light": {
+  "setup": "The traffic light at the empty crossing still changes colors. Green comes on for a road nobody drives. You stand because you always stood that way, and you catch yourself at it.",
+  "a_label": "Wait for the green",
+  "a_text": "Green comes. You cross the emptiness by the rules. It is funny, and somehow it keeps your back straight.",
+  "b_label": "Cross on red",
+  "b_text": "Red doesn't fine you. It is awkward anyway, as if a camera is somewhere and disappointed."
+ },
+ "mom_note": {
+  "setup": "On the pole, a note in a plastic sleeve: 'Mom, I'm at the dacha. Don't knock, there's no door there.' The handwriting is careful. The sleeve has fogged.",
+  "a_label": "Hang it higher",
+  "a_text": "Let Mom see it, if she still reads poles. You straighten the tape.",
+  "b_label": "Don't touch someone else's letter",
+  "b_text": "The note stays at its height. The wind reads it better than you do."
+ },
+ "testcard_shop": {
+  "setup": "In a smashed shop window, a television on a generator shows color bars. The generator coughs. The bars hold. Someone very much did not want the screen to die first.",
+  "a_label": "Sit across from it for a minute",
+  "a_text": "The bars are even. Your thoughts even out too, as far as your legs allow.",
+  "b_label": "Switch the generator off",
+  "b_text": "The quiet is worth gasoline you didn't spend. The screen goes dark with dignity."
+ },
+ "pigeon_follow": {
+  "setup": "A pigeon with electrical tape on its leg sits on the cart like a ticket inspector. It rode with you from the roof and now looks toward the greenhouses, as if the ultimatum has been updated: crumbs or beet tops.",
+  "a_label": "Pay the extra in crumb",
+  "a_text": "The inspector eats and flaps up onto the co-op fence. You may consider yourselves escorted.",
+  "b_label": "Drive it off for good",
+  "b_text": "It flies off low over the highway. Without it there is more room, and you are dumber."
+ },
+ "drone_road": {
+  "setup": "The drone finds you on the road as well. Nothing in the claws, curiosity in the camera. It flies alongside like a very clingy road companion with no backpack.",
+  "a_label": "Show your empty hands",
+  "a_text": "The drone films the empty hands and flies off to write a report nobody will read.",
+  "b_label": "Throw a bag at it",
+  "b_text": "The bag misses and becomes part of the landscape. The drone gains height, offended."
+ },
+ "wedding_photo": {
+  "setup": "A printout lies by the ditch: Lena and Pasha on the roof, the pigeon in the frame didn't blink. Someone was carrying the photo to the dacha and didn't get it there. Rain has already sat down on their shoulders.",
+  "a_label": "Put it under a stone",
+  "a_text": "The stone holds the celebration better than a pocket. You walk on without someone else's day.",
+  "b_label": "Take it with you",
+  "b_text": "The photo dries on the cart. It leaves you warmer and awkward, the way that waving did."
+ },
+ "courier_receipt": {
+  "setup": "A receipt in the box out in the field. The ink still hasn't dried. The date is the third again.",
+  "a_label": "Take the receipt",
+  "a_text": "The paper smells of noodles and rain. The debt, if there was one, is closed in a stranger's handwriting.",
+  "b_label": "Leave it in the box",
+  "b_text": "The box stands in the field for that. Let it keep the closed orders."
+ },
+ "horde_bridge": {
+  "setup": "On the bridge a crowd walks the same way you do, only denser, and with no carts. They don't look to the sides. The bridge creaks the same under everyone.",
+  "a_label": "Wait it out under the bridge",
+  "a_text": "From below it smells of river and rust. The crowd passes on a schedule it doesn't have.",
+  "b_label": "Walk in the crowd",
+  "b_text": "Shoulder to shoulder to the middle of the bridge. Then someone's hand grabs wrong. You barely reach the railing, and the railing is wet."
+ },
+ "camp_rules": {
+  "setup": "Three rules on the plywood by the gate. The third is in someone else's handwriting. You can add your own: no need to knock, there is no door.",
+  "a_label": "Read them aloud",
+  "a_text": "Aloud, the rules sound like the housing office, only the housing office smells of beet tops. You almost like it.",
+  "b_label": "Add yours at the bottom",
+  "b_text": "You write 'no need to knock, there is no door.' Someone will put a plus by it in the night. You won't see it, but the ink is yours."
+ },
+ "cringe_gate": {
+  "setup": "At the gate they ask you to introduce yourself to the circle. The circle is three people and a dog that isn't yours. You start too cheerfully, hear yourself, and want to sink into a garden bed.",
+  "a_label": "Finish more quietly",
+  "a_text": "The circle nods. The cringe stays, but small, domestic, already almost your own.",
+  "b_label": "Give only your last name",
+  "b_text": "The last name is enough. The dog approves first. The people follow."
+ },
+ "rain_highway": {
+  "setup": "Rain on the highway is more honest than the roof rain: here there is nowhere to hold a carpet up except over yourself.",
+  "a_label": "Cover up with the cart",
+  "a_text": "The cart leaks along the seams. You are still drier than the news.",
+  "b_label": "Walk and count the poles",
+  "b_text": "There are plenty of poles. At the fortieth the rain gives up before you do."
+ },
+ "mailbox_due": {
+  "setup": "In the middle of the highway stands a mailbox screwed to the guardrail. Inside, a receipt with no address and a pen on a string. The text is short: payment on delivery, recipient still on the books as alive. A box to tick sits beside it, and you are invited to tick it.",
+  "a_label": "Tick the box",
+  "a_text": "The pen still writes. The tick comes out crooked. The box clicks, as if somewhere far off an order closed, and a rusk drops from the slot onto your boot.",
+  "b_label": "Don't tick it",
+  "b_text": "The receipt stays alive in both senses. You put it back. The box is professionally disappointed."
+ },
+ "jar_night": {
+  "setup": "On the windowsill, a jar of cucumbers you don't remember anyone sealing. The lid has bulged just enough to argue.",
+  "a_label": "Open it at your own risk",
+  "a_text": "The cucumbers are sour and alive. The lid flies into the sink, as if that was the plan.",
+  "b_label": "Don't argue with the lid",
+  "b_text": "The jar stays scenery. Your reason doesn't hiss."
+ },
+ "gutter_soup": {
+  "setup": "Water has gathered in the gutter again, with crumbs of someone else's bread. The pigeon counts this as its tab, but it has no tab on it.",
+  "a_label": "Scoop some with a mug",
+  "a_text": "The water is cloudy. The bread is real. Supper with no address.",
+  "b_label": "Yield the gutter",
+  "b_text": "The pigeon eats with an owner's face. You are left the rain, as a view from the window."
+ },
+ "antenna_tin": {
+  "setup": "At the foot of the antenna stands a can with no label. Someone left it as a pledge, and the pledge is overdue on every calendar except hunger.",
+  "a_label": "Open it with a knife",
+  "a_text": "Inside, fish and a date you'd better not read aloud.",
+  "b_label": "Leave the pledge",
+  "b_text": "Let it lie. The antenna is already busy with other people's notes."
+ },
+ "kiosk_crumbs": {
+  "setup": "Under the awning of a closed kiosk, crumbs and one gingerbread that survived the window. The price on the tag is still pre-war, and already funny.",
+  "a_label": "Take the gingerbread",
+  "a_text": "Sweet, hard, yours. The kiosk doesn't care anymore.",
+  "b_label": "Don't loot the kiosk",
+  "b_text": "You bow to the closed shutter. The gesture is cheap, and somehow filling for the conscience."
+ },
+ "garden_weed": {
+  "setup": "By the fence, a weed with a thick root. The dacha people used to dry that kind for soup, back when soup was still a principle and not a memory.",
+  "a_label": "Pull it into the cart",
+  "a_text": "The root is bitter. Bitterness is more honest than an empty jar.",
+  "b_label": "Leave it to the bed",
+  "b_text": "The weed lives on. So do you, for now."
+ }
+}

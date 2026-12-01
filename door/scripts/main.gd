@@ -19,6 +19,27 @@ var current: Control
 var intro_index := 0
 var intro_body: Label
 var intro_next: Button
+var lang_button: Button
+var start_button: Button
+var edit_button: Button
+var skip_intro: Button
+var tutorial_close: Button
+var offer_take: Button
+var offer_swaps: Array[Button] = []
+var title_a: Label
+var title_b: Label
+var title_tag: Label
+var sound_caption: Label
+var music_caption: Label
+var and_then: Label
+var tutorial_layer: Control
+var tutorial_image: TextureRect
+var tutorial_follow: Callable
+var offer_layer: Control
+var offer_title: Label
+var offer_body: Label
+var loadout_layer: Control
+var loadout_box: VBoxContainer
 var day_photo: TextureRect
 var day_art: Panel
 var reveal_art: Panel
@@ -56,6 +77,7 @@ var chapter_stats: HBoxContainer
 var chapter_bits: VBoxContainer
 var chapter_next: Button
 var mute_buttons: Array[Button] = []
+var stat_captions: Array[Label] = []
 var stat_numbers: Dictionary = {}
 var type_label: RichTextLabel
 var type_left: int = 0
@@ -75,8 +97,8 @@ func _ready() -> void:
 	_show_screen(screens.title)
 	if shot_mode:
 		_run_shots()
-	elif OS.is_debug_build():
-		if not _maybe_debug_fight():
+	elif OS.has_feature("web"):
+		if not _maybe_debug_fight() and OS.is_debug_build():
 			_maybe_web_card()
 
 
@@ -158,6 +180,8 @@ func _build() -> void:
 	battle_view.finished.connect(_on_battle_done)
 	page_host.add_child(battle_view)
 	screens.battle = battle_view
+	battle_view.help_requested.connect(func() -> void: _show_tutorial("match3", Callable()))
+	_build_overlays()
 	editor = preload("res://scripts/editor_ui.gd").new()
 	editor.set_anchors_preset(Control.PRESET_FULL_RECT)
 	editor.visible = false
@@ -198,16 +222,24 @@ func _build_intro() -> Control:
 	plate.add_theme_stylebox_override("panel", preload("res://scripts/chalk_style.gd").panel(16))
 	plate.add_child(intro_body)
 	box.add_child(plate)
-	intro_next = _button("Дальше", true, 78)
+	intro_next = _button(Game.L("next"), true, 78)
 	intro_next.pressed.connect(_intro_advance)
 	box.add_child(intro_next)
-	var skip := _button("Пропустить", false, 64)
-	skip.pressed.connect(func() -> void: _show_day())
+	var skip := _button(Game.L("skip"), false, 64)
+	skip_intro = skip
+	skip.pressed.connect(func() -> void: _enter_story())
 	box.add_child(skip)
 	return screen
 
 
 func _intro_lines() -> PackedStringArray:
+	if Game.lang == "en":
+		return PackedStringArray([
+			"For weeks the courtyard has been wrong. The lights flicker on Tuesdays, the lift calls itself, and the queue at the corner shop has stopped arguing. They just stand there.",
+			"The television still promised 'temporary difficulties'. Then the cashier went, then the queue, then the television. Something drips on the stairs, though the pipe looks whole.",
+			"You are at home. Bolt, chain, peephole. In the hall there is a fossilised baguette: you cannot bite it anymore. You can still hit with it.",
+			"If someone knocks, it is your call. Three short knocks have not killed anyone yet. You have not written down anything past three.",
+		])
 	return PackedStringArray([
 		"Последние недели двор вёл себя неправильно. Свет мигал по вторникам, лифт вызывал себя сам, в очереди в «Пятёрочке» перестали спорить — просто стояли.",
 		"По телевизору ещё обещали «временные трудности». Потом пропал продавец, потом очередь, потом сам телевизор. С лестницы иногда капает, хотя стояк вроде цел.",
@@ -220,15 +252,249 @@ func _show_intro() -> void:
 	var lines := _intro_lines()
 	intro_index = clampi(intro_index, 0, lines.size() - 1)
 	intro_body.text = lines[intro_index]
-	intro_next.text = "К двери" if intro_index >= lines.size() - 1 else "Дальше"
+	intro_next.text = Game.L("go") if intro_index >= lines.size() - 1 else Game.L("next")
 	_show_screen(screens.intro)
+
+
+func _enter_story() -> void:
+	if not Game.tutorial_story:
+		_show_tutorial("story", _enter_story)
+		return
+	if not Game.loadout_done and not Game.unlocked.is_empty():
+		_show_loadout()
+		return
+	_show_day()
+
+
+func _apply_chrome() -> void:
+	if lang_button:
+		lang_button.text = "EN" if Game.lang == "ru" else "RU"
+	if title_a:
+		title_a.text = Game.L("title_a")
+	if title_b:
+		title_b.text = Game.L("title_b")
+	if title_tag:
+		title_tag.text = str(Game.meta.get("tagline", ""))
+	if start_button:
+		start_button.text = Game.L("start")
+	if edit_button:
+		edit_button.text = Game.L("edit")
+	if skip_intro:
+		skip_intro.text = Game.L("skip")
+	if tutorial_close:
+		tutorial_close.text = Game.L("next")
+	if and_then:
+		and_then.text = Game.L("and_then")
+	if sound_caption:
+		sound_caption.text = Game.L("sounds")
+	if music_caption:
+		music_caption.text = Game.L("music")
+	if day_stamp:
+		day_stamp.text = Game.L("highlight")
+	if reveal_stamp:
+		reveal_stamp.text = Game.L("highlight")
+	if chapter_kicker:
+		chapter_kicker.text = Game.L("chapter_done")
+	if end_fresh:
+		end_fresh.text = Game.L("fresh")
+	if end_same:
+		end_same.text = Game.L("same_seed")
+	for caption in stat_captions:
+		caption.text = Game.stat_label(str(caption.get_meta("stat_id")))
+	_refresh_mute()
+
+
+func _toggle_lang() -> void:
+	Game.lang = "en" if Game.lang == "ru" else "ru"
+	Game._save_meta()
+	Game._apply_lang_meta()
+	_apply_chrome()
+	if screens.has("battle"):
+		screens.battle.call("apply_locale")
+	if current == screens.day:
+		_show_day()
+	elif current == screens.intro:
+		_show_intro()
+
+
+func _build_overlays() -> void:
+	tutorial_layer = Control.new()
+	tutorial_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tutorial_layer.visible = false
+	tutorial_layer.mouse_filter = Control.MOUSE_FILTER_STOP
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.92)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tutorial_layer.add_child(dim)
+	tutorial_image = TextureRect.new()
+	tutorial_image.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tutorial_image.offset_left = 12
+	tutorial_image.offset_top = 12
+	tutorial_image.offset_right = -12
+	tutorial_image.offset_bottom = -90
+	tutorial_image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tutorial_image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tutorial_image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tutorial_layer.add_child(tutorial_image)
+	var close := _button(Game.L("next"), true, 70)
+	tutorial_close = close
+	close.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	close.offset_top = -78
+	close.offset_bottom = -8
+	close.pressed.connect(_close_tutorial)
+	tutorial_layer.add_child(close)
+	add_child(tutorial_layer)
+	offer_layer = _overlay_panel()
+	offer_title = _label("", 32, INK, display, HORIZONTAL_ALIGNMENT_CENTER)
+	offer_body = _label("", 22, INK, body, HORIZONTAL_ALIGNMENT_CENTER)
+	offer_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	offer_layer.add_child(offer_title)
+	offer_layer.add_child(offer_body)
+	var offer_buttons := HBoxContainer.new()
+	var take := _button(Game.L("take"), true, 70)
+	offer_take = take
+	var leave := _button(Game.L("leave"), false, 70)
+	take.pressed.connect(func() -> void: _resolve_offer(-1))
+	leave.pressed.connect(_resolve_leave)
+	offer_buttons.add_child(take)
+	offer_buttons.add_child(leave)
+	offer_layer.add_child(offer_buttons)
+	for i in 3:
+		var index := i
+		var swap := _button("%s %d" % [Game.L("swap"), i + 1], false, 56)
+		swap.visible = false
+		swap.pressed.connect(func() -> void: _resolve_offer(index))
+		offer_swaps.append(swap)
+		offer_layer.add_child(swap)
+	add_child(offer_layer)
+	loadout_layer = _overlay_panel()
+	loadout_layer.add_child(_label("", 28, INK, display, HORIZONTAL_ALIGNMENT_CENTER))
+	loadout_box = VBoxContainer.new()
+	loadout_layer.add_child(loadout_box)
+	var go := _button(Game.L("go"), true, 74)
+	go.pressed.connect(func() -> void:
+		Game.confirm_loadout()
+		loadout_layer.visible = false
+		_show_day()
+	)
+	loadout_layer.add_child(go)
+	add_child(loadout_layer)
+
+
+func _overlay_panel() -> Control:
+	var layer := PanelContainer.new()
+	layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.offset_left = 24
+	layer.offset_top = 80
+	layer.offset_right = -24
+	layer.offset_bottom = -80
+	layer.visible = false
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = Color("171513")
+	plate.border_color = Color("8f3b32")
+	plate.set_border_width_all(3)
+	plate.set_corner_radius_all(16)
+	plate.content_margin_left = 18
+	plate.content_margin_right = 18
+	plate.content_margin_top = 18
+	plate.content_margin_bottom = 18
+	layer.add_theme_stylebox_override("panel", plate)
+	return layer
+
+
+func _show_tutorial(which: String, follow: Callable) -> void:
+	tutorial_follow = follow
+	var suffix := "_en" if Game.lang == "en" else ""
+	var path := "res://art/tutorial/tutorial_%s%s.png" % [which, suffix]
+	if not ResourceLoader.exists(path):
+		path = "res://art/tutorial/tutorial_%s.png" % which
+	tutorial_image.texture = load(path)
+	tutorial_layer.visible = true
+	move_child(tutorial_layer, get_child_count() - 1)
+
+
+func _close_tutorial() -> void:
+	tutorial_layer.visible = false
+	if tutorial_image.texture and str(tutorial_image.texture.resource_path).find("match3") >= 0:
+		Game.tutorial_match3 = true
+	else:
+		Game.tutorial_story = true
+	Game._save_meta()
+	var follow := tutorial_follow
+	tutorial_follow = Callable()
+	if follow.is_valid():
+		follow.call()
+
+
+func _show_loadout() -> void:
+	for child in loadout_box.get_children():
+		child.queue_free()
+	loadout_box.add_child(_label(Game.L("loadout"), 30, INK, display, HORIZONTAL_ALIGNMENT_CENTER))
+	loadout_box.add_child(_label(Game.L("loadout_hint"), 20, MUTED, body, HORIZONTAL_ALIGNMENT_CENTER))
+	for id in Game.unlocked:
+		var gear_id := str(id)
+		var button := _button(Game.gear_text(gear_id, "name"), Game.equipped.has(gear_id), 52)
+		button.add_theme_font_size_override("font_size", 26)
+		button.add_theme_color_override("font_color", PAPER)
+		button.expand_icon = true
+		button.add_theme_constant_override("icon_max_width", 36)
+		var icon_path := str(Game.gear_by_id(gear_id).get("icon", ""))
+		if icon_path != "" and ResourceLoader.exists(icon_path):
+			button.icon = load(icon_path)
+		button.pressed.connect(func() -> void:
+			Game.toggle_loadout(gear_id)
+			_show_loadout()
+		)
+		loadout_box.add_child(button)
+	loadout_layer.visible = true
+	move_child(loadout_layer, get_child_count() - 1)
+
+
+func _open_offer() -> void:
+	if Game.offer_id == "":
+		return
+	offer_title.text = Game.gear_text(Game.offer_id, "name")
+	var full := Game.equipped.size() >= 3 and not Game.equipped.has(Game.offer_id)
+	offer_body.text = Game.gear_text(Game.offer_id, "blurb") + "\n" + Game.gear_text(Game.offer_id, "line")
+	if full:
+		offer_body.text += "\n" + Game.L("offer_full")
+	if offer_take:
+		offer_take.visible = not full
+		offer_take.text = Game.L("take")
+	for i in offer_swaps.size():
+		offer_swaps[i].visible = full
+		offer_swaps[i].text = "%s %d" % [Game.L("swap"), i + 1]
+	offer_layer.visible = true
+	move_child(offer_layer, get_child_count() - 1)
+
+
+func _resolve_offer(index: int) -> void:
+	if Game.equipped.size() < 3:
+		Game.take_offer(-1)
+	else:
+		Game.take_offer(index)
+	if Game.equipped.size() > 3:
+		Game.equipped.resize(3)
+	offer_layer.visible = false
+	if Game.chapter_break:
+		Game.advance_chapter()
+	_show_day()
+
+
+func _resolve_leave() -> void:
+	Game.leave_offer()
+	offer_layer.visible = false
+	if Game.chapter_break:
+		Game.advance_chapter()
+		_show_day()
 
 
 func _intro_advance() -> void:
 	Sfx.note_input()
 	var lines := _intro_lines()
 	if intro_index >= lines.size() - 1:
-		_show_day()
+		_enter_story()
 		return
 	intro_index += 1
 	_show_intro()
@@ -242,18 +508,24 @@ func _build_title() -> Control:
 	box.add_child(art)
 	var title_photo := _photo_in(art)
 	_present_photo(title_photo, "res://art/hero.webp", false)
-	box.add_child(_label("ОТКРОЕШЬ", 68, INK, display, HORIZONTAL_ALIGNMENT_CENTER))
-	box.add_child(_label("ДВЕРЬ?", 96, BLOOD, display, HORIZONTAL_ALIGNMENT_CENTER))
-	var tag := _label(str(Game.meta.get("tagline", "Тридцать дней. Один стук. Два пальца.")), 28, MUTED, body, HORIZONTAL_ALIGNMENT_CENTER)
-	tag.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(tag)
-	var start := _button("Начать", true, 78)
-	start.pressed.connect(_on_start)
-	box.add_child(start)
-	continue_button = _button("Продолжить", false, 72)
+	title_a = _label(Game.L("title_a"), 68, INK, display, HORIZONTAL_ALIGNMENT_CENTER)
+	title_b = _label(Game.L("title_b"), 96, BLOOD, display, HORIZONTAL_ALIGNMENT_CENTER)
+	box.add_child(title_a)
+	box.add_child(title_b)
+	title_tag = _label(str(Game.meta.get("tagline", "")), 28, MUTED, body, HORIZONTAL_ALIGNMENT_CENTER)
+	title_tag.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(title_tag)
+	start_button = _button(Game.L("start"), true, 78)
+	lang_button = _button("EN" if Game.lang == "ru" else "RU", false, 64)
+	lang_button.pressed.connect(_toggle_lang)
+	start_button.pressed.connect(_on_start)
+	box.add_child(lang_button)
+	box.add_child(start_button)
+	continue_button = _button(Game.L("continue"), false, 72)
 	continue_button.pressed.connect(_on_continue)
 	box.add_child(continue_button)
-	var edit := _button("Править события", false, 72)
+	edit_button = _button(Game.L("edit"), false, 72)
+	var edit := edit_button
 	edit.pressed.connect(_open_editor)
 	box.add_child(edit)
 	var mute := _button("", false)
@@ -277,7 +549,11 @@ func _build_day() -> Control:
 	day_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	day_title.clip_text = true
 	top.add_child(day_title)
-	var mute := _button("Звук", false, 56)
+	var help := _button("?", false, 56)
+	help.custom_minimum_size = Vector2(64, 56)
+	help.pressed.connect(func() -> void: _show_tutorial("story", Callable()))
+	top.add_child(help)
+	var mute := _button(Game.L("sound"), false, 56)
 	mute.autowrap_mode = TextServer.AUTOWRAP_OFF
 	mute.clip_text = false
 	mute.add_theme_font_size_override("font_size", 22)
@@ -321,7 +597,8 @@ func _build_day() -> Control:
 func _build_reveal() -> Control:
 	var screen := _screen()
 	var box := _column(screen)
-	box.add_child(_label("И ВОТ", 28, BLOOD, display, HORIZONTAL_ALIGNMENT_LEFT))
+	and_then = _label(Game.L("and_then"), 28, BLOOD, display, HORIZONTAL_ALIGNMENT_LEFT)
+	box.add_child(and_then)
 	var art := _art_host(360)
 	art.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	reveal_art = art
@@ -340,7 +617,7 @@ func _build_reveal() -> Control:
 	reveal_notes = _label("", 22, AMBER, body, HORIZONTAL_ALIGNMENT_CENTER)
 	reveal_notes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(reveal_notes)
-	next_button = _button("Дальше", true)
+	next_button = _button(Game.L("next"), true)
 	next_button.pressed.connect(_on_next)
 	box.add_child(next_button)
 	return screen
@@ -380,16 +657,16 @@ func _build_end() -> Control:
 	box.add_child(end_stats)
 	end_seed = _label("", 16, MUTED, body, HORIZONTAL_ALIGNMENT_CENTER)
 	box.add_child(end_seed)
-	end_again = _button("Главу заново", true, 74)
+	end_again = _button(Game.L("retry"), true, 74)
 	end_again.pressed.connect(_on_retry_chapter)
 	box.add_child(end_again)
-	end_fresh = _button("С начала", false, 74)
+	end_fresh = _button(Game.L("fresh"), false, 74)
 	end_fresh.pressed.connect(_on_start)
 	box.add_child(end_fresh)
-	end_same = _button("То же зерно", false, 74)
+	end_same = _button(Game.L("same_seed"), false, 74)
 	end_same.pressed.connect(_on_same_seed)
 	box.add_child(end_same)
-	var home := _button("На титр", false, 74)
+	var home := _button(Game.L("home"), false, 74)
 	home.pressed.connect(func() -> void: _show_screen(screens.title))
 	box.add_child(home)
 	return screen
@@ -398,7 +675,7 @@ func _build_end() -> Control:
 func _build_chapter() -> Control:
 	var screen := _screen()
 	var box := _column(screen)
-	chapter_kicker = _label("ГЛАВА ПРОЙДЕНА", 28, BLOOD, display, HORIZONTAL_ALIGNMENT_CENTER)
+	chapter_kicker = _label(Game.L("chapter_done"), 28, BLOOD, display, HORIZONTAL_ALIGNMENT_CENTER)
 	box.add_child(chapter_kicker)
 	chapter_number = _label("1", 96, BLOOD, display, HORIZONTAL_ALIGNMENT_CENTER)
 	box.add_child(chapter_number)
@@ -423,7 +700,7 @@ func _build_chapter() -> Control:
 	chapter_stats.alignment = BoxContainer.ALIGNMENT_CENTER
 	chapter_stats.add_theme_constant_override("separation", 14)
 	box.add_child(chapter_stats)
-	chapter_next = _button("Дальше", true)
+	chapter_next = _button(Game.L("next"), true)
 	chapter_next.pressed.connect(_on_chapter_next)
 	box.add_child(chapter_next)
 	return screen
@@ -458,7 +735,7 @@ func _art_host(min_h: float) -> Control:
 
 
 func _stamp(host: Control) -> Label:
-	var stamp := _label("изюминка", 26, BLOOD, display, HORIZONTAL_ALIGNMENT_RIGHT)
+	var stamp := _label(Game.L("highlight"), 26, BLOOD, display, HORIZONTAL_ALIGNMENT_RIGHT)
 	stamp.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	stamp.offset_left = -196
 	stamp.offset_top = 14
@@ -616,6 +893,8 @@ func _stat_row() -> HBoxContainer:
 		stat_numbers[id] = number
 		stack.add_child(number)
 		var name := _label(Game.stat_label(id), 16, MUTED, body, HORIZONTAL_ALIGNMENT_LEFT)
+		name.set_meta("stat_id", id)
+		stat_captions.append(name)
 		stack.add_child(name)
 		line.add_child(stack)
 		cell.add_child(line)
@@ -626,19 +905,24 @@ func _stat_row() -> HBoxContainer:
 func _volume_row() -> Control:
 	var row := VBoxContainer.new()
 	row.add_theme_constant_override("separation", 4)
-	row.add_child(_slider_line("Звуки", Sfx.volume, func(value: float) -> void:
+	var sounds := _slider_line(Game.L("sounds"), Sfx.volume, func(value: float) -> void:
 		Sfx.set_volume(value)
-	))
-	row.add_child(_slider_line("Музыка", Sfx.music_volume, func(value: float) -> void:
+	)
+	sound_caption = sounds[0]
+	row.add_child(sounds[1])
+	var music := _slider_line(Game.L("music"), Sfx.music_volume, func(value: float) -> void:
 		Sfx.set_music_volume(value)
-	))
+	)
+	music_caption = music[0]
+	row.add_child(music[1])
 	return row
 
 
-func _slider_line(caption: String, current: float, apply: Callable) -> Control:
+func _slider_line(caption: String, current: float, apply: Callable) -> Array:
 	var line := VBoxContainer.new()
 	line.add_theme_constant_override("separation", 0)
-	line.add_child(_label(caption, 20, MUTED, body, HORIZONTAL_ALIGNMENT_CENTER))
+	var caption_label := _label(caption, 20, MUTED, body, HORIZONTAL_ALIGNMENT_CENTER)
+	line.add_child(caption_label)
 	var slider := HSlider.new()
 	slider.min_value = 0
 	slider.max_value = 100
@@ -662,7 +946,7 @@ func _slider_line(caption: String, current: float, apply: Callable) -> Control:
 		Sfx.play("ui/tap", -6.0)
 	)
 	line.add_child(slider)
-	return line
+	return [caption_label, line]
 
 
 func _tint_stat(number: Label, id: String, value: int) -> void:
@@ -770,7 +1054,7 @@ func _on_mute() -> void:
 
 
 func _refresh_mute() -> void:
-	var caption := "Тихо" if Sfx.muted else "Звук"
+	var caption := Game.L("quiet") if Sfx.muted else Game.L("sound")
 	for button in mute_buttons:
 		button.text = caption
 
@@ -808,7 +1092,7 @@ func _refresh_title() -> void:
 	if saved.is_empty():
 		return
 	var number := int(saved.get("chapter", 1))
-	continue_button.text = "Продолжить · %s" % Game.chapter_title(number)
+	continue_button.text = "%s · %s" % [Game.L("continue"), Game.chapter_title(number)]
 
 
 func _on_same_seed() -> void:
@@ -836,7 +1120,7 @@ func _show_day() -> void:
 	if day_stamp:
 		day_stamp.visible = highlight
 	_present_photo(day_photo, Game.illustration_path(), true)
-	_type_into(day_text, Game.setup_text())
+	_type_into(day_text, Game.shown_setup())
 	_apply_choice_button(choice_a, "a")
 	_apply_choice_button(choice_b, "b")
 	Sfx.play("ui/page", -10.0)
@@ -856,6 +1140,8 @@ func _show_day() -> void:
 	elif wash != null:
 		wash.modulate.a = 0.0
 	_show_screen(screens.day)
+	if Game.offer_id != "" and not Game.chapter_break:
+		_open_offer()
 
 
 func _stat_text(id: String, value: int) -> String:
@@ -869,12 +1155,12 @@ func _apply_choice_button(button: Button, which: String) -> void:
 	button.disabled = not bool(view.enabled)
 	if button.disabled:
 		var missing: Array = view.missing
-		button.text = "%s\nнет: %s" % [view.label, ", ".join(missing)]
+		button.text = "%s\n%s: %s" % [Game.shown_choice(which, "label"), Game.L("missing"), ", ".join(missing)]
 	else:
-		button.text = str(view.label)
+		button.text = Game.shown_choice(which, "label")
 		if bool(view.get("flash", false)):
-			button.text = "не сейчас"
-			var real := str(view.label)
+			button.text = Game.L("not_now")
+			var real := Game.shown_choice(which, "label")
 			var flash := create_tween()
 			flash.tween_interval(0.45)
 			flash.tween_callback(func() -> void:
@@ -896,6 +1182,12 @@ func _on_choice(which: String) -> void:
 	if OS.is_debug_build() and OS.has_feature("web"):
 		JavaScriptBridge.eval("window.DOOR_EVENT=%s;" % var_to_str("%s battle=%s" % [str(reveal.get("event_id", "")), str(reveal.get("battle", false))]), true)
 	if bool(reveal.get("battle", false)):
+		if not Game.tutorial_match3:
+			_show_tutorial("match3", func() -> void:
+				screens.battle.call("refresh")
+				_show_screen(screens.battle)
+			)
+			return
 		screens.battle.call("refresh")
 		_show_screen(screens.battle)
 		return
@@ -908,7 +1200,7 @@ func _on_battle_done(won: bool) -> void:
 
 
 func _show_reveal(reveal: Dictionary) -> void:
-	_type_into(reveal_text, str(reveal.get("text", "")))
+	_type_into(reveal_text, Game.shown_outcome(reveal))
 	var notes: Array = reveal.get("notes", [])
 	reveal_notes.text = "\n".join(notes)
 	for child in delta_box.get_children():
@@ -937,19 +1229,19 @@ func _show_reveal(reveal: Dictionary) -> void:
 	var bad := bool(reveal.get("bad", false)) or bool(reveal.get("dead", false))
 	_soft_reaction(bad)
 	if bool(reveal.get("dead", false)):
-		next_button.text = "Это конец"
+		next_button.text = Game.L("the_end")
 		Sfx.play("ui/bad", -2.0)
 	elif bool(reveal.get("won", false)):
-		next_button.text = "Итог"
+		next_button.text = Game.L("result")
 		Sfx.play("ui/good", -2.0)
 	elif bool(reveal.get("chapter_break", false)):
-		next_button.text = "Глава пройдена"
+		next_button.text = Game.L("chapter_done")
 		Sfx.play("ui/good", -2.0)
 	elif bad:
-		next_button.text = "Дальше"
+		next_button.text = Game.L("next")
 		Sfx.play("ui/bad", -2.0)
 	else:
-		next_button.text = "Дальше"
+		next_button.text = Game.L("next")
 		Sfx.play("ui/good", -2.0)
 	_show_screen(screens.reveal)
 
@@ -971,7 +1263,7 @@ func _show_chapter() -> void:
 	Sfx.set_duck(false)
 	var report: Dictionary = Game.chapter_report
 	var number := int(report.get("number", Game.chapter))
-	chapter_kicker.text = "ГЛАВА ПРОЙДЕНА"
+	chapter_kicker.text = Game.L("chapter_done")
 	chapter_number.text = "%02d" % number
 	chapter_name.text = str(report.get("name", Game.chapter_title(number)))
 	chapter_line.text = str(report.get("line", ""))
@@ -996,6 +1288,9 @@ func _on_chapter_next() -> void:
 		return
 	Sfx.note_input()
 	Sfx.play("ui/tap", -8.0)
+	if Game.offer_id != "":
+		_open_offer()
+		return
 	Game.advance_chapter()
 	_show_day()
 
@@ -1003,7 +1298,7 @@ func _on_chapter_next() -> void:
 func _show_end() -> void:
 	Sfx.set_duck(true)
 	var won := Game.won
-	end_kicker.text = "СЕРИЯ ЗАКРЫТА" if won else "СЕРИЯ ОБОРВАЛАСЬ"
+	end_kicker.text = Game.L("series_closed") if won else Game.L("series_cut")
 	end_kicker.add_theme_color_override("font_color", INK if won else BLOOD)
 	end_day.text = "%02d" % Game.day
 	end_day.add_theme_color_override("font_color", INK if won else BLOOD)
@@ -1021,9 +1316,9 @@ func _show_end() -> void:
 	for id in Game.STAT_ORDER:
 		var value := int(Game.stats.get(id, 0))
 		end_stats.add_child(_label("%s %d" % [Game.stat_label(id), value], 28, BLOOD if (id == "health" and value <= 8) or (id != "health" and value <= 1) else INK, display, HORIZONTAL_ALIGNMENT_CENTER))
-	end_seed.text = "зерно %d  ·  глава %d  ·  день %d  ·  всего %d" % [Game.seed_value, Game.chapter, Game.day, Game.total_day()]
+	end_seed.text = Game.L("seed_line") % [Game.seed_value, Game.chapter, Game.day, Game.total_day()]
 	if end_again:
-		end_again.text = "Ещё раз" if won else "Главу заново"
+		end_again.text = Game.L("again") if won else Game.L("retry")
 	if end_fresh:
 		end_fresh.visible = not won
 	var photo := "res://art/hero.webp" if won else str(Game.last_reveal.get("image", "res://art/hero.webp"))
@@ -1127,21 +1422,79 @@ func _maybe_debug_fight() -> bool:
 	if not OS.has_feature("web"):
 		return false
 	var href := str(JavaScriptBridge.eval("String(window.location.href)", true))
-	JavaScriptBridge.eval("window.DOOR_HREF = %s;" % var_to_str(href), true)
-	if "fight=1" not in href:
-		return false
-	JavaScriptBridge.eval("window.DOOR_STEP='choice';", true)
-	Game.best_weapon = "baguette"
-	Game.flat_medal = false
+	if href.find("lang=en") >= 0:
+		Game.lang = "en"
+	elif href.find("lang=ru") >= 0:
+		Game.lang = "ru"
+	Game._apply_lang_meta()
 	Game._save_meta()
-	Game.start_run(4)
-	Game.day = 8
-	if Game.by_id.has("window"):
-		Game.pending = Game.by_id["window"]
-	current = screens.day
-	_on_choice("a")
-	JavaScriptBridge.eval("window.DOOR_STEP='after';", true)
+	_apply_chrome()
+	if screens.has("battle"):
+		screens.battle.call("apply_locale")
+	if href.find("loadout=1") >= 0:
+		_debug_loadout()
+		return true
+	if href.find("story=1") >= 0:
+		_debug_story()
+		return true
+	if href.find("fight=1") < 0:
+		return false
+	_debug_fight()
 	return true
+
+
+func _debug_fight() -> void:
+	Game.tutorial_story = true
+	Game.tutorial_match3 = true
+	Game.start_run(4)
+	Game.lang = "en" if str(JavaScriptBridge.eval("String(window.location.href)", true)).find("lang=en") >= 0 else Game.lang
+	Game._apply_lang_meta()
+	Game.loadout_done = true
+	Game.tutorial_story = true
+	Game.tutorial_match3 = true
+	Game.equipped = ["pan", "chain"]
+	Game.artifacts = Game.equipped.duplicate()
+	Game._sync_strike()
+	Game.run_effects = {"poison": 2, "weak": 1, "guard": 1}
+	Game.day = 8
+	Game.chapter = 1
+	Game.battle = preload("res://scripts/battle.gd").new()
+	Game.battle.start(Game, {"enemy": "cockroach", "subtype": "b"})
+	Game.battle.energy = 6
+	screens.battle.call("apply_locale")
+	screens.battle.call("refresh")
+	_show_screen(screens.battle)
+
+
+func _debug_loadout() -> void:
+	Game.tutorial_story = true
+	Game.tutorial_match3 = true
+	Game.start_run(3)
+	Game.tutorial_story = true
+	Game.tutorial_match3 = true
+	Game.unlocked = ["coffee", "pan", "crowbar", "rifle", "pepper", "patch", "chain"]
+	Game.equipped = ["rifle", "pepper", "chain"]
+	Game._save_meta()
+	_apply_chrome()
+	_show_loadout()
+
+
+func _debug_story() -> void:
+	Game.lang = "en"
+	Game.tutorial_story = true
+	Game.tutorial_match3 = true
+	Game._save_meta()
+	Game.start_run(2)
+	Game.lang = "en"
+	Game._apply_lang_meta()
+	Game.tutorial_story = true
+	Game.loadout_done = true
+	Game.offer_id = ""
+	if Game.by_id.has("knock_soft"):
+		Game.pending = Game.by_id["knock_soft"]
+	_apply_chrome()
+	_show_day()
+	_skip_type()
 
 
 func _maybe_web_card() -> void:
