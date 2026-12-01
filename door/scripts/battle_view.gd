@@ -169,12 +169,26 @@ func _story_card() -> Control:
 	name_style.content_margin_left = 8
 	name_style.content_margin_right = 8
 	name_strip.add_theme_stylebox_override("panel", name_style)
-	card_name = _line("", 22, display)
-	card_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	card_name.set_anchors_preset(Control.PRESET_FULL_RECT)
-	card_name.offset_left = 8
-	card_name.offset_right = -8
-	name_strip.add_child(card_name)
+	var name_row := HBoxContainer.new()
+	name_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	name_row.set_anchors_preset(Control.PRESET_FULL_RECT)
+	name_row.offset_left = 10
+	name_row.offset_right = -10
+	name_row.add_theme_constant_override("separation", 10)
+	name_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	card_name = _single_line("", 22)
+	card_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_row.add_child(card_name)
+	enemy_name = _single_line("0/0", 22)
+	enemy_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	name_row.add_child(enemy_name)
+	var life := _bar()
+	enemy_fill = life[1]
+	enemy_fill.color = Palette.MARKER
+	life[0].size_flags_horizontal = Control.SIZE_SHRINK_END
+	life[0].custom_minimum_size = Vector2(96, 14)
+	name_row.add_child(life[0])
+	name_strip.add_child(name_row)
 	art.add_child(name_strip)
 	var badge := Panel.new()
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -313,14 +327,8 @@ func _enemy_row() -> Control:
 	var col := VBoxContainer.new()
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_theme_constant_override("separation", 4)
-	enemy_name = _line("Враг: 0/0", 22, display)
-	col.add_child(enemy_name)
 	intent = _line("", 18, body)
 	col.add_child(intent)
-	var bar := _bar()
-	enemy_fill = bar[1]
-	enemy_fill.color = Palette.MARKER
-	col.add_child(bar[0])
 	row.add_child(col)
 	return row
 
@@ -464,7 +472,7 @@ func refresh() -> void:
 	var extra := ""
 	if int(fight.minion_hp) > 0:
 		extra = " +%d" % int(fight.minion_hp)
-	enemy_name.text = "Враг: %d/%d%s" % [int(fight.enemy["hp"]), enemy_max, extra]
+	enemy_name.text = "%d/%d%s" % [int(fight.enemy["hp"]), enemy_max, extra]
 	_set_fill(enemy_fill, float(int(fight.enemy["hp"])) / float(enemy_max))
 	intent.text = "задумано: %s" % str(fight.enemy.get("intent", ""))
 	var energy := int(fight.energy)
