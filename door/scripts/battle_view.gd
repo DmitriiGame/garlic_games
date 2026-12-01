@@ -457,7 +457,7 @@ func refresh() -> void:
 	energy_label.text = "%d/10" % energy
 	for i in energy_segs.size():
 		var seg: ColorRect = energy_segs[i]
-		seg.color = Palette.MARKER if i < energy else Color("3a2422")
+		seg.color = Color("7cc440") if i < energy else Color("3a2422")
 	footer.text = Game.battle_reward_text()
 	if intent != null:
 		intent.text = "%s · %s" % [str(fight.enemy.get("name", "")), str(fight.enemy.get("intent", ""))]
