@@ -190,28 +190,6 @@ func _story_card() -> Control:
 	name_row.add_child(enemy_name)
 	name_strip.add_child(name_row)
 	art.add_child(name_strip)
-	var badge := Panel.new()
-	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	badge.anchor_left = 0.5
-	badge.anchor_right = 0.5
-	badge.offset_left = -62
-	badge.offset_right = 62
-	badge.offset_top = 2
-	badge.offset_bottom = 46
-	badge.pivot_offset = Vector2(62, 22)
-	badge.rotation_degrees = -6
-	var stamp_style := StyleBoxFlat.new()
-	stamp_style.bg_color = Color(0.28, 0.06, 0.05, 0.94)
-	stamp_style.border_color = Color("c04538")
-	stamp_style.set_border_width_all(3)
-	badge.add_theme_stylebox_override("panel", stamp_style)
-	var stamp := _line("БОЙ", 28, display)
-	stamp.add_theme_color_override("font_color", Palette.PAPER_ON_INK)
-	stamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	stamp.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	stamp.set_anchors_preset(Control.PRESET_FULL_RECT)
-	badge.add_child(stamp)
-	art.add_child(badge)
 	return card
 
 
