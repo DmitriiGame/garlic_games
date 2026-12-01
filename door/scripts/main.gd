@@ -16,6 +16,9 @@ var column: Control
 var page_host: Control
 var screens: Dictionary = {}
 var current: Control
+var intro_index := 0
+var intro_body: Label
+var intro_next: Button
 var day_photo: TextureRect
 var day_art: Panel
 var reveal_art: Panel
@@ -143,6 +146,7 @@ func _build() -> void:
 	column.add_child(page_host)
 
 	screens.title = _build_title()
+	screens.intro = _build_intro()
 	screens.day = _build_day()
 	screens.reveal = _build_reveal()
 	screens.chapter = _build_chapter()
@@ -166,7 +170,7 @@ func _build() -> void:
 	wash.modulate.a = 0.0
 	page_host.add_child(wash)
 	screens.editor = editor
-	for key in ["title", "day", "reveal", "chapter", "end", "battle"]:
+	for key in ["title", "day", "reveal", "chapter", "end", "battle", "intro"]:
 		screens[key].visible = false
 
 
@@ -180,6 +184,54 @@ func _fit_column() -> void:
 	column.offset_top = 0
 	column.offset_right = -(view.x - x - width)
 	column.offset_bottom = 0
+
+
+func _build_intro() -> Control:
+	var screen := _screen()
+	var box := _column(screen)
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	intro_body = _label("", 28, INK, body, HORIZONTAL_ALIGNMENT_LEFT)
+	intro_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	intro_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var plate := PanelContainer.new()
+	plate.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	plate.add_theme_stylebox_override("panel", preload("res://scripts/chalk_style.gd").panel(16))
+	plate.add_child(intro_body)
+	box.add_child(plate)
+	intro_next = _button("Дальше", true, 78)
+	intro_next.pressed.connect(_intro_advance)
+	box.add_child(intro_next)
+	var skip := _button("Пропустить", false, 64)
+	skip.pressed.connect(func() -> void: _show_day())
+	box.add_child(skip)
+	return screen
+
+
+func _intro_lines() -> PackedStringArray:
+	return PackedStringArray([
+		"Последние недели двор вёл себя неправильно. Свет мигал по вторникам, лифт вызывал себя сам, в очереди в «Пятёрочке» перестали спорить — просто стояли.",
+		"По телевизору ещё обещали «временные трудности». Потом пропал продавец, потом очередь, потом сам телевизор. С лестницы иногда капает, хотя стояк вроде цел.",
+		"Вы сидите дома. Засов, цепочка, глазок. В прихожей — окаменелый батон: его уже не откусить, им ещё можно ударить.",
+		"Если постучат — решать вам. Три коротких ещё ни у кого не отнимали жизни. Больше трёх вы пока не записывали.",
+	])
+
+
+func _show_intro() -> void:
+	var lines := _intro_lines()
+	intro_index = clampi(intro_index, 0, lines.size() - 1)
+	intro_body.text = lines[intro_index]
+	intro_next.text = "К двери" if intro_index >= lines.size() - 1 else "Дальше"
+	_show_screen(screens.intro)
+
+
+func _intro_advance() -> void:
+	Sfx.note_input()
+	var lines := _intro_lines()
+	if intro_index >= lines.size() - 1:
+		_show_day()
+		return
+	intro_index += 1
+	_show_intro()
 
 
 func _build_title() -> Control:
@@ -627,7 +679,7 @@ func _refresh_stats(animate: bool = false) -> void:
 		if stat_tweens.has(id) and stat_tweens[id] != null:
 			(stat_tweens[id] as Tween).kill()
 		if not animate or previous == value:
-			number.text = str(value)
+			number.text = _stat_text(id, value)
 			_tint_stat(number, id, value)
 			continue
 		var tween := create_tween()
@@ -635,7 +687,7 @@ func _refresh_stats(animate: bool = false) -> void:
 		var stat_id := id
 		tween.tween_method(func(shown: float) -> void:
 			var current := int(round(shown))
-			number.text = str(current)
+			number.text = _stat_text(stat_id, current)
 			_tint_stat(number, stat_id, current)
 		, float(previous), float(value), 0.32).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		number.pivot_offset = number.size * 0.5
@@ -727,7 +779,8 @@ func _on_start() -> void:
 	Sfx.note_input()
 	Sfx.play("ui/tap", -6.0)
 	Game.start_run()
-	_show_day()
+	intro_index = 0
+	_show_intro()
 
 
 func _on_continue() -> void:
@@ -790,7 +843,25 @@ func _show_day() -> void:
 	Sfx.play(Game.sound_key(), -4.0)
 	if highlight:
 		Sfx.play("ui/stamp", -8.0)
+	var sanity := int(Game.stats.get("sanity", 0))
+	if sanity <= 2 and wash != null:
+		wash.color = Color(0, 0, 0, 1)
+		wash.modulate.a = 0.28
+	elif sanity <= 6 and day_art != null:
+		if wash != null:
+			wash.modulate.a = 0.0
+		var shiver := create_tween()
+		shiver.tween_property(day_art, "rotation", 0.004, 0.12)
+		shiver.tween_property(day_art, "rotation", 0.0, 0.16)
+	elif wash != null:
+		wash.modulate.a = 0.0
 	_show_screen(screens.day)
+
+
+func _stat_text(id: String, value: int) -> String:
+	if id == "sanity":
+		return "%d/%d" % [value, Game.stat_max("sanity")]
+	return str(value)
 
 
 func _apply_choice_button(button: Button, which: String) -> void:
@@ -801,6 +872,15 @@ func _apply_choice_button(button: Button, which: String) -> void:
 		button.text = "%s\nнет: %s" % [view.label, ", ".join(missing)]
 	else:
 		button.text = str(view.label)
+		if bool(view.get("flash", false)):
+			button.text = "не сейчас"
+			var real := str(view.label)
+			var flash := create_tween()
+			flash.tween_interval(0.45)
+			flash.tween_callback(func() -> void:
+				if is_instance_valid(button):
+					button.text = real
+			)
 
 
 func _on_choice(which: String) -> void:

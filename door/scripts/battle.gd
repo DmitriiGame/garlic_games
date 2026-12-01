@@ -17,6 +17,7 @@ var shield := 0
 var energy := 0
 var heal_used := 0
 var lure := 0
+var pops: Array[String] = []
 var enemy: Dictionary = {}
 var minion_hp := 0
 var turn := "player"
@@ -68,17 +69,20 @@ func cast(spell_id: String) -> bool:
 	match spell_id:
 		"shot":
 			_hurt_enemy(8)
+			pops.append("-8")
 			log_line = "Выстрел. Враг получает 8."
 		"grenade":
 			var dmg := 16 if game.artifacts.has("training_grenade") else 12
 			_hurt_enemy(dmg)
+			pops.append("-%d" % dmg)
 			_scramble(5 if game.artifacts.has("training_grenade") else 3)
 			log_line = "Граната. Клетки разлетелись."
 		"kit":
-			_heal(8, true)
+			_heal(10, true)
+			pops.append("+10")
 			hero_stun = 0
 			board.clear_curses()
-			log_line = "Аптечка. Дышать легче."
+			log_line = "Аптечка. +10."
 		_:
 			energy += cost
 			return false
@@ -98,7 +102,11 @@ func player_swap(r1: int, c1: int, r2: int, c2: int) -> bool:
 	if not board.try_swap(r1, c1, r2, c2):
 		log_line = "Так камни не встают."
 		return false
+	pops.clear()
 	swapped = true
+	if game.battle_hints < 3:
+		game.battle_hints += 1
+		game._save_meta()
 	var runs: Array = board.resolve(rng)
 	for run in runs:
 		_award(run)
@@ -236,31 +244,38 @@ func _award(run: Dictionary) -> void:
 			first_hit = false
 			lure = 0
 			_hurt_enemy(dmg)
+			pops.append("-%d" % dmg)
 			log_line = "Удар: %d." % dmg
 		"brains":
-			energy = mini(10, energy + 1 + bonus)
-			lure += 2
+			var mind := 4 if n >= 5 else (3 if n >= 4 else 2)
+			var bait := 8 if n >= 5 else (6 if n >= 4 else 4)
+			energy = mini(10, energy + mind + bonus)
+			lure += bait
 			if game.artifacts.has("radio_antenna"):
 				lure += 1
 				if n >= 4:
 					energy = mini(10, energy + 1)
-			log_line = "Мозги. Следующий удар злее."
+			pops.append("приманка +%d" % bait)
+			log_line = "Мозги: приманка +%d, энергия +%d." % [bait, mind]
 		"bandage":
-			var heal: int = int([0, 0, 0, 4, 6, 9][mini(5, n)]) + bonus
+			var heal: int = int([0, 0, 0, 8, 12, 16][mini(5, n)]) + bonus
 			if game.artifacts.has("electrical_tape"):
 				heal += 2
 			_heal(heal, true)
 			if n >= 4:
 				board.clear_curses()
-			log_line = "Бинт."
+			pops.append("+%d" % heal)
+			log_line = "Бинт: +%d." % heal
 		"energy_drink":
 			var gain := 6 if n >= 5 else n
 			energy = mini(10, energy + gain + bonus)
+			pops.append("энергия +%d" % gain)
 			log_line = "Энергетик +%d." % gain
 		"pot_lid":
-			var block := 8 if n >= 5 else (5 if n >= 4 else 3)
+			var block := 12 if n >= 5 else (9 if n >= 4 else 6)
 			shield += block + bonus
-			log_line = "Крышка. Щит +%d." % block
+			pops.append("щит +%d" % block)
+			log_line = "Крышка: щит +%d." % block
 	if enemy["hp"] <= 0 and minion_hp <= 0:
 		_win()
 
@@ -329,7 +344,7 @@ func _hurt_hero(amount: int) -> void:
 func _heal(amount: int, capped: bool) -> void:
 	var grant := amount
 	if capped:
-		var room := maxi(0, 15 - heal_used)
+		var room := maxi(0, 24 - heal_used)
 		var healed := mini(room, grant)
 		heal_used += healed
 		shield += grant - healed

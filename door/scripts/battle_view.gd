@@ -10,11 +10,16 @@ signal finished(won: bool)
 var header: Label
 var food_label: Label
 var ammo_label: Label
+var weapon_label: Label
+var hint_label: Label
+var tile_tip: Label
+var hold_since := 0
+var hold_cell := Vector2i(-1, -1)
+var hold_shown := false
 var story: Label
 var mob_card: Control
 var animating := false
 var photo: TextureRect
-var hero_figure: TextureRect
 var card_scene: TextureRect
 var scene_bg: TextureRect
 var card_name: Label
@@ -24,7 +29,6 @@ var hero_label: Label
 var shield_label: Label
 var enemy_name: Label
 var enemy_fill: ColorRect
-var enemy_portrait: TextureRect
 var intent: Label
 var energy_segs: Array = []
 var energy_label: Label
@@ -144,32 +148,15 @@ func _story_card() -> Control:
 	card_blur.set_shader_parameter("blur_px", 1.6)
 	card_scene.material = card_blur
 	art.add_child(card_scene)
-	photo.anchor_left = 0.46
-	photo.anchor_right = 1.0
-	photo.anchor_top = 0.0
-	photo.anchor_bottom = 1.0
-	photo.offset_left = 0
-	photo.offset_top = 0
-	photo.offset_right = 0
-	photo.offset_bottom = 0
+	photo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	photo.offset_left = 8
+	photo.offset_top = 8
+	photo.offset_right = -8
+	photo.offset_bottom = -40
 	art.add_child(photo)
-	hero_figure = TextureRect.new()
-	hero_figure.anchor_left = 0.0
-	hero_figure.anchor_right = 0.52
-	hero_figure.anchor_top = 0.0
-	hero_figure.anchor_bottom = 1.0
-	hero_figure.offset_left = 2
-	hero_figure.offset_top = 4
-	hero_figure.offset_right = 0
-	hero_figure.offset_bottom = -4
-	hero_figure.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	hero_figure.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	hero_figure.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hero_figure.texture = load("res://art/ui/hero_fight.png")
-	art.add_child(hero_figure)
 	var name_strip := Panel.new()
 	name_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	name_strip.anchor_left = 0.48
+	name_strip.anchor_left = 0.0
 	name_strip.anchor_right = 1.0
 	name_strip.anchor_top = 1.0
 	name_strip.anchor_bottom = 1.0
@@ -182,35 +169,27 @@ func _story_card() -> Control:
 	name_style.content_margin_left = 8
 	name_style.content_margin_right = 8
 	name_strip.add_theme_stylebox_override("panel", name_style)
-	card_name = _line("", 22, display)
-	card_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	card_name.set_anchors_preset(Control.PRESET_FULL_RECT)
-	card_name.offset_left = 8
-	card_name.offset_right = -8
-	name_strip.add_child(card_name)
+	var name_row := HBoxContainer.new()
+	name_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	name_row.set_anchors_preset(Control.PRESET_FULL_RECT)
+	name_row.offset_left = 10
+	name_row.offset_right = -10
+	name_row.add_theme_constant_override("separation", 10)
+	name_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	card_name = _single_line("", 22)
+	card_name.size_flags_horizontal = Control.SIZE_SHRINK_END
+	name_row.add_child(card_name)
+	var life := _bar()
+	enemy_fill = life[1]
+	enemy_fill.color = Palette.MARKER
+	life[0].size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	life[0].custom_minimum_size = Vector2(180, 16)
+	name_row.add_child(life[0])
+	enemy_name = _single_line("0/0", 22)
+	enemy_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	name_row.add_child(enemy_name)
+	name_strip.add_child(name_row)
 	art.add_child(name_strip)
-	var badge := Panel.new()
-	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	badge.anchor_left = 0.5
-	badge.anchor_right = 0.5
-	badge.offset_left = -62
-	badge.offset_right = 62
-	badge.offset_top = 2
-	badge.offset_bottom = 46
-	badge.pivot_offset = Vector2(62, 22)
-	badge.rotation_degrees = -6
-	var stamp_style := StyleBoxFlat.new()
-	stamp_style.bg_color = Color(0.28, 0.06, 0.05, 0.94)
-	stamp_style.border_color = Color("c04538")
-	stamp_style.set_border_width_all(3)
-	badge.add_theme_stylebox_override("panel", stamp_style)
-	var stamp := _line("БОЙ", 28, display)
-	stamp.add_theme_color_override("font_color", Palette.PAPER_ON_INK)
-	stamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	stamp.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	stamp.set_anchors_preset(Control.PRESET_FULL_RECT)
-	badge.add_child(stamp)
-	art.add_child(badge)
 	return card
 
 
@@ -241,7 +220,18 @@ func _top_bar() -> Control:
 	row.add_child(_icon("res://art/ui/stat_ammo.png"))
 	ammo_label = _single_line("0", 22)
 	row.add_child(ammo_label)
-	strip.add_child(row)
+	var stack := VBoxContainer.new()
+	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stack.add_theme_constant_override("separation", 0)
+	stack.add_child(row)
+	weapon_label = _single_line("", 16)
+	weapon_label.add_theme_color_override("font_color", Palette.MUTED)
+	stack.add_child(weapon_label)
+	hint_label = _single_line("", 16)
+	hint_label.add_theme_color_override("font_color", Palette.INK)
+	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	stack.add_child(hint_label)
+	strip.add_child(stack)
 	return strip
 
 
@@ -312,23 +302,11 @@ func _hero_row() -> Control:
 func _enemy_row() -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
-	enemy_portrait = TextureRect.new()
-	enemy_portrait.custom_minimum_size = Vector2(64, 64)
-	enemy_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	enemy_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	enemy_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(enemy_portrait)
 	var col := VBoxContainer.new()
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_theme_constant_override("separation", 4)
-	enemy_name = _line("Враг: 0/0", 22, display)
-	col.add_child(enemy_name)
 	intent = _line("", 18, body)
 	col.add_child(intent)
-	var bar := _bar()
-	enemy_fill = bar[1]
-	enemy_fill.color = Palette.MARKER
-	col.add_child(bar[0])
 	row.add_child(col)
 	return row
 
@@ -337,9 +315,9 @@ func _spell_row() -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	var spells := [
-		["shot", "Выстрел", "2", "res://art/ui/spell_shot.png"],
-		["grenade", "Граната", "4", "res://art/ui/spell_grenade.png"],
-		["kit", "Аптечка", "3", "res://art/ui/spell_kit.png"],
+		["shot", "Выстрел", "2 · 8 урона", "res://art/ui/spell_shot.png"],
+		["grenade", "Граната", "4 · 12 урона", "res://art/ui/spell_grenade.png"],
+		["kit", "Аптечка", "3 · хил 10", "res://art/ui/spell_kit.png"],
 	]
 	for item in spells:
 		var button := Button.new()
@@ -464,20 +442,22 @@ func refresh() -> void:
 	_show_enemy_card(fight)
 	var shield := int(fight.shield)
 	hero_label.text = "%d+%d" % [int(fight.hp), shield] if shield > 0 else "%d" % int(fight.hp)
+	var weapon_name := str(fight.WEAPONS.get(fight.weapon, {}).get("name", "Засохший батон"))
+	var lure := int(fight.lure)
+	weapon_label.text = weapon_name if lure <= 0 else "%s · следующий удар +%d" % [weapon_name, lure]
+	_show_hint()
 	var enemy_max := maxi(1, int(fight.enemy.get("max_hp", 1)))
 	var extra := ""
 	if int(fight.minion_hp) > 0:
 		extra = " +%d" % int(fight.minion_hp)
-	enemy_name.text = "Враг: %d/%d%s" % [int(fight.enemy["hp"]), enemy_max, extra]
+	enemy_name.text = "%d/%d%s" % [int(fight.enemy["hp"]), enemy_max, extra]
 	_set_fill(enemy_fill, float(int(fight.enemy["hp"])) / float(enemy_max))
-	var portrait := "%s_%s" % [str(fight.enemy.get("id", "")), str(fight.enemy.get("subtype", "a"))]
-	enemy_portrait.texture = _portrait(portrait)
 	intent.text = "задумано: %s" % str(fight.enemy.get("intent", ""))
 	var energy := int(fight.energy)
 	energy_label.text = "%d/10" % energy
 	for i in energy_segs.size():
 		var seg: ColorRect = energy_segs[i]
-		seg.color = Palette.MARKER if i < energy else Color("3a2422")
+		seg.color = Color("7cc440") if i < energy else Color("3a2422")
 	footer.text = Game.battle_reward_text()
 	if intent != null:
 		intent.text = "%s · %s" % [str(fight.enemy.get("name", "")), str(fight.enemy.get("intent", ""))]
@@ -496,7 +476,8 @@ func refresh() -> void:
 		icon.texture = _tile_texture(type if type != "baguette" else attack)
 		var cursed: bool = fight.board.is_cursed(r, c)
 		var hot := selected == Vector2i(r, c) or drag_from == Vector2i(r, c)
-		icon.modulate = Color(1, 0.45, 0.42) if cursed else Color.WHITE
+		var tint := _tile_tint(type if type != "baguette" else attack)
+		icon.modulate = Color(1, 0.45, 0.42) if cursed else tint
 		(cell_panels[i] as Panel).add_theme_stylebox_override("panel", _cell_style(hot, cursed))
 	call_deferred("_publish_debug")
 
@@ -505,7 +486,7 @@ func _show_enemy_card(fight) -> void:
 	var enemy_id := str(fight.enemy.get("id", ""))
 	var subtype := str(fight.enemy.get("subtype", "a"))
 	card_name.text = str(fight.enemy.get("name", ""))
-	photo.material = null
+	photo.material = _figure_mat()
 	photo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	var sprite := _portrait("%s_%s" % [enemy_id, subtype])
 	if sprite == null:
@@ -587,6 +568,9 @@ func _begin(cell: Vector2i, pos: Vector2, pointer: int, kind: String) -> bool:
 	gesture_from = cell
 	gesture_origin = pos
 	gesture_fired = false
+	hold_since = Time.get_ticks_msec()
+	hold_cell = cell
+	hold_shown = false
 	drag_from = cell
 	last_kind = kind
 	if pointer >= 0:
@@ -621,6 +605,10 @@ func _end(pos: Vector2) -> void:
 	gesture_from = Vector2i(-1, -1)
 	drag_from = Vector2i(-1, -1)
 	gesture_fired = false
+	if hold_shown:
+		hold_shown = false
+		refresh()
+		return
 	if fired or from.x < 0:
 		refresh()
 		return
@@ -828,21 +816,14 @@ func _react(before_hp: int, before_enemy: int, before_shield: int, fight) -> voi
 	var hurt := before_hp - int(fight.hp)
 	var healed := int(fight.hp) - before_hp
 	var shielded := int(fight.shield) - before_shield
+	for pop_text in fight.pops:
+		_float_text(str(pop_text), str(pop_text).begins_with("-"))
+	fight.pops.clear()
 	if dealt > 0 and mob_card != null:
-		var number := _line("-%d" % dealt, 36, display)
-		number.add_theme_color_override("font_color", Palette.MARKER)
-		var spot := mob_card.get_global_rect()
-		number.position = get_global_transform().affine_inverse() * (spot.position + Vector2(spot.size.x * 0.55, 28))
-		number.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(number)
 		var base := mob_card.rotation
 		var pop := create_tween()
-		pop.set_parallel(true)
 		pop.tween_property(mob_card, "rotation", base + 0.04, 0.05)
-		pop.tween_property(number, "position:y", number.position.y - 42, 0.28)
-		pop.tween_property(number, "modulate:a", 0.0, 0.28)
-		pop.chain().tween_property(mob_card, "rotation", base, 0.08)
-		pop.finished.connect(number.queue_free)
+		pop.tween_property(mob_card, "rotation", base, 0.08)
 	if hurt > 0 and hero_label != null:
 		var shake := create_tween()
 		shake.tween_property(hero_label, "modulate", Color(1, 0.4, 0.35), 0.06)
@@ -861,6 +842,9 @@ func _cast(spell_id: String) -> void:
 	last_gesture_ms = Time.get_ticks_msec()
 	Sfx.note_input()
 	if Game.battle != null and Game.battle.cast(spell_id):
+		for pop_text in Game.battle.pops:
+			_float_text(str(pop_text), str(pop_text).begins_with("-"))
+		Game.battle.pops.clear()
 		Sfx.play("ui/tap", -8.0)
 		selected = Vector2i(-1, -1)
 		refresh()
@@ -1027,7 +1011,93 @@ func _set_fill(fill: ColorRect, ratio: float) -> void:
 	fill.offset_right = -4.0 if clamped > 0.04 else 0.0
 
 
+func _figure_mat() -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://shaders/figure_read.gdshader")
+	mat.set_shader_parameter("shade", Palette.PAPER_SHADE)
+	return mat
+
+
+func _tile_tint(kind: String) -> Color:
+	match kind:
+		"baguette", "pan":
+			return Color(1.0, 0.92, 0.78)
+		"crowbar":
+			return Color(0.82, 0.8, 0.78)
+		"rifle", "rifle_ammo":
+			return Color(0.95, 0.82, 0.62)
+		"bandage":
+			return Color(0.94, 0.91, 0.84)
+		"brains":
+			return Color(1.0, 0.78, 0.8)
+		"energy_drink":
+			return Color(0.78, 0.9, 0.88)
+		"pot_lid":
+			return Color(0.78, 0.78, 0.76)
+		_:
+			return Color.WHITE
+
+
+func _show_hint() -> void:
+	if hint_label == null:
+		return
+	var lines := [
+		"Смахни три батона — это удар.",
+		"Бинт лечит. Крышка держит удар. Энергетик копится для выстрела.",
+		"Мозги — приманка: следующий батон бьёт сильнее.",
+	]
+	var step := int(Game.battle_hints)
+	hint_label.text = lines[step] if step >= 0 and step < lines.size() else ""
+
+
+func _show_tile_tip(cell: Vector2i) -> void:
+	if tile_tip == null:
+		tile_tip = _single_line("", 16)
+		tile_tip.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+		tile_tip.offset_top = -48
+		tile_tip.offset_bottom = -8
+		tile_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		add_child(tile_tip)
+	var fight = Game.battle
+	if fight == null:
+		return
+	var type := str(fight.board.cell(cell.x, cell.y))
+	if type == "baguette":
+		type = Game.attack_tile()
+	var tips := {
+		"baguette": "Удар оружием. Чем длиннее ряд, тем больнее.",
+		"pan": "Удар сковородой. Иногда оглушает.",
+		"crowbar": "Удар ломом. Пробивает щит врага.",
+		"rifle": "Удар винтовкой. Тратит патрон.",
+		"bandage": "Лечит вас. Четыре и пять ещё снимают гадость с поля.",
+		"pot_lid": "Щит: следующий удар по вам гасится.",
+		"energy_drink": "Энергия для выстрела, гранаты и аптечки.",
+		"brains": "Приманка: следующий удар батоном сильнее, плюс немного энергии.",
+	}
+	tile_tip.text = str(tips.get(type, ""))
+	tile_tip.visible = tile_tip.text != ""
+
+
+func _float_text(pop_text: String, on_enemy: bool) -> void:
+	var number := _line(pop_text, 28, display)
+	number.add_theme_color_override("font_color", Palette.MARKER if on_enemy else Palette.INK)
+	var host: Control = mob_card if on_enemy and mob_card != null else self
+	var spot := host.get_global_rect() if on_enemy else get_global_rect()
+	var anchor := spot.position + Vector2(spot.size.x * (0.62 if on_enemy else 0.72), 36.0 if on_enemy else 8.0)
+	number.position = get_global_transform().affine_inverse() * anchor
+	number.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(number)
+	var pop := create_tween()
+	pop.set_parallel(true)
+	pop.tween_property(number, "position:y", number.position.y - 36, 0.28)
+	pop.tween_property(number, "modulate:a", 0.0, 0.28)
+	pop.finished.connect(number.queue_free)
+
+
 func _process(_delta: float) -> void:
+	if gesture_from.x >= 0 and not gesture_fired and not hold_shown and Time.get_ticks_msec() - hold_since > 450:
+		hold_shown = true
+		_show_tile_tip(gesture_from)
 	if not is_visible_in_tree() or Game.battle == null:
 		return
 	var enemy_max := maxi(1, int(Game.battle.enemy.get("max_hp", 1)))

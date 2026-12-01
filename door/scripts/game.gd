@@ -44,6 +44,11 @@ var stats: Dictionary = {}
 var flags: Dictionary = {}
 var flag_order: Array[String] = []
 var seen: Dictionary = {}
+var span_turns: int = 0
+var span_food_gain: bool = false
+var span_sanity_drop: bool = false
+var clamp_notes: Array[String] = []
+var battle_hints: int = 0
 var rng := RandomNumberGenerator.new()
 var seed_value: int = 0
 var pending: Dictionary = {}
@@ -157,6 +162,10 @@ func start_run(fixed_seed: int = -1) -> void:
 	flags.clear()
 	flag_order.clear()
 	seen.clear()
+	span_turns = 0
+	span_food_gain = false
+	span_sanity_drop = false
+	clamp_notes.clear()
 	run_over = false
 	won = false
 	ending_title = ""
@@ -168,7 +177,7 @@ func start_run(fixed_seed: int = -1) -> void:
 		stats[id] = int(spec.get(id, {}).get("start", 0))
 	if flat_medal:
 		stats["health"] = stat_max("health")
-	pending = _opening_or_pick(1)
+	pending = _materialize(_opening_or_pick(1))
 	save_checkpoint()
 
 
@@ -208,10 +217,14 @@ func choice_view(which: String) -> Dictionary:
 		if int(stats.get(stat_id, 0)) < int(needs[key]):
 			missing.append(stat_label(stat_id))
 	var enabled := missing.is_empty() or raw.has("blocked")
+	var label := str(raw.get("label", "…"))
+	var low := int(stats.get("sanity", 8)) <= 2
+	var watch := low and (label.find("смотреть") >= 0 or label.find("слушать") >= 0 or label.find("Смотреть") >= 0 or label.find("Слушать") >= 0)
 	return {
-		"label": str(raw.get("label", "…")),
+		"label": label,
 		"enabled": enabled,
 		"missing": missing,
+		"flash": watch,
 	}
 
 
@@ -280,6 +293,11 @@ func finish_battle(victory: bool) -> Dictionary:
 	var reward: Dictionary = spec.get("reward", {})
 	for key in reward.keys():
 		effects[str(key)] = int(effects.get(key, 0)) + int(reward[key])
+	effects["sanity"] = int(effects.get("sanity", 0)) + 1
+	var breath := str(branch.get("text", ""))
+	if breath != "":
+		breath += " "
+	branch["text"] = breath + "Выдох. Руки ещё ваши."
 	if effects.is_empty():
 		branch.erase("effects")
 	else:
@@ -293,10 +311,22 @@ func finish_battle(victory: bool) -> Dictionary:
 
 
 func _conclude(branch: Dictionary, event: Dictionary, event_id: String, which: String) -> Dictionary:
+	clamp_notes.clear()
 	var deltas := _apply_effects(branch.get("effects", {}))
 	var gained: Dictionary = deltas.duplicate()
+	if event_id == "courier_cod" and which == "b" and flags.get("rule_three_knocks", false) and int(seen.get("courier_cod", 0)) >= 3 and int(deltas.get("sanity", 0)) > 0:
+		var before_c := int(stats.get("sanity", 0))
+		var extra_c := mini(stat_max("sanity"), before_c + 1)
+		deltas["sanity"] = int(deltas.get("sanity", 0)) + (extra_c - before_c)
+		stats["sanity"] = extra_c
+	if event_id == "day27" and flags.get("warned_27", false) and int(deltas.get("sanity", 0)) > 0:
+		var before_s := int(stats.get("sanity", 0))
+		var bumped := mini(stat_max("sanity"), before_s + 1)
+		deltas["sanity"] = int(deltas.get("sanity", 0)) + (bumped - before_s)
+		stats["sanity"] = bumped
 	_apply_flags(branch)
 	var notes: Array[String] = []
+	notes.append_array(clamp_notes)
 	var dead := bool(branch.get("kill", false))
 	var cause := "kill" if dead else ""
 	var title := str(branch.get("death_title", ""))
@@ -305,16 +335,27 @@ func _conclude(branch: Dictionary, event: Dictionary, event_id: String, which: S
 		dead = true
 		cause = "health"
 	elif not dead and int(stats.get("sanity", 0)) <= 0:
-		dead = true
-		cause = "sanity"
+		if flags.get("sanity_brink", false):
+			dead = true
+			cause = "sanity"
+		else:
+			stats["sanity"] = 1
+			_set_flag("sanity_brink")
+			notes.append("Вы садитесь на коврик и считаете вдохи. Дверь на месте.")
 	if not dead:
-		notes = _apply_upkeep(deltas, gained)
+		var upkeep_notes := _apply_upkeep(deltas, gained)
+		notes.append_array(upkeep_notes)
 		if int(stats.get("health", 0)) <= 0:
 			dead = true
 			cause = "hunger"
 		elif int(stats.get("sanity", 0)) <= 0:
-			dead = true
-			cause = "sanity"
+			if flags.get("sanity_brink", false):
+				dead = true
+				cause = "sanity"
+			else:
+				stats["sanity"] = 1
+				_set_flag("sanity_brink")
+				notes.append("Вы садитесь на коврик и считаете вдохи. Дверь на месте.")
 	if dead:
 		run_over = true
 		won = false
@@ -389,7 +430,7 @@ func total_day() -> int:
 
 
 func header_text() -> String:
-	return "Глава %d · %s · День %02d" % [chapter, chapter_title(), day]
+	return "Глава %d · %s · Ход %02d" % [chapter, chapter_title(), day]
 
 
 func sound_key(event: Dictionary = {}) -> String:
@@ -494,8 +535,8 @@ func _pick(avoid_id: String) -> Dictionary:
 	for ev in pool:
 		acc += maxi(1, _weight_of(ev))
 		if roll <= acc:
-			return ev
-	return pool[0]
+			return _materialize(ev)
+	return _materialize(pool[0])
 
 
 func _eligible(ev: Dictionary) -> bool:
@@ -542,6 +583,51 @@ func _eligible(ev: Dictionary) -> bool:
 	return true
 
 
+func _materialize(ev: Dictionary) -> Dictionary:
+	var copy := ev.duplicate(true)
+	var variants: Array = copy.get("variants", [])
+	if variants.is_empty():
+		return copy
+	var times := int(seen.get(str(copy.get("id", "")), 0)) + 1
+	var chosen: Dictionary = {}
+	var previous: Dictionary = {}
+	for item in variants:
+		if typeof(item) != TYPE_DICTIONARY:
+			continue
+		if int(item.get("repeat", 1)) > times:
+			continue
+		var req: Array = item.get("requires_flags", [])
+		var ok := true
+		for flag in req:
+			if not flags.get(str(flag), false):
+				ok = false
+				break
+		if ok:
+			previous = item
+			chosen = item
+		elif str(item.get("fallback_setup", "")) != "":
+			var faded: Dictionary = item.duplicate(true)
+			faded["setup"] = item.get("fallback_setup", "")
+			chosen = faded
+		elif not previous.is_empty():
+			chosen = previous
+	if chosen.is_empty():
+		return copy
+	if chosen.has("setup"):
+		copy["setup"] = chosen["setup"]
+	for side in ["a", "b"]:
+		var over: Variant = chosen.get(side, {})
+		if typeof(over) != TYPE_DICTIONARY or (over as Dictionary).is_empty():
+			continue
+		var base: Dictionary = {}
+		if typeof(copy.get(side, {})) == TYPE_DICTIONARY:
+			base = (copy[side] as Dictionary).duplicate(true)
+		for key in (over as Dictionary).keys():
+			base[key] = over[key]
+		copy[side] = base
+	return copy
+
+
 func _resolve_branch(raw: Dictionary) -> Dictionary:
 	var needs: Dictionary = raw.get("needs", {})
 	for key in needs.keys():
@@ -580,7 +666,14 @@ func _apply_effects(effects: Variant) -> Dictionary:
 		var amount := int(effects[key])
 		if stat_id == "health" and absi(amount) <= 5:
 			amount *= 8
-		var after := clampi(before + amount, 0, stat_max(stat_id))
+		var cap := stat_max(stat_id)
+		var after := clampi(before + amount, 0, cap)
+		if stat_id == "sanity" and amount > 0 and before >= cap:
+			clamp_notes.append("Рассудок полон.")
+		if stat_id == "sanity" and after < before:
+			span_sanity_drop = true
+		if stat_id == "food" and after > before:
+			span_food_gain = true
 		stats[stat_id] = after
 		deltas[stat_id] = after - before
 	return deltas
@@ -588,13 +681,29 @@ func _apply_effects(effects: Variant) -> Dictionary:
 
 func _apply_upkeep(deltas: Dictionary, gained: Dictionary) -> Array[String]:
 	var notes: Array[String] = []
+	span_turns += 1
+	if span_turns < 3:
+		return notes
+	span_turns = 0
+	notes.append("Вечер. Шкаф напоминает о себе.")
+	if not span_sanity_drop:
+		var before_s := int(stats.get("sanity", 0))
+		var cap := stat_max("sanity")
+		if before_s >= cap:
+			notes.append("Рассудок полон.")
+		else:
+			stats["sanity"] = mini(cap, before_s + 1)
+			deltas["sanity"] = int(deltas.get("sanity", 0)) + (int(stats["sanity"]) - before_s)
+	span_sanity_drop = false
 	var upkeep: Dictionary = meta.get("upkeep", {})
 	var skip: Array = meta.get("upkeep_skip_if_gained", [])
+	var skip_food := span_food_gain
+	span_food_gain = false
 	for key in upkeep.keys():
 		var stat_id := str(key)
 		if not stats.has(stat_id):
 			continue
-		if skip.has(stat_id) and int(gained.get(stat_id, 0)) > 0:
+		if skip.has(stat_id) and (skip_food or int(gained.get(stat_id, 0)) > 0):
 			continue
 		var before := int(stats[stat_id])
 		var want := before + int(upkeep[key])
@@ -739,8 +848,13 @@ func advance_chapter() -> void:
 	chapter += 1
 	day = 1
 	chapter_break = false
+	flags.erase("sanity_brink")
+	flag_order.erase("sanity_brink")
+	span_turns = 0
+	span_food_gain = false
+	span_sanity_drop = false
 	last_highlight = false
-	pending = _opening_or_pick(chapter)
+	pending = _materialize(_opening_or_pick(chapter))
 	save_checkpoint()
 
 
@@ -771,6 +885,9 @@ func checkpoint_payload() -> Dictionary:
 		"flag_order": flag_order.duplicate(),
 		"seen": seen.duplicate(),
 		"pending": str(pending.get("id", "")),
+		"span_turns": span_turns,
+		"span_food_gain": span_food_gain,
+		"span_sanity_drop": span_sanity_drop,
 		"last_highlight": last_highlight,
 		"weapon": weapon,
 		"artifacts": artifacts.duplicate(),
@@ -823,8 +940,11 @@ func load_checkpoint() -> bool:
 		artifacts.append(str(item))
 	_recompute_bonus()
 	var pending_id := str(parsed.get("pending", ""))
+	span_turns = int(parsed.get("span_turns", 0))
+	span_food_gain = bool(parsed.get("span_food_gain", false))
+	span_sanity_drop = bool(parsed.get("span_sanity_drop", false))
 	if pending_id != "" and by_id.has(pending_id):
-		pending = by_id[pending_id]
+		pending = _materialize(by_id[pending_id])
 	else:
 		pending = _pick("")
 	return true
@@ -835,11 +955,11 @@ func _fallback() -> Dictionary:
 		"id": "_quiet_fallback",
 		"once": false,
 		"scene": "quiet",
-		"setup": "Тишина давит на дверь изнутри. Даже крысы сегодня заняты.",
+		"setup": "Тишина давит на дверь изнутри. Даже крысы сегодня заняты чужой сменой.",
 		"a": {
-			"label": "Поспать",
-			"text": "Сон короткий и злой. Утром ты всё ещё тут.",
-			"effects": {"sanity": 1},
+			"label": "Перевести дух",
+			"text": "Пауза короткая и злая. Вы всё ещё здесь.",
+			"effects": {"sanity": 2},
 		},
 		"b": {
 			"label": "Скрести шкаф",
@@ -905,6 +1025,7 @@ func _load_meta() -> void:
 		best_weapon = "baguette"
 		flat_medal = false
 		return
+	battle_hints = int(cfg.get_value("meta", "battle_hints", 0))
 	best_weapon = str(cfg.get_value("meta", "best_weapon", "baguette"))
 	if WEAPON_ORDER.find(best_weapon) < 0:
 		best_weapon = "baguette"
@@ -914,6 +1035,7 @@ func _load_meta() -> void:
 func _save_meta() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(META_PATH)
+	cfg.set_value("meta", "battle_hints", battle_hints)
 	cfg.set_value("meta", "best_weapon", best_weapon)
 	cfg.set_value("meta", "flat_medal", flat_medal)
 	cfg.save(META_PATH)
