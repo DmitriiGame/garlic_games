@@ -36,8 +36,11 @@ var tutorial_layer: Control
 var tutorial_image: TextureRect
 var tutorial_follow: Callable
 var offer_layer: Control
+var offer_card: PanelContainer
+var offer_icon: TextureRect
 var offer_title: Label
-var offer_body: Label
+var offer_blurb: Label
+var offer_flavor: Label
 var loadout_layer: Control
 var loadout_box: VBoxContainer
 var day_photo: TextureRect
@@ -345,28 +348,80 @@ func _build_overlays() -> void:
 	close.pressed.connect(_close_tutorial)
 	tutorial_layer.add_child(close)
 	add_child(tutorial_layer)
-	offer_layer = _overlay_panel()
-	offer_title = _label("", 32, INK, display, HORIZONTAL_ALIGNMENT_CENTER)
-	offer_body = _label("", 22, INK, body, HORIZONTAL_ALIGNMENT_CENTER)
-	offer_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	offer_layer.add_child(offer_title)
-	offer_layer.add_child(offer_body)
+	offer_layer = Control.new()
+	offer_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	offer_layer.mouse_filter = Control.MOUSE_FILTER_STOP
+	offer_layer.visible = false
+	var offer_dim := ColorRect.new()
+	offer_dim.color = Color(0, 0, 0, 0.72)
+	offer_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	offer_dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	offer_layer.add_child(offer_dim)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	offer_layer.add_child(center)
+	offer_card = PanelContainer.new()
+	offer_card.mouse_filter = Control.MOUSE_FILTER_STOP
+	offer_card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = Color("171513")
+	plate.border_color = Color("8f3b32")
+	plate.set_border_width_all(3)
+	plate.set_corner_radius_all(16)
+	plate.content_margin_left = 16
+	plate.content_margin_right = 16
+	plate.content_margin_top = 16
+	plate.content_margin_bottom = 16
+	offer_card.add_theme_stylebox_override("panel", plate)
+	center.add_child(offer_card)
+	var offer_box := VBoxContainer.new()
+	offer_box.add_theme_constant_override("separation", 10)
+	offer_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	offer_card.add_child(offer_box)
+	var icon_host := CenterContainer.new()
+	icon_host.custom_minimum_size = Vector2(0, 96)
+	icon_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	offer_icon = TextureRect.new()
+	offer_icon.custom_minimum_size = Vector2(84, 84)
+	offer_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	offer_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	offer_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon_host.add_child(offer_icon)
+	offer_box.add_child(icon_host)
+	offer_title = _label("", 28, INK, display, HORIZONTAL_ALIGNMENT_CENTER)
+	offer_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	offer_blurb = _label("", 20, INK, body, HORIZONTAL_ALIGNMENT_CENTER)
+	offer_blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	offer_flavor = _label("", 18, MUTED, body, HORIZONTAL_ALIGNMENT_CENTER)
+	offer_flavor.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	offer_box.add_child(offer_title)
+	offer_box.add_child(offer_blurb)
+	offer_box.add_child(offer_flavor)
 	var offer_buttons := HBoxContainer.new()
-	var take := _button(Game.L("take"), true, 70)
+	offer_buttons.add_theme_constant_override("separation", 8)
+	var take := _button(Game.L("take"), true, 58)
 	offer_take = take
-	var leave := _button(Game.L("leave"), false, 70)
+	take.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	take.autowrap_mode = TextServer.AUTOWRAP_OFF
+	take.add_theme_font_size_override("font_size", 26)
+	var leave := _button(Game.L("leave"), false, 58)
+	leave.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	leave.autowrap_mode = TextServer.AUTOWRAP_OFF
+	leave.add_theme_font_size_override("font_size", 26)
 	take.pressed.connect(func() -> void: _resolve_offer(-1))
 	leave.pressed.connect(_resolve_leave)
 	offer_buttons.add_child(take)
 	offer_buttons.add_child(leave)
-	offer_layer.add_child(offer_buttons)
+	offer_box.add_child(offer_buttons)
 	for i in 3:
 		var index := i
-		var swap := _button("%s %d" % [Game.L("swap"), i + 1], false, 56)
+		var swap := _button("%s %d" % [Game.L("swap"), i + 1], false, 52)
 		swap.visible = false
+		swap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		swap.pressed.connect(func() -> void: _resolve_offer(index))
 		offer_swaps.append(swap)
-		offer_layer.add_child(swap)
+		offer_box.add_child(swap)
 	add_child(offer_layer)
 	loadout_layer = _overlay_panel()
 	loadout_layer.add_child(_label("", 28, INK, display, HORIZONTAL_ALIGNMENT_CENTER))
@@ -454,11 +509,21 @@ func _show_loadout() -> void:
 func _open_offer() -> void:
 	if Game.offer_id == "":
 		return
+	var inner := clampf(get_viewport_rect().size.x - 48.0, 240.0, 400.0)
+	if offer_card:
+		offer_card.custom_minimum_size = Vector2(inner, 0)
+	for lab in [offer_title, offer_blurb, offer_flavor]:
+		if lab:
+			lab.custom_minimum_size = Vector2(inner - 32.0, 0)
 	offer_title.text = Game.gear_text(Game.offer_id, "name")
+	offer_blurb.text = Game.gear_text(Game.offer_id, "blurb")
+	offer_flavor.text = Game.gear_text(Game.offer_id, "line")
+	var icon_path := str(Game.gear_by_id(Game.offer_id).get("icon", ""))
+	if offer_icon:
+		offer_icon.texture = load(icon_path) if icon_path != "" and ResourceLoader.exists(icon_path) else null
 	var full := Game.equipped.size() >= 3 and not Game.equipped.has(Game.offer_id)
-	offer_body.text = Game.gear_text(Game.offer_id, "blurb") + "\n" + Game.gear_text(Game.offer_id, "line")
 	if full:
-		offer_body.text += "\n" + Game.L("offer_full")
+		offer_flavor.text += "\n" + Game.L("offer_full")
 	if offer_take:
 		offer_take.visible = not full
 		offer_take.text = Game.L("take")
@@ -1431,6 +1496,9 @@ func _maybe_debug_fight() -> bool:
 	_apply_chrome()
 	if screens.has("battle"):
 		screens.battle.call("apply_locale")
+	if href.find("offer=1") >= 0:
+		_debug_offer()
+		return true
 	if href.find("loadout=1") >= 0:
 		_debug_loadout()
 		return true
@@ -1447,23 +1515,52 @@ func _debug_fight() -> void:
 	Game.tutorial_story = true
 	Game.tutorial_match3 = true
 	Game.start_run(4)
-	Game.lang = "en" if str(JavaScriptBridge.eval("String(window.location.href)", true)).find("lang=en") >= 0 else Game.lang
+	var href := str(JavaScriptBridge.eval("String(window.location.href)", true))
+	if href.find("lang=en") >= 0:
+		Game.lang = "en"
+	elif href.find("lang=ru") >= 0:
+		Game.lang = "ru"
 	Game._apply_lang_meta()
 	Game.loadout_done = true
 	Game.tutorial_story = true
 	Game.tutorial_match3 = true
-	Game.equipped = ["pan", "chain"]
-	Game.artifacts = Game.equipped.duplicate()
+	Game.equipped.clear()
+	Game.artifacts.clear()
 	Game._sync_strike()
-	Game.run_effects = {"poison": 2, "weak": 1, "guard": 1}
+	Game.run_effects.clear()
 	Game.day = 8
 	Game.chapter = 1
+	Game._battle_pack = {"spec": {"reward": {"ammo": 2, "health": 1}, "weapon": "crowbar", "enemy": "zombie_dog"}}
 	Game.battle = preload("res://scripts/battle.gd").new()
-	Game.battle.start(Game, {"enemy": "cockroach", "subtype": "b"})
-	Game.battle.energy = 6
+	Game.battle.start(Game, {"enemy": "zombie_dog", "subtype": "a"})
+	Game.battle.energy = 4
+	Game.battle.lure = 4
 	screens.battle.call("apply_locale")
 	screens.battle.call("refresh")
 	_show_screen(screens.battle)
+	if href.find("hit=1") >= 0:
+		screens.battle.call("pose_enemy_hit")
+
+
+func _debug_offer() -> void:
+	Game.tutorial_story = true
+	Game.tutorial_match3 = true
+	Game.start_run(13)
+	var href := str(JavaScriptBridge.eval("String(window.location.href)", true))
+	if href.find("lang=en") >= 0:
+		Game.lang = "en"
+	elif href.find("lang=ru") >= 0:
+		Game.lang = "ru"
+	Game._apply_lang_meta()
+	Game.tutorial_story = true
+	Game.loadout_done = true
+	Game.day = 13
+	Game.chapter = 1
+	Game.equipped.clear()
+	Game.offer_id = "coffee"
+	_apply_chrome()
+	_show_day()
+	_skip_type()
 
 
 func _debug_loadout() -> void:

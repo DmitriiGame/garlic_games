@@ -11,7 +11,9 @@ var setup_edit: TextEdit
 var image_edit: LineEdit
 var sound_edit: LineEdit
 var chapter_spin: SpinBox
+var type_pick: OptionButton
 var highlight_box: CheckBox
+const EVENT_TYPES: Array[String] = ["door", "food", "key", "unique", "radio", "neighbor", "kid", "dog", "noise", "quiet", "basement", "street", "letter"]
 var fields: Dictionary = {}
 var roll_note: Label
 var lock := false
@@ -105,6 +107,13 @@ func _build() -> void:
 	chapter_spin.step = 1
 	chapter_spin.custom_minimum_size = Vector2(90, 48)
 	chapter_row.add_child(chapter_spin)
+	chapter_row.add_child(_label("Тип"))
+	type_pick = OptionButton.new()
+	type_pick.custom_minimum_size = Vector2(140, 48)
+	type_pick.add_theme_font_size_override("font_size", 20)
+	for kind in EVENT_TYPES:
+		type_pick.add_item(kind)
+	chapter_row.add_child(type_pick)
 	highlight_box = CheckBox.new()
 	highlight_box.text = "Изюминка"
 	highlight_box.add_theme_font_size_override("font_size", 22)
@@ -167,7 +176,7 @@ func _fill_list() -> void:
 		if typeof(ev) != TYPE_DICTIONARY:
 			list.add_item("?")
 		else:
-			list.add_item("%d · %s" % [int(ev.get("chapter", 1)), str(ev.get("id", "?"))])
+			list.add_item("%d · %s · %s" % [int(ev.get("chapter", 1)), str(ev.get("type", "?")), str(ev.get("id", "?"))])
 	if events.is_empty():
 		selected = -1
 		lock = false
@@ -193,6 +202,17 @@ func _current() -> Dictionary:
 	return events[selected]
 
 
+func _select_type(kind: String) -> void:
+	if type_pick.get_item_count() == 0 or type_pick.get_item_text(type_pick.item_count - 1) not in EVENT_TYPES:
+		pass
+	for i in type_pick.item_count:
+		if type_pick.get_item_text(i) == kind:
+			type_pick.select(i)
+			return
+	type_pick.add_item(kind if kind != "" else "noise")
+	type_pick.select(type_pick.item_count - 1)
+
+
 func _load_selected() -> void:
 	var ev := _current()
 	setup_edit.text = str(ev.get("setup", ""))
@@ -200,6 +220,7 @@ func _load_selected() -> void:
 	sound_edit.text = str(ev.get("sound", ""))
 	var when: Dictionary = ev.get("when", {})
 	chapter_spin.value = int(ev.get("chapter", when.get("chapter", 1)))
+	_select_type(str(ev.get("type", "noise")))
 	highlight_box.button_pressed = bool(ev.get("highlight", false))
 	for which in ["a", "b"]:
 		var branch: Dictionary = ev.get(which, {})
@@ -232,6 +253,7 @@ func _store_selected() -> void:
 	else:
 		ev["sound"] = clip
 	ev["chapter"] = int(chapter_spin.value)
+	ev["type"] = type_pick.get_item_text(type_pick.selected) if type_pick.selected >= 0 else "noise"
 	if typeof(ev.get("when")) != TYPE_DICTIONARY:
 		ev["when"] = {}
 	ev["when"]["chapter"] = int(chapter_spin.value)
@@ -278,6 +300,7 @@ func _add() -> void:
 		"once": true,
 		"weight": 1,
 		"scene": "door",
+		"type": "door",
 		"when": {"chapter": int(chapter_spin.value) if chapter_spin else 1, "min_day": 1, "max_day": 30},
 		"setup": "Кто-то стучит. Коротко, как в хорошем ролике.",
 		"a": {"label": "Открыть", "text": "Ты открыл. Дальше допиши сам.", "effects": {"sanity": -1}},

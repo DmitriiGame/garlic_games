@@ -142,6 +142,7 @@
 	"events": [
 		{
 			"id": "knock_soft",
+			"type": "door",
 			"scene": "door",
 			"setup": "За дверью квартиры 12. Три коротких удара костяшками, потом голос в щель: «Виктор Семёныч, третий этаж. Кран сорвало, можно кружку? И засов, ради бога, не на цепочку». За ним на лестнице капает.",
 			"a": {
@@ -177,6 +178,7 @@
 		},
 		{
 			"id": "neighbor_later",
+			"type": "door",
 			"scene": "door",
 			"setup": "Семёныч снова у двери. Кашляет в клетчатый платок, и платок уже не клетчатый. «Пусти на диван. На лестнице кто-то повторяет мой голос, только без одышки». Он стучит три раза, как обещал, и четвёртого не добавляет.",
 			"a": {
@@ -220,6 +222,7 @@
 		},
 		{
 			"id": "neighbor_note",
+			"type": "letter",
 			"scene": "letter",
 			"setup": "Под дверью пакет из «Пятёрочки». Внутри ключи от третьей, полпачки сухарей и записка карандашом: «Если стучу без одышки — не открывай. Это писал я, Виктор. Прости за кружку».",
 			"a": {
@@ -261,6 +264,7 @@
 		},
 		{
 			"id": "keys_flat",
+			"type": "street",
 			"scene": "open",
 			"setup": "Ключи от третьей жгут карман. За дверью Семёныча тихо, только холодильник «Саратов» щёлкает, будто ещё верит в электричество.",
 			"a": {
@@ -296,6 +300,7 @@
 		},
 		{
 			"id": "dog_whimper",
+			"type": "dog",
 			"scene": "dog",
 			"setup": "За дверью скулит Барбос, дворняга Семёныча. Ошейник бьёт по косяку неровно, не метрономом. Он тычется мокрым носом в щель и приносит ваш тапок.",
 			"a": {
@@ -336,6 +341,7 @@
 		},
 		{
 			"id": "dog_warns",
+			"type": "dog",
 			"scene": "dog",
 			"setup": "Барбос рычит за минуту до стука. Стук ровный, как метроном, без одышки Семёныча. Пёс пятится к ванной и не сводит глаз с глазка.",
 			"a": {
@@ -378,6 +384,7 @@
 		},
 		{
 			"id": "dog_hungry",
+			"type": "dog",
 			"scene": "dog",
 			"setup": "Барбос смотрит на банку сайры так, будто это совместная ипотека, а вы просрочили платёж.",
 			"a": {
@@ -433,6 +440,7 @@
 		},
 		{
 			"id": "cans_trade",
+			"type": "neighbor",
 			"scene": "stranger",
 			"setup": "Раиса стоит в подъезде с тремя банками. «Бинт или то, что звенит в ящике. Я ещё вернусь, если дверь останется честной.»",
 			"a": {
@@ -479,6 +487,7 @@
 		},
 		{
 			"id": "trader_back",
+			"type": "neighbor",
 			"scene": "stranger",
 			"setup": "Раиса снова здесь, уже без плаща, зато с пачкой патронов в носовом платке. «Честные двери я помню. Вода у вас ещё не подвальная?»",
 			"a": {
@@ -511,6 +520,7 @@
 		},
 		{
 			"id": "trader_revenge",
+			"type": "door",
 			"scene": "door",
 			"setup": "Ночью в замке скрежет отвёртки. На площадке серый плащ, и он сегодня не один: двое дышат в такт, как будто репетировали.",
 			"a": {
@@ -563,6 +573,7 @@
 		},
 		{
 			"id": "basement",
+			"type": "basement",
 			"scene": "basement",
 			"setup": "Из подвала тянет сыростью и тушёнкой. Там звякает ложка о банку «Главпродукт», и ложка знает ваш этаж.",
 			"a": {
@@ -622,6 +633,7 @@
 		},
 		{
 			"id": "basement_smell",
+			"type": "basement",
 			"scene": "basement",
 			"setup": "Запах поднимается из люка сам, без приглашения. Подвал помнит рецепт, в котором вы были двенадцатым.",
 			"a": {
@@ -657,6 +669,7 @@
 		},
 		{
 			"id": "radio_find",
+			"type": "radio",
 			"scene": "radio",
 			"setup": "В ящике под раковиной — «ВЭФ» с липкой батарейкой «Космос». Шкала ещё верит в города, которых нет в вашем подъезде.",
 			"a": {
@@ -696,6 +709,7 @@
 		},
 		{
 			"id": "radio_name",
+			"type": "radio",
 			"scene": "radio",
 			"setup": "Диктор произносит вашу фамилию правильно, с отчеством, которого вы сами не любите. Правило простое: не открывайте тем, кто знает, как вас зовут.",
 			"a": {
@@ -738,6 +752,7 @@
 		},
 		{
 			"id": "yard_cache",
+			"type": "street",
 			"scene": "street",
 			"setup": "Двор, лестница у качелей. Под ней свёрток из газеты «Вечерний». Качели качаются, хотя ветра нет: кто-то отрабатывает алиби.",
 			"a": {
@@ -769,6 +784,7 @@
 		},
 		{
 			"id": "window",
+			"type": "noise",
 			"scene": "window",
 			"setup": "Кухонное окно на улицу дрожит. Снаружи по стеклу ведут пальцем: не стук, а подпись. Подпись похожа на вашу, только левой рукой.",
 			"a": {
@@ -807,6 +823,7 @@
 		},
 		{
 			"id": "window_fingers",
+			"type": "noise",
 			"scene": "window",
 			"setup": "За стеклом пальцы считают. До четырёх они доходят слишком уверенно. Своих, если вы уже записывали, не больше трёх.",
 			"a": {
@@ -846,6 +863,7 @@
 		},
 		{
 			"id": "kid",
+			"type": "kid",
 			"scene": "kid",
 			"setup": "Детский голос, хриплый от лестницы: «Это Митя с пятого. Мама сказала, вы добрый, потому что кормили Барбоса». Пауза. «Мама больше не говорит. Можно к вам, у меня кроссовки мокрые».",
 			"a": {
@@ -886,6 +904,7 @@
 		},
 		{
 			"id": "kid_fever",
+			"type": "kid",
 			"scene": "kid",
 			"setup": "К ночи у Мити жар. На шее царапина, которую он называет «куст у качелей». Кусты в этом дворе кусаются с марта.",
 			"a": {
@@ -927,6 +946,7 @@
 		},
 		{
 			"id": "kid_night",
+			"type": "basement",
 			"scene": "basement",
 			"setup": "Митя будит вас шёпотом: в щели двери бумажка из тетради в клетку. На ней ваша фамилия и криво: «не открывай, это не дядя Витя».",
 			"a": {
@@ -964,6 +984,7 @@
 		},
 		{
 			"id": "mirror",
+			"type": "unique",
 			"scene": "mirror",
 			"setup": "Зеркало называет срок, не ход. Число совпадает с магнитом на холодильнике или врёт очень уверенно.",
 			"a": {
@@ -1004,6 +1025,7 @@
 		},
 		{
 			"id": "mirror_day",
+			"type": "unique",
 			"scene": "mirror",
 			"setup": "На стекле то же число, что на холодильнике. Пророчество просит оплату, а календарь хода здесь ни при чём.",
 			"a": {
@@ -1054,6 +1076,7 @@
 		},
 		{
 			"id": "cult",
+			"type": "unique",
 			"scene": "cult",
 			"setup": "Хор с пятого поёт вашу фамилию правильно, на два голоса. Дирижёр, тётя Зина, стучит камертоном о батарею: «Тушёнка за куплет. Расписание на двери».",
 			"a": {
@@ -1094,6 +1117,7 @@
 		},
 		{
 			"id": "cult_due",
+			"type": "unique",
 			"scene": "cult",
 			"setup": "Хор вернулся с мелом. Зина говорит в замочную скважину: «Сегодня ваша очередь открывать. Не дверь. Себя. Мы принесли пустую банку, как оценку».",
 			"a": {
@@ -1131,6 +1155,7 @@
 		},
 		{
 			"id": "soldier",
+			"type": "unique",
 			"scene": "soldier",
 			"setup": "Человек в форме без шеврона представляется Колей. «Эвакуация в полдень. Оружие сдать. Вопросы тоже. Грузовик во дворе, если верить мегафону».",
 			"a": {
@@ -1188,6 +1213,7 @@
 		},
 		{
 			"id": "evac_lie",
+			"type": "street",
 			"scene": "street",
 			"setup": "Полдень был вчера. Во дворе пустой «Газон» и мегафон, который повторяет «полдень» уже сутки, пока не садится батарейка.",
 			"a": {
@@ -1220,6 +1246,7 @@
 		},
 		{
 			"id": "letter",
+			"type": "letter",
 			"scene": "letter",
 			"setup": "Письмо под дверью, тетрадный лист. Почерк ваш, ручка «синяя, школа №4». «Не открывай на двадцать седьмое. Я уже открыл.» Подпись размазана чаем.",
 			"a": {
@@ -1259,6 +1286,7 @@
 		},
 		{
 			"id": "day27",
+			"type": "key",
 			"scene": "door",
 			"setup": "На календаре под магнитом из Сочи сегодня то самое число. Стук начинается ровно тогда, когда вы решили, что пронесло. Ровный, без одышки, три раза. Четвёртого нет: кто бы это ни был, правило он знает или пародирует.",
 			"a": {
@@ -1314,6 +1342,7 @@
 		},
 		{
 			"id": "cat_food",
+			"type": "food",
 			"scene": "food",
 			"setup": "На антресоли банка кошачьего корма «Мурзик, курица». Кота нет с февраля. Амбиции есть. Этикетка врёт уже дважды: и про курицу, и про Мурика.",
 			"a": {
@@ -1348,6 +1377,7 @@
 		},
 		{
 			"id": "black_day",
+			"type": "food",
 			"scene": "food",
 			"setup": "Чёрный смена наступил и даже постучал вежливо. Желудок орёт вашим голосом и требует «лосося», которого на этикетке нет.",
 			"a": {
@@ -1388,6 +1418,7 @@
 		},
 		{
 			"id": "horde",
+			"type": "noise",
 			"scene": "horde",
 			"setup": "По улице шаркает толпа, не парад. Парады не пахнут лестницей и не носят разные тапки на одну пару. Кто-то впереди считает окна.",
 			"a": {
@@ -1425,6 +1456,7 @@
 		},
 		{
 			"id": "quiet",
+			"type": "quiet",
 			"scene": "quiet",
 			"setup": "Короткий час без стука. Даже кран молчит, хотя недавно капал из вредности. Тишина тоже умеет просить, просто шёпотом.",
 			"a": {
@@ -1469,6 +1501,7 @@
 		},
 		{
 			"id": "scraps",
+			"type": "food",
 			"scene": "food",
 			"setup": "Шкаф, в котором уже искали дважды. Вы ищете третий раз, потому что гордость не хрустит, а крошки «Любительских» иногда да.",
 			"a": {
@@ -1513,6 +1546,7 @@
 		},
 		{
 			"id": "stair_zombie",
+			"type": "door",
 			"scene": "door",
 			"setup": "На лестнице между вторым и третьим кто-то шаркает и зовёт вас по фамилии ровным голосом. Барбос, если он дома, уже у ванной. В подъезде пахнет мокрым бетоном и чужим супом.",
 			"a": {
@@ -1567,6 +1601,7 @@
 		},
 		{
 			"id": "marauders",
+			"type": "street",
 			"scene": "street",
 			"setup": "У подъезда трое с тележкой из «Ленты». Старший, в шапке «Динамо», стучит по капоту: «Банку на проход. Или мы послушаем, как у вас звенит ящик».",
 			"a": {
@@ -1611,6 +1646,7 @@
 		},
 		{
 			"id": "mailbox_rounds",
+			"type": "letter",
 			"scene": "letter",
 			"setup": "Почтовый ящик двенадцатой квартиры звенит, хотя почты нет с марта. Внутри конверт без марки и что-то тяжёлое, завёрнутое в квитанцию за свет.",
 			"a": {
@@ -1641,6 +1677,7 @@
 		},
 		{
 			"id": "trader_shells",
+			"type": "neighbor",
 			"scene": "stranger",
 			"setup": "Раиса стучит каблуком ровно два раза. «Патроны за две банки. Я не граблю честные двери, я их подкармливаю. Сегодня курс честный, завтра уже нет».",
 			"a": {
@@ -1672,6 +1709,7 @@
 		},
 		{
 			"id": "peephole_shot",
+			"type": "door",
 			"scene": "door",
 			"setup": "В глазок дышит кто-то слишком близко. Дыхание ровное, без кашля Семёныча. На стекле глазка остаётся пар, и в пару палец рисует вашу цифру квартиры.",
 			"a": {
@@ -1723,6 +1761,7 @@
 		},
 		{
 			"id": "basement_lurker",
+			"type": "basement",
 			"scene": "basement",
 			"setup": "Под люком снова ложка, но сегодня она скребёт не банку, а ступеньку. Двенадцать ступеней. Кто-то поднимается и останавливается на седьмой, как будто читает табличку.",
 			"a": {
@@ -1761,6 +1800,7 @@
 		},
 		{
 			"id": "horde_warning",
+			"type": "noise",
 			"scene": "horde",
 			"setup": "Толпа заворачивает к вашему подъезду. Кто-то впереди тычет в окна палкой и считает вслух. До вашего окна осталось четыре чужих.",
 			"a": {
@@ -1806,6 +1846,7 @@
 		},
 		{
 			"id": "window_scare",
+			"type": "noise",
 			"scene": "window",
 			"setup": "По стеклу снова ведут пальцем, уже гвоздём. Гвоздь пишет «открой» без мягкого знака. Грамматика снаружи ухудшилась.",
 			"a": {
@@ -1857,6 +1898,7 @@
 		},
 		{
 			"id": "soldier_box",
+			"type": "unique",
 			"scene": "soldier",
 			"setup": "Коля оставляет у двери зелёный ящик с трафаретом «УЧЁТ». Сверху мелком: «если полдень не придёт — берите. Я запишу как утерю».",
 			"a": {
@@ -1887,6 +1929,7 @@
 		},
 		{
 			"id": "landing_shot",
+			"type": "street",
 			"scene": "open",
 			"setup": "Вы приоткрыли дверь на ладонь. На площадке стоит фигура в тапках сорок третьего и держит вашу кружку. Кружка стучит о перила: тук, тук, без одышки.",
 			"a": {
@@ -1925,6 +1968,7 @@
 		},
 		{
 			"id": "kid_shells",
+			"type": "kid",
 			"scene": "kid",
 			"setup": "Митя выкладывает на коврик три патрона и шепчет: «Нашёл в ящике дяди Вити. Мама говорила, железо не едят. Можно оставлю вам? У меня карманы дырявые».",
 			"a": {
@@ -1956,6 +2000,7 @@
 		},
 		{
 			"id": "radio_belt",
+			"type": "radio",
 			"scene": "radio",
 			"setup": "«ВЭФ» шипит и вдруг говорит буднично: «у мёртвого постового на первом ремень. Патроны ещё в подсумке. Лифт не вызывать, он уже занят».",
 			"a": {
@@ -1987,6 +2032,7 @@
 		},
 		{
 			"id": "flat_falls",
+			"type": "key",
 			"chapter": 1,
 			"scene": "stairs_up",
 			"once": true,
@@ -2031,6 +2077,7 @@
 		},
 		{
 			"id": "courier_cod",
+			"type": "door",
 			"chapter": 1,
 			"scene": "door",
 			"once": false,
@@ -2122,6 +2169,7 @@
 		},
 		{
 			"id": "nine_am",
+			"type": "unique",
 			"chapter": 1,
 			"scene": "street",
 			"once": true,
@@ -2156,6 +2204,7 @@
 		},
 		{
 			"id": "zina_bunker",
+			"type": "basement",
 			"chapter": 1,
 			"scene": "basement",
 			"once": true,
@@ -2191,6 +2240,7 @@
 		},
 		{
 			"id": "radio_contest",
+			"type": "radio",
 			"chapter": 1,
 			"scene": "radio",
 			"once": true,
@@ -2227,6 +2277,7 @@
 		},
 		{
 			"id": "intercom_floor",
+			"type": "door",
 			"chapter": 1,
 			"scene": "door",
 			"once": true,
@@ -2258,6 +2309,7 @@
 		},
 		{
 			"id": "tamagotchi_drawer",
+			"type": "letter",
 			"chapter": 1,
 			"scene": "letter",
 			"once": true,
@@ -2289,6 +2341,7 @@
 		},
 		{
 			"id": "dialup_night",
+			"type": "radio",
 			"chapter": 1,
 			"scene": "radio",
 			"once": true,
@@ -2319,6 +2372,7 @@
 		},
 		{
 			"id": "sigma_landing",
+			"type": "neighbor",
 			"chapter": 1,
 			"scene": "stranger",
 			"once": true,
@@ -2350,6 +2404,7 @@
 		},
 		{
 			"id": "carpet_wall",
+			"type": "noise",
 			"chapter": 1,
 			"scene": "window",
 			"once": true,
@@ -2380,6 +2435,7 @@
 		},
 		{
 			"id": "sweet_bread",
+			"type": "food",
 			"chapter": 1,
 			"scene": "food",
 			"once": true,
@@ -2408,6 +2464,7 @@
 		},
 		{
 			"id": "mom_stair",
+			"type": "door",
 			"chapter": 1,
 			"scene": "door",
 			"once": true,
@@ -2436,6 +2493,7 @@
 		},
 		{
 			"id": "roof_wake",
+			"type": "key",
 			"chapter": 2,
 			"scene": "roof_tent",
 			"once": true,
@@ -2470,6 +2528,7 @@
 		},
 		{
 			"id": "roof_escape",
+			"type": "key",
 			"chapter": 2,
 			"scene": "stairs_up",
 			"once": true,
@@ -2506,6 +2565,7 @@
 		},
 		{
 			"id": "roof_rain",
+			"type": "noise",
 			"chapter": 2,
 			"scene": "roof_rain",
 			"once": true,
@@ -2535,6 +2595,7 @@
 		},
 		{
 			"id": "pigeon_watch",
+			"type": "noise",
 			"chapter": 2,
 			"scene": "pigeon",
 			"once": true,
@@ -2562,6 +2623,7 @@
 		},
 		{
 			"id": "pigeon_ultimatum",
+			"type": "noise",
 			"chapter": 2,
 			"scene": "pigeon",
 			"once": true,
@@ -2597,6 +2659,7 @@
 		},
 		{
 			"id": "drone_pass",
+			"type": "noise",
 			"chapter": 2,
 			"scene": "drone",
 			"once": true,
@@ -2624,6 +2687,7 @@
 		},
 		{
 			"id": "drone_wrong",
+			"type": "noise",
 			"chapter": 2,
 			"scene": "drone",
 			"once": true,
@@ -2658,6 +2722,7 @@
 		},
 		{
 			"id": "neighbor_roof",
+			"type": "neighbor",
 			"chapter": 2,
 			"scene": "rooftops",
 			"once": true,
@@ -2685,6 +2750,7 @@
 		},
 		{
 			"id": "rope_seen",
+			"type": "street",
 			"chapter": 2,
 			"scene": "rooftops",
 			"once": true,
@@ -2718,6 +2784,7 @@
 		},
 		{
 			"id": "flashlight_code",
+			"type": "street",
 			"chapter": 2,
 			"scene": "rooftops",
 			"once": true,
@@ -2748,6 +2815,7 @@
 		},
 		{
 			"id": "kolya_light",
+			"type": "neighbor",
 			"chapter": 2,
 			"scene": "rooftops",
 			"once": true,
@@ -2781,6 +2849,7 @@
 		},
 		{
 			"id": "kolya_radio_roof",
+			"type": "radio",
 			"chapter": 2,
 			"scene": "radio",
 			"once": true,
@@ -2814,6 +2883,7 @@
 		},
 		{
 			"id": "dog_roof",
+			"type": "dog",
 			"chapter": 2,
 			"scene": "dog",
 			"once": true,
@@ -2845,6 +2915,7 @@
 		},
 		{
 			"id": "mitya_stream",
+			"type": "kid",
 			"chapter": 2,
 			"scene": "kid",
 			"once": true,
@@ -2881,6 +2952,7 @@
 		},
 		{
 			"id": "stranger_stream",
+			"type": "radio",
 			"chapter": 2,
 			"scene": "radio",
 			"once": true,
@@ -2917,6 +2989,7 @@
 		},
 		{
 			"id": "mitya_zero",
+			"type": "kid",
 			"chapter": 2,
 			"scene": "kid",
 			"once": true,
@@ -2949,6 +3022,7 @@
 		},
 		{
 			"id": "raisa_stall",
+			"type": "neighbor",
 			"chapter": 2,
 			"scene": "stranger",
 			"once": true,
@@ -2986,6 +3060,7 @@
 		},
 		{
 			"id": "raisa_debt",
+			"type": "neighbor",
 			"chapter": 2,
 			"scene": "stranger",
 			"once": true,
@@ -3024,6 +3099,7 @@
 		},
 		{
 			"id": "raisa_ledger",
+			"type": "letter",
 			"chapter": 2,
 			"scene": "letter",
 			"once": true,
@@ -3055,6 +3131,7 @@
 		},
 		{
 			"id": "zina_sheets",
+			"type": "unique",
 			"chapter": 2,
 			"scene": "cult",
 			"once": true,
@@ -3088,6 +3165,7 @@
 		},
 		{
 			"id": "zina_antenna",
+			"type": "radio",
 			"chapter": 2,
 			"scene": "radio",
 			"once": true,
@@ -3121,6 +3199,7 @@
 		},
 		{
 			"id": "wedding",
+			"type": "unique",
 			"chapter": 2,
 			"scene": "wedding",
 			"once": true,
@@ -3156,6 +3235,7 @@
 		},
 		{
 			"id": "helicopter_menu",
+			"type": "unique",
 			"chapter": 2,
 			"scene": "rooftops",
 			"once": true,
@@ -3190,6 +3270,7 @@
 		},
 		{
 			"id": "roof_vending",
+			"type": "food",
 			"chapter": 2,
 			"scene": "food",
 			"once": true,
@@ -3220,6 +3301,7 @@
 		},
 		{
 			"id": "rope_cross",
+			"type": "street",
 			"chapter": 2,
 			"scene": "rooftops",
 			"once": true,
@@ -3252,6 +3334,7 @@
 		},
 		{
 			"id": "rain_bucket",
+			"type": "noise",
 			"chapter": 2,
 			"scene": "roof_rain",
 			"once": true,
@@ -3280,6 +3363,7 @@
 		},
 		{
 			"id": "roof_crumbs",
+			"type": "food",
 			"chapter": 2,
 			"scene": "food",
 			"once": false,
@@ -3321,6 +3405,7 @@
 		},
 		{
 			"id": "roof_quiet",
+			"type": "quiet",
 			"chapter": 2,
 			"scene": "quiet",
 			"once": false,
@@ -3367,6 +3452,7 @@
 		},
 		{
 			"id": "hatch_shot",
+			"type": "street",
 			"chapter": 2,
 			"scene": "stairs_up",
 			"once": true,
@@ -3404,6 +3490,7 @@
 		},
 		{
 			"id": "tank_rounds",
+			"type": "street",
 			"chapter": 2,
 			"scene": "roof_tent",
 			"once": true,
@@ -3431,6 +3518,7 @@
 		},
 		{
 			"id": "sigma_roof",
+			"type": "neighbor",
 			"chapter": 2,
 			"scene": "stranger",
 			"once": true,
@@ -3458,6 +3546,7 @@
 		},
 		{
 			"id": "aura_can",
+			"type": "food",
 			"chapter": 2,
 			"scene": "food",
 			"once": true,
@@ -3486,6 +3575,7 @@
 		},
 		{
 			"id": "skibidi_speaker",
+			"type": "radio",
 			"chapter": 2,
 			"scene": "radio",
 			"once": true,
@@ -3513,6 +3603,7 @@
 		},
 		{
 			"id": "base_sprat",
+			"type": "food",
 			"chapter": 2,
 			"scene": "food",
 			"once": true,
@@ -3546,6 +3637,7 @@
 		},
 		{
 			"id": "npc_roof",
+			"type": "unique",
 			"chapter": 2,
 			"scene": "mirror",
 			"once": true,
@@ -3574,6 +3666,7 @@
 		},
 		{
 			"id": "dialup_roof",
+			"type": "radio",
 			"chapter": 2,
 			"scene": "radio",
 			"once": true,
@@ -3604,6 +3697,7 @@
 		},
 		{
 			"id": "carpet_tent",
+			"type": "street",
 			"chapter": 2,
 			"scene": "roof_tent",
 			"once": true,
@@ -3631,6 +3725,7 @@
 		},
 		{
 			"id": "sweet_roof",
+			"type": "food",
 			"chapter": 2,
 			"scene": "food",
 			"once": true,
@@ -3660,6 +3755,7 @@
 		},
 		{
 			"id": "bag_patch",
+			"type": "street",
 			"chapter": 2,
 			"scene": "roof_tent",
 			"once": true,
@@ -3688,6 +3784,7 @@
 		},
 		{
 			"id": "six_seven",
+			"type": "radio",
 			"chapter": 2,
 			"scene": "radio",
 			"once": true,
@@ -3718,6 +3815,7 @@
 		},
 		{
 			"id": "cringe_wave",
+			"type": "street",
 			"chapter": 2,
 			"scene": "rooftops",
 			"once": true,
@@ -3749,6 +3847,7 @@
 		},
 		{
 			"id": "mom_below",
+			"type": "neighbor",
 			"chapter": 2,
 			"scene": "stairs_up",
 			"once": true,
@@ -3776,6 +3875,7 @@
 		},
 		{
 			"id": "test_bars",
+			"type": "noise",
 			"chapter": 2,
 			"scene": "window",
 			"once": true,
@@ -3803,6 +3903,7 @@
 		},
 		{
 			"id": "horde_below",
+			"type": "noise",
 			"chapter": 2,
 			"scene": "horde",
 			"once": true,
@@ -3833,6 +3934,7 @@
 		},
 		{
 			"id": "rain_leak",
+			"type": "noise",
 			"chapter": 2,
 			"scene": "roof_rain",
 			"once": true,
@@ -3862,6 +3964,7 @@
 		},
 		{
 			"id": "ammo_drone",
+			"type": "noise",
 			"chapter": 2,
 			"scene": "drone",
 			"once": true,
@@ -3899,6 +4002,7 @@
 		},
 		{
 			"id": "road_first",
+			"type": "key",
 			"chapter": 3,
 			"scene": "road",
 			"once": true,
@@ -3933,6 +4037,7 @@
 		},
 		{
 			"id": "camp_gate",
+			"type": "key",
 			"chapter": 3,
 			"scene": "camp",
 			"once": true,
@@ -3969,6 +4074,7 @@
 		},
 		{
 			"id": "stairwell_last",
+			"type": "street",
 			"chapter": 3,
 			"scene": "stairs_up",
 			"once": true,
@@ -3996,6 +4102,7 @@
 		},
 		{
 			"id": "car_locked",
+			"type": "street",
 			"chapter": 3,
 			"scene": "car",
 			"once": true,
@@ -4024,6 +4131,7 @@
 		},
 		{
 			"id": "car_radio",
+			"type": "street",
 			"chapter": 3,
 			"scene": "car",
 			"once": true,
@@ -4054,6 +4162,7 @@
 		},
 		{
 			"id": "car_glove",
+			"type": "street",
 			"chapter": 3,
 			"scene": "car",
 			"once": true,
@@ -4081,6 +4190,7 @@
 		},
 		{
 			"id": "commute_nine",
+			"type": "unique",
 			"chapter": 3,
 			"scene": "road",
 			"once": true,
@@ -4116,6 +4226,7 @@
 		},
 		{
 			"id": "nine_am_card",
+			"type": "letter",
 			"chapter": 3,
 			"scene": "letter",
 			"once": true,
@@ -4148,6 +4259,7 @@
 		},
 		{
 			"id": "contest_heats",
+			"type": "radio",
 			"chapter": 3,
 			"scene": "radio",
 			"once": true,
@@ -4179,6 +4291,7 @@
 		},
 		{
 			"id": "contest_final",
+			"type": "radio",
 			"chapter": 3,
 			"scene": "radio",
 			"once": true,
@@ -4214,6 +4327,7 @@
 		},
 		{
 			"id": "dacha_sign",
+			"type": "street",
 			"chapter": 3,
 			"scene": "dacha",
 			"once": true,
@@ -4244,6 +4358,7 @@
 		},
 		{
 			"id": "seedlings",
+			"type": "unique",
 			"chapter": 3,
 			"scene": "dacha",
 			"once": true,
@@ -4277,6 +4392,7 @@
 		},
 		{
 			"id": "raisa_invoice",
+			"type": "letter",
 			"chapter": 3,
 			"scene": "letter",
 			"once": true,
@@ -4313,6 +4429,7 @@
 		},
 		{
 			"id": "raisa_pay",
+			"type": "neighbor",
 			"chapter": 3,
 			"scene": "stranger",
 			"once": true,
@@ -4353,6 +4470,7 @@
 		},
 		{
 			"id": "victor_closed",
+			"type": "neighbor",
 			"chapter": 3,
 			"scene": "camp",
 			"once": true,
@@ -4387,6 +4505,7 @@
 		},
 		{
 			"id": "victor_tea",
+			"type": "neighbor",
 			"chapter": 3,
 			"scene": "camp",
 			"once": true,
@@ -4421,6 +4540,7 @@
 		},
 		{
 			"id": "zina_dacha",
+			"type": "street",
 			"chapter": 3,
 			"scene": "dacha",
 			"once": true,
@@ -4461,6 +4581,7 @@
 		},
 		{
 			"id": "mitya_map",
+			"type": "kid",
 			"chapter": 3,
 			"scene": "kid",
 			"once": true,
@@ -4496,6 +4617,7 @@
 		},
 		{
 			"id": "mitya_offline",
+			"type": "kid",
 			"chapter": 3,
 			"scene": "kid",
 			"once": true,
@@ -4527,6 +4649,7 @@
 		},
 		{
 			"id": "kolya_road",
+			"type": "neighbor",
 			"chapter": 3,
 			"scene": "soldier",
 			"once": true,
@@ -4565,6 +4688,7 @@
 		},
 		{
 			"id": "kolya_truth",
+			"type": "radio",
 			"chapter": 3,
 			"scene": "radio",
 			"once": true,
@@ -4596,6 +4720,7 @@
 		},
 		{
 			"id": "dog_road",
+			"type": "dog",
 			"chapter": 3,
 			"scene": "dog",
 			"once": true,
@@ -4628,6 +4753,7 @@
 		},
 		{
 			"id": "camp_smoke",
+			"type": "street",
 			"chapter": 3,
 			"scene": "camp",
 			"once": true,
@@ -4657,6 +4783,7 @@
 		},
 		{
 			"id": "road_berries",
+			"type": "food",
 			"chapter": 3,
 			"scene": "food",
 			"once": false,
@@ -4698,6 +4825,7 @@
 		},
 		{
 			"id": "road_quiet",
+			"type": "quiet",
 			"chapter": 3,
 			"scene": "quiet",
 			"once": false,
@@ -4744,6 +4872,7 @@
 		},
 		{
 			"id": "bandits",
+			"type": "street",
 			"chapter": 3,
 			"scene": "street",
 			"once": true,
@@ -4783,6 +4912,7 @@
 		},
 		{
 			"id": "dendy_blow",
+			"type": "street",
 			"chapter": 3,
 			"scene": "car",
 			"once": true,
@@ -4810,6 +4940,7 @@
 		},
 		{
 			"id": "icq_ooh",
+			"type": "radio",
 			"chapter": 3,
 			"scene": "radio",
 			"once": true,
@@ -4840,6 +4971,7 @@
 		},
 		{
 			"id": "cassette_pencil",
+			"type": "street",
 			"chapter": 3,
 			"scene": "car",
 			"once": true,
@@ -4867,6 +4999,7 @@
 		},
 		{
 			"id": "sugar_road",
+			"type": "food",
 			"chapter": 3,
 			"scene": "food",
 			"once": true,
@@ -4895,6 +5028,7 @@
 		},
 		{
 			"id": "bags_luggage",
+			"type": "street",
 			"chapter": 3,
 			"scene": "road",
 			"once": true,
@@ -4922,6 +5056,7 @@
 		},
 		{
 			"id": "tamagotchi_road",
+			"type": "letter",
 			"chapter": 3,
 			"scene": "letter",
 			"once": true,
@@ -4953,6 +5088,7 @@
 		},
 		{
 			"id": "six_gate",
+			"type": "street",
 			"chapter": 3,
 			"scene": "camp",
 			"once": true,
@@ -4984,6 +5120,7 @@
 		},
 		{
 			"id": "sigma_road",
+			"type": "neighbor",
 			"chapter": 3,
 			"scene": "stranger",
 			"once": true,
@@ -5011,6 +5148,7 @@
 		},
 		{
 			"id": "npc_light",
+			"type": "street",
 			"chapter": 3,
 			"scene": "road",
 			"once": true,
@@ -5038,6 +5176,7 @@
 		},
 		{
 			"id": "mom_note",
+			"type": "letter",
 			"chapter": 3,
 			"scene": "letter",
 			"once": true,
@@ -5065,6 +5204,7 @@
 		},
 		{
 			"id": "testcard_shop",
+			"type": "noise",
 			"chapter": 3,
 			"scene": "window",
 			"once": true,
@@ -5092,6 +5232,7 @@
 		},
 		{
 			"id": "pigeon_follow",
+			"type": "noise",
 			"chapter": 3,
 			"scene": "pigeon",
 			"once": true,
@@ -5123,6 +5264,7 @@
 		},
 		{
 			"id": "drone_road",
+			"type": "noise",
 			"chapter": 3,
 			"scene": "drone",
 			"once": true,
@@ -5150,6 +5292,7 @@
 		},
 		{
 			"id": "wedding_photo",
+			"type": "unique",
 			"chapter": 3,
 			"scene": "wedding",
 			"once": true,
@@ -5181,6 +5324,7 @@
 		},
 		{
 			"id": "courier_receipt",
+			"type": "letter",
 			"chapter": 3,
 			"scene": "letter",
 			"once": true,
@@ -5213,6 +5357,7 @@
 		},
 		{
 			"id": "horde_bridge",
+			"type": "noise",
 			"chapter": 3,
 			"scene": "horde",
 			"once": true,
@@ -5242,6 +5387,7 @@
 		},
 		{
 			"id": "camp_rules",
+			"type": "street",
 			"chapter": 3,
 			"scene": "camp",
 			"once": true,
@@ -5269,6 +5415,7 @@
 		},
 		{
 			"id": "cringe_gate",
+			"type": "street",
 			"chapter": 3,
 			"scene": "camp",
 			"once": true,
@@ -5296,6 +5443,7 @@
 		},
 		{
 			"id": "rain_highway",
+			"type": "street",
 			"chapter": 3,
 			"scene": "road",
 			"once": true,
@@ -5325,6 +5473,7 @@
 		},
 		{
 			"id": "mailbox_due",
+			"type": "letter",
 			"chapter": 3,
 			"scene": "letter",
 			"once": true,
@@ -5357,6 +5506,7 @@
 		},
 		{
 			"id": "jar_night",
+			"type": "food",
 			"chapter": 1,
 			"scene": "food",
 			"once": false,
@@ -5398,6 +5548,7 @@
 		},
 		{
 			"id": "gutter_soup",
+			"type": "noise",
 			"chapter": 2,
 			"scene": "roof_rain",
 			"once": false,
@@ -5439,6 +5590,7 @@
 		},
 		{
 			"id": "antenna_tin",
+			"type": "street",
 			"chapter": 2,
 			"scene": "roof_tent",
 			"once": false,
@@ -5480,6 +5632,7 @@
 		},
 		{
 			"id": "kiosk_crumbs",
+			"type": "food",
 			"chapter": 3,
 			"scene": "food",
 			"once": false,
@@ -5521,6 +5674,7 @@
 		},
 		{
 			"id": "garden_weed",
+			"type": "street",
 			"chapter": 3,
 			"scene": "dacha",
 			"once": false,
