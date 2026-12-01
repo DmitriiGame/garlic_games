@@ -156,7 +156,7 @@ func _build() -> void:
 	tools.add_child(remove)
 	box.add_child(tools)
 	box.add_child(reset)
-	box.add_child(_label("Глава и штамп «изюминка» правятся здесь. Условия, флаги и случайные исходы — в доке «События» или в data/events.json. Поле when.chapter дублирует номер главы."))
+	box.add_child(_label("Глава и штамп «изюминка» правятся здесь. Условия, флаги и случайные исходы — в доке «События» или в data/events.json. Поле when.chapter дублирует номер главы. min_day и max_day — это ход с / по, не календарный день."))
 
 
 func _fill_list() -> void:

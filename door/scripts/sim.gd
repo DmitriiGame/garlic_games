@@ -69,7 +69,7 @@ func _check_data(game: Node, errors: Array[String]) -> void:
 func _check_chains(game: Node, errors: Array[String]) -> void:
 	game.start_run(1)
 	if str(game.pending.get("id", "")) != "knock_soft":
-		errors.append("день 1 не открывается стуком, а %s" % game.pending.get("id", ""))
+		errors.append("ход 1 не открывается стуком, а %s" % game.pending.get("id", ""))
 	var chains := [
 		{"flags": ["let_neighbor"], "day": 8, "id": "neighbor_later"},
 		{"flags": ["refused_neighbor"], "day": 8, "id": "neighbor_note"},
@@ -165,17 +165,18 @@ func _check_rates(result: Dictionary, count: int, errors: Array[String]) -> void
 	var rate3 := float(cleared[2]) / float(maxi(1, int(reached[2])))
 	print("rates ch1 ", rate1, " ch2 ", rate2, " ch3 ", rate3)
 	print("reached ", reached, " cleared ", cleared, " highlights ", marks)
-	if rate1 < 0.55 or rate1 > 0.65:
-		errors.append("глава 1 вне 55–65%%: %.2f" % rate1)
+	# Раунд 3: аккуратный забег должен доживать (рассудок 6/8, голод раз в три хода).
+	# Смерть остаётся у безрассудной и случайной стратегий, их проверяют отдельно.
+	if rate1 < 0.75:
+		errors.append("осторожные редко проходят главу 1: %.2f" % rate1)
 	if int(reached[1]) < 20:
 		errors.append("до главы 2 дошло слишком мало: %d" % int(reached[1]))
-	elif rate2 < 0.45 or rate2 > 0.55:
-		errors.append("глава 2 вне 45–55%% от дошедших: %.2f" % rate2)
+	elif rate2 < 0.7:
+		errors.append("осторожные редко проходят главу 2: %.2f" % rate2)
 	if int(reached[2]) < 8:
 		errors.append("до главы 3 дошло слишком мало: %d" % int(reached[2]))
-	elif rate3 < 0.45 or rate3 > 0.85:
-		# Бои главы 1 отсеивают слабых: до третьей главы доходят уже сытые.
-		errors.append("глава 3 вне 45–85%% от дошедших: %.2f" % rate3)
+	elif rate3 < 0.7:
+		errors.append("осторожные редко проходят главу 3: %.2f" % rate3)
 	if int(result.get("max_repeat", 0)) > 3:
 		errors.append("уникальное событие повторилось %d раз (%s)" % [int(result.get("max_repeat", 0)), result.get("worst", "?")])
 	if int(result.get("fallback", 0)) > 2:
