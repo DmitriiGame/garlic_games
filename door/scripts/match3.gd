@@ -107,12 +107,19 @@ func resolve(rng: RandomNumberGenerator) -> Array:
 			break
 		combo += 1
 		var cleared: Array = []
+		var kinds: Array = []
+		var seen_cell := {}
 		for run in runs:
 			run["combo"] = combo
 			awarded.append(run)
 			for pos in run.get("cells", []):
+				var key := "%d,%d" % [int(pos[0]), int(pos[1])]
+				if seen_cell.has(key):
+					continue
+				seen_cell[key] = true
 				cleared.append([int(pos[0]), int(pos[1])])
-		anim_steps.append({"op": "clear", "cells": cleared})
+				kinds.append(cell(int(pos[0]), int(pos[1])))
+		anim_steps.append({"op": "clear", "cells": cleared, "types": kinds, "combo": combo})
 		_erase_runs(runs)
 		_collapse(rng)
 	if not has_move():

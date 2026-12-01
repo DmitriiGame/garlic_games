@@ -64,34 +64,20 @@ func hero_max() -> int:
 func cast(spell_id: String) -> bool:
 	if over or turn != "player" or swapped:
 		return false
-	if int(jammed.get(spell_id, 0)) > 0:
-		log_line = "Заклинание заклинило."
+	if spell_id != "strike":
 		return false
-	var cost := _spell_cost(spell_id)
+	if int(jammed.get("strike", 0)) > 0:
+		log_line = _t("Удар заклинило.", "The strike jams.")
+		return false
+	var cost := _spell_cost("strike")
 	if energy < cost:
-		log_line = "Мало энергии."
+		log_line = _t("Мало энергии.", "Not enough energy.")
 		return false
 	energy -= cost
-	match spell_id:
-		"shot":
-			_hurt_enemy(8)
-			pops.append("-8")
-			log_line = "Выстрел. Враг получает 8."
-		"grenade":
-			var dmg := 16 if game.artifacts.has("training_grenade") else 12
-			_hurt_enemy(dmg)
-			pops.append("-%d" % dmg)
-			_scramble(5 if game.artifacts.has("training_grenade") else 3)
-			log_line = "Граната. Клетки разлетелись."
-		"kit":
-			_heal(10, true)
-			pops.append("+10")
-			hero_stun = 0
-			board.clear_curses()
-			log_line = "Аптечка. +10."
-		_:
-			energy += cost
-			return false
+	var dmg := _apply_strike(0, 0)
+	_hurt_enemy(dmg)
+	pops.append("-%d" % dmg)
+	log_line = _t("Удар: %d." % dmg, "Hit: %d." % dmg)
 	if enemy["hp"] <= 0 and minion_hp <= 0:
 		_win()
 	return true
@@ -132,15 +118,11 @@ func autoplay() -> bool:
 		guard += 1
 		if turn != "player":
 			break
-		var atk := int(enemy.get("atk", 4))
-		if hp <= atk + 2 and energy >= _spell_cost("kit"):
-			cast("kit")
-		elif int(enemy["hp"]) + minion_hp >= 18 and energy >= _spell_cost("grenade") and hp > atk * 2:
-			cast("grenade")
-		elif energy >= _spell_cost("shot") and int(enemy["hp"]) + minion_hp <= 16 and hp > atk + 2:
-			cast("shot")
+		if energy >= _spell_cost("strike"):
+			cast("strike")
 		if over:
 			return victory
+		var atk := int(enemy.get("atk", 4))
 		var prefer := "baguette"
 		if hp <= atk + 4:
 			prefer = "bandage"
@@ -159,6 +141,7 @@ func autoplay() -> bool:
 
 
 func _enemy_phase() -> void:
+	hero_hit = {"hurt": 0, "absorbed": 0, "blocked": false, "acted": false}
 	tick_gear()
 	if over:
 		return
@@ -171,6 +154,7 @@ func _enemy_phase() -> void:
 		log_line = "%s пропускает ход." % enemy["name"]
 		_begin_player_turn()
 		return
+	hero_hit["acted"] = true
 	_trick_before()
 	if over:
 		return
@@ -213,10 +197,8 @@ func _trick_before() -> void:
 		board.curse_cells(rng, 2)
 		log_line = "Голубь метит две клетки. Их не сдвинуть."
 	elif kind == "jam" and enemy_turns % 3 == 0:
-		var spells := ["shot", "grenade", "kit"]
-		var spell: String = spells[rng.randi_range(0, 2)]
-		jammed[spell] = int(enemy.get("jam_turns", 1))
-		log_line = "Пульт глушит заклинание."
+		jammed["strike"] = int(enemy.get("jam_turns", 1))
+		log_line = _t("Пульт глушит удар.", "The remote jams the strike.")
 	elif kind == "lunge" and enemy_turns % 3 == 0:
 		enemy["double"] = true
 	else:
@@ -244,20 +226,10 @@ func _award(run: Dictionary) -> void:
 	var bonus := combo - 1 if combo > 1 else 0
 	match type:
 		"baguette":
-			var dmg := _weapon_damage(tier) + lure + bonus
-			if game.has_gear("pepper") or game.artifacts.has("raisa_pepper"):
-				dmg += 3
-			if int(game.run_effects.get("fury", 0)) > 0:
-				dmg += 3
-			if int(game.run_effects.get("weak", 0)) > 0:
-				dmg = maxi(1, dmg - 2)
-			if first_hit and game.artifacts.has("zhek_notebook"):
-				dmg = maxi(1, dmg / 2)
-			first_hit = false
-			lure = 0
+			var dmg := _apply_strike(tier, bonus)
 			_hurt_enemy(dmg)
 			pops.append("-%d" % dmg)
-			log_line = "Удар: %d." % dmg
+			log_line = _t("Удар: %d." % dmg, "Hit: %d." % dmg)
 		"brains":
 			var mind := 4 if n >= 5 else (3 if n >= 4 else 2)
 			var bait := 8 if n >= 5 else (6 if n >= 4 else 4)
@@ -289,6 +261,50 @@ func _award(run: Dictionary) -> void:
 			log_line = "Крышка: щит +%d." % block
 	if enemy["hp"] <= 0 and minion_hp <= 0:
 		_win()
+
+
+func _apply_strike(tier: int, bonus: int) -> int:
+	var dmg := _weapon_damage(tier) + lure + bonus
+	if game.has_gear("pepper") or game.artifacts.has("raisa_pepper"):
+		dmg += 3
+	if int(game.run_effects.get("fury", 0)) > 0:
+		dmg += 3
+	if int(game.run_effects.get("weak", 0)) > 0:
+		dmg = maxi(1, dmg - 2)
+	if first_hit and game.artifacts.has("zhek_notebook"):
+		dmg = maxi(1, dmg / 2)
+	first_hit = false
+	lure = 0
+	return dmg
+
+
+func strike_preview() -> int:
+	var spec: Dictionary = WEAPONS[weapon]
+	var dmg := int(spec["dmg"][0])
+	if bool(spec["ammo"]) and int(game.stats.get("ammo", 0)) <= 0:
+		dmg = 8
+	dmg += lure
+	if game.has_gear("pepper") or game.artifacts.has("raisa_pepper"):
+		dmg += 3
+	if int(game.run_effects.get("fury", 0)) > 0:
+		dmg += 3
+	if int(game.run_effects.get("weak", 0)) > 0:
+		dmg = maxi(1, dmg - 2)
+	if first_hit and game.artifacts.has("zhek_notebook"):
+		dmg = maxi(1, dmg / 2)
+	return dmg
+
+
+func strike_button_name() -> String:
+	match weapon:
+		"rifle":
+			return _t("Выстрел", "Shot")
+		"pan":
+			return _t("Удар сковородой", "Pan strike")
+		"crowbar":
+			return _t("Удар ломом", "Crowbar strike")
+		_:
+			return _t("Удар батоном", "Baguette strike")
 
 
 func _weapon_damage(tier: int) -> int:
@@ -337,6 +353,7 @@ func _ensure_board() -> void:
 	log_line = "Поле перемешалось."
 
 
+var hero_hit: Dictionary = {}
 var block_next := false
 var pill_cut := 0
 var quiet_effects := false
@@ -392,15 +409,20 @@ func _hurt_hero(amount: int) -> void:
 	var left := amount
 	if block_next:
 		block_next = false
+		hero_hit["blocked"] = true
 		log_line = "Цепочка съела удар." if game.lang != "en" else "The chain ate the hit."
 		return
 	if pill_cut > 0:
 		left = maxi(0, left - pill_cut)
+	var shield_before := shield
+	var hp_before := hp
 	if shield > 0:
 		var absorbed := mini(shield, left)
 		shield -= absorbed
 		left -= absorbed
 	hp = maxi(0, hp - left)
+	hero_hit["absorbed"] = int(hero_hit.get("absorbed", 0)) + (shield_before - shield)
+	hero_hit["hurt"] = int(hero_hit.get("hurt", 0)) + (hp_before - hp)
 	if left > 0 and not quiet_effects:
 		var species := str(enemy.get("id", ""))
 		if species == "cockroach":
@@ -427,7 +449,7 @@ func _heal(amount: int, capped: bool) -> void:
 
 
 func _spell_cost(spell_id: String) -> int:
-	var costs := {"shot": 2, "grenade": 4, "kit": 3}
+	var costs := {"strike": 2}
 	var cost := int(costs.get(spell_id, 99))
 	if game.artifacts.has("postman_whistle"):
 		cost = maxi(1, cost - 1)

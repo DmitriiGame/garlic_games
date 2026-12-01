@@ -20,6 +20,11 @@ var hold_shown := false
 var story: Label
 var mob_card: Control
 var animating := false
+var enemy_beat := false
+var skip_enemy := false
+var pose_lock := false
+var vignette: ColorRect
+var motion_button: Button
 var photo: TextureRect
 var card_scene: TextureRect
 var scene_bg: TextureRect
@@ -37,6 +42,7 @@ var effect_label: Label
 var effect_row: HBoxContainer
 var spell_titles: Dictionary = {}
 var spell_costs: Dictionary = {}
+var strike_icon: TextureRect
 var slot_hold := -1
 var slot_hold_at := 0
 var slot_tipped := false
@@ -108,6 +114,11 @@ func setup(display_font: Font, body_font: Font) -> void:
 	_paint_button(leave, Palette.PANEL, Palette.INK)
 	leave.pressed.connect(_leave)
 	box.add_child(leave)
+	vignette = ColorRect.new()
+	vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vignette.color = Color(0, 0, 0, 0)
+	add_child(vignette)
 
 
 func _story_card() -> Control:
@@ -233,6 +244,14 @@ func _top_bar() -> Control:
 	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.add_theme_constant_override("separation", 0)
 	stack.add_child(row)
+	motion_button = Button.new()
+	motion_button.text = "тихо" if Game.reduce_motion else "живо"
+	motion_button.custom_minimum_size = Vector2(64, 36)
+	motion_button.add_theme_font_size_override("font_size", 14)
+	motion_button.autowrap_mode = TextServer.AUTOWRAP_OFF
+	motion_button.focus_mode = Control.FOCUS_NONE
+	motion_button.pressed.connect(_toggle_motion)
+	row.add_child(motion_button)
 	var help := Button.new()
 	help.text = "?"
 	help.custom_minimum_size = Vector2(44, 36)
@@ -441,64 +460,48 @@ func _refresh_slots() -> void:
 func _spell_row() -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
-	var spells := [
-		["shot", "shot", "shot_cost", "res://art/ui/spell_shot.png"],
-		["grenade", "grenade", "grenade_cost", "res://art/ui/spell_grenade.png"],
-		["kit", "kit", "kit_cost", "res://art/ui/spell_kit.png"],
-	]
-	for item in spells:
-		var button := Button.new()
-		button.text = ""
-		button.custom_minimum_size = Vector2(0, 78)
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var fills := {
-			"shot": Color("3a2420"),
-			"grenade": Color("3a3018"),
-			"kit": Color("1e3324"),
-		}
-		var borders := {
-			"shot": Palette.MARKER,
-			"grenade": Color("e2b84a"),
-			"kit": Color("7dba8a"),
-		}
-		_paint_button(button, fills[item[0]], borders[item[0]])
-		button.clip_contents = true
-		var inner := HBoxContainer.new()
-		inner.set_anchors_preset(Control.PRESET_FULL_RECT)
-		inner.offset_left = 14
-		inner.offset_top = 10
-		inner.offset_right = -10
-		inner.offset_bottom = -8
-		inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		inner.alignment = BoxContainer.ALIGNMENT_CENTER
-		button.add_child(inner)
-		var icon := TextureRect.new()
-		icon.custom_minimum_size = Vector2(40, 40)
-		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		if ResourceLoader.exists(item[3]):
-			icon.texture = load(item[3])
-		inner.add_child(icon)
-		var words := VBoxContainer.new()
-		words.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var title := _line(Game.L(item[1]), 20, display)
-		title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		spell_titles[str(item[0])] = title
-		var cost := _line(Game.L(item[2]), 18, display)
-		cost.autowrap_mode = TextServer.AUTOWRAP_OFF
-		cost.clip_text = true
-		spell_costs[str(item[0])] = cost
-		cost.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		cost.add_theme_color_override("font_color", Color("e2b84a"))
-		words.add_child(title)
-		words.add_child(cost)
-		inner.add_child(words)
-		var spell_id := str(item[0])
-		button.pressed.connect(func() -> void: _cast(spell_id))
-		row.add_child(button)
-		spell_buttons[spell_id] = button
+	var button := Button.new()
+	button.text = ""
+	button.custom_minimum_size = Vector2(0, 78)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_paint_button(button, Color("3a2420"), Palette.MARKER)
+	button.clip_contents = true
+	var inner := HBoxContainer.new()
+	inner.set_anchors_preset(Control.PRESET_FULL_RECT)
+	inner.offset_left = 14
+	inner.offset_top = 10
+	inner.offset_right = -10
+	inner.offset_bottom = -8
+	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inner.alignment = BoxContainer.ALIGNMENT_CENTER
+	button.add_child(inner)
+	strike_icon = TextureRect.new()
+	strike_icon.custom_minimum_size = Vector2(40, 40)
+	strike_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	strike_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	strike_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if ResourceLoader.exists("res://art/tiles/baguette.png"):
+		strike_icon.texture = load("res://art/tiles/baguette.png")
+	inner.add_child(strike_icon)
+	var words := VBoxContainer.new()
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var title := _line(Game.L("baguette_strike"), 22, display)
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	spell_titles["strike"] = title
+	var cost := _line(Game.L("strike_cost") % 6, 18, display)
+	cost.autowrap_mode = TextServer.AUTOWRAP_OFF
+	cost.clip_text = true
+	spell_costs["strike"] = cost
+	cost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cost.add_theme_color_override("font_color", Color("e2b84a"))
+	words.add_child(title)
+	words.add_child(cost)
+	inner.add_child(words)
+	button.pressed.connect(func() -> void: _cast("strike"))
+	row.add_child(button)
+	spell_buttons["strike"] = button
 	var wrap := VBoxContainer.new()
 	wrap.add_theme_constant_override("separation", 6)
 	wrap.add_child(row)
@@ -569,14 +572,34 @@ func _board_tray() -> Control:
 
 
 func apply_locale() -> void:
-	var keys := {"shot": ["shot", "shot_cost"], "grenade": ["grenade", "grenade_cost"], "kit": ["kit", "kit_cost"]}
-	for id in keys.keys():
-		if spell_titles.has(id):
-			spell_titles[id].text = Game.L(keys[id][0])
-		if spell_costs.has(id):
-			spell_costs[id].text = Game.L(keys[id][1])
+	_sync_strike_button()
 	if leave != null and (Game.battle == null or not Game.battle.over):
 		leave.text = Game.L("next")
+
+
+func _sync_strike_button() -> void:
+	var fight = Game.battle
+	if spell_titles.has("strike"):
+		var title: Label = spell_titles["strike"]
+		title.text = fight.strike_button_name() if fight != null else Game.L("baguette_strike")
+	if spell_costs.has("strike"):
+		var cost: Label = spell_costs["strike"]
+		var amount := 6
+		if fight != null:
+			amount = int(fight.strike_preview())
+		cost.text = Game.L("strike_cost") % amount
+	if strike_icon == null or fight == null:
+		return
+	var icon_path := "res://art/tiles/baguette.png"
+	match str(fight.weapon):
+		"rifle":
+			icon_path = "res://art/gear/icon_rifle.png"
+		"pan":
+			icon_path = "res://art/gear/icon_pan.png"
+		"crowbar":
+			icon_path = "res://art/gear/icon_crowbar.png"
+	if ResourceLoader.exists(icon_path):
+		strike_icon.texture = load(icon_path)
 
 
 func refresh() -> void:
@@ -589,6 +612,8 @@ func refresh() -> void:
 	ammo_label.text = str(int(Game.stats.get("ammo", 0)))
 	story.text = Game.battle_blurb()
 	_show_enemy_card(fight)
+	if photo != null and not pose_lock:
+		photo.scale = Vector2.ONE
 	var shield := int(fight.shield)
 	hero_label.text = "%d+%d" % [int(fight.hp), shield] if shield > 0 else "%d" % int(fight.hp)
 	var weapon_name := str(fight.weapon_title())
@@ -614,6 +639,7 @@ func refresh() -> void:
 	leave.visible = fight.over
 	leave.disabled = not fight.over
 	leave.text = Game.L("next") if fight.victory else Game.L("the_end")
+	_sync_strike_button()
 	for spell_id in spell_buttons.keys():
 		var button: Button = spell_buttons[spell_id]
 		button.disabled = fight.over or fight.turn != "player" or fight.swapped or fight.energy < fight._spell_cost(spell_id) or int(fight.jammed.get(spell_id, 0)) > 0
@@ -649,6 +675,10 @@ func _show_enemy_card(fight) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if enemy_beat and _pressed_now(event):
+		skip_enemy = true
+		get_viewport().set_input_as_handled()
+		return
 	if animating:
 		get_viewport().set_input_as_handled()
 		return
@@ -823,6 +853,7 @@ func _commit_swap(a: Vector2i, b: Vector2i) -> void:
 		refresh()
 		return
 	await _play_steps(fight.board.anim_steps, ghosts)
+	await _play_enemy_beat(fight)
 	selected = Vector2i(-1, -1)
 	Sfx.play("ui/bad" if fight.hp < before_hp or not fight.victory else "ui/good", -6.0)
 	animating = false
@@ -851,9 +882,18 @@ func _slide_ghosts(ghosts: Dictionary, a: Vector2i, b: Vector2i) -> void:
 	var pos_b := ghost_b.position
 	var tween := create_tween()
 	tween.set_parallel(true)
-	tween.tween_property(ghost_a, "position", pos_b, 0.16)
-	tween.tween_property(ghost_b, "position", pos_a, 0.16)
+	tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	var duration := 0.08 if Game.reduce_motion else 0.18
+	tween.tween_property(ghost_a, "position", pos_b, duration)
+	tween.tween_property(ghost_b, "position", pos_a, duration)
+	if not Game.reduce_motion:
+		ghost_a.pivot_offset = ghost_a.size * 0.5
+		ghost_b.pivot_offset = ghost_b.size * 0.5
+		tween.tween_property(ghost_a, "scale", Vector2(1.08, 1.08), duration * 0.45)
+		tween.tween_property(ghost_b, "scale", Vector2(1.08, 1.08), duration * 0.45)
 	await tween.finished
+	ghost_a.scale = Vector2.ONE
+	ghost_b.scale = Vector2.ONE
 	ghosts[key_a] = ghost_b
 	ghosts[key_b] = ghost_a
 
@@ -867,22 +907,38 @@ func _play_steps(steps: Array, ghosts: Dictionary) -> void:
 	for step in steps:
 		var op := str(step.get("op", ""))
 		if op == "clear":
-			var tween := create_tween()
-			tween.set_parallel(true)
-			var used := false
+			var popping: Array = []
+			var index := 0
 			for pos in step.get("cells", []):
 				var key := "%d,%d" % [int(pos[0]), int(pos[1])]
 				if not ghosts.has(key):
 					continue
 				var ghost: TextureRect = ghosts[key]
 				ghost.pivot_offset = ghost.size * 0.5
-				tween.tween_property(ghost, "scale", Vector2(0.15, 0.15), 0.14)
-				tween.tween_property(ghost, "modulate:a", 0.0, 0.14)
-				used = true
-			if used:
-				await tween.finished
-			else:
+				popping.append(ghost)
+				var kinds: Array = step.get("types", [])
+				var kind := str(kinds[index]) if index < kinds.size() else "baguette"
+				_burst(ghost.position + ghost.size * 0.5, kind)
+				index += 1
+			var combo := int(step.get("combo", 1))
+			if combo >= 2 and not popping.is_empty():
+				_combo_mark(combo, (popping[0] as TextureRect).position)
+			if popping.size() >= 5 or combo >= 3:
+				_shake(5.0 if popping.size() >= 5 else 3.0)
+			var tween := create_tween()
+			if popping.is_empty():
 				tween.kill()
+			else:
+				tween.set_parallel(true)
+				var pop_time := 0.05 if Game.reduce_motion else 0.08
+				var fade_time := 0.06 if Game.reduce_motion else 0.11
+				for ghost in popping:
+					tween.tween_property(ghost, "scale", Vector2(1.28, 1.28), pop_time)
+				tween.chain().set_parallel(true)
+				for ghost in popping:
+					tween.tween_property(ghost, "scale", Vector2(0.2, 0.2), fade_time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+					tween.tween_property(ghost, "modulate:a", 0.0, fade_time)
+				await tween.finished
 			for pos in step.get("cells", []):
 				var key := "%d,%d" % [int(pos[0]), int(pos[1])]
 				if ghosts.has(key):
@@ -892,6 +948,7 @@ func _play_steps(steps: Array, ghosts: Dictionary) -> void:
 			var tween := create_tween()
 			tween.set_parallel(true)
 			tween.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			var fall := 0.1 if Game.reduce_motion else 0.26
 			var moved := {}
 			var used := false
 			for move in step.get("moves", []):
@@ -900,7 +957,8 @@ func _play_steps(steps: Array, ghosts: Dictionary) -> void:
 				if not ghosts.has(from_key):
 					continue
 				var ghost: TextureRect = ghosts[from_key]
-				tween.tween_property(ghost, "position", _cell_local(to_cell).position, 0.2)
+				ghost.pivot_offset = ghost.size * 0.5
+				tween.tween_property(ghost, "position", _cell_local(to_cell).position, fall)
 				moved["%d,%d" % [to_cell.x, to_cell.y]] = ghost
 				ghosts.erase(from_key)
 				used = true
@@ -910,8 +968,13 @@ func _play_steps(steps: Array, ghosts: Dictionary) -> void:
 				if ghost == null:
 					continue
 				var dest: Vector2 = ghost.position
-				ghost.position = dest + Vector2(0, -_cell_local(to_cell).size.y * 1.2)
-				tween.tween_property(ghost, "position", dest, 0.22)
+				ghost.pivot_offset = ghost.size * 0.5
+				ghost.scale = Vector2(0.82, 0.82)
+				ghost.modulate.a = 0.0
+				ghost.position = dest + Vector2(0, -_cell_local(to_cell).size.y * (0.4 if Game.reduce_motion else 1.35))
+				tween.tween_property(ghost, "position", dest, fall)
+				tween.tween_property(ghost, "scale", Vector2.ONE, fall)
+				tween.tween_property(ghost, "modulate:a", 1.0, minf(0.12, fall))
 				moved["%d,%d" % [to_cell.x, to_cell.y]] = ghost
 				used = true
 			for key in ghosts.keys():
@@ -959,6 +1022,173 @@ func _cell_local(cell: Vector2i) -> Rect2:
 	var global_rect := panel.get_global_rect()
 	var origin := global_rect.position - get_global_rect().position
 	return Rect2(origin, global_rect.size)
+
+
+func _pressed_now(event: InputEvent) -> bool:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		return true
+	if event is InputEventScreenTouch and event.pressed:
+		return true
+	return false
+
+
+func _toggle_motion() -> void:
+	Game.reduce_motion = not Game.reduce_motion
+	Game._save_meta()
+	if motion_button:
+		motion_button.text = "тихо" if Game.reduce_motion else "живо"
+
+
+func _burst(at: Vector2, kind: String) -> void:
+	if Game.reduce_motion:
+		return
+	var color := Color(0.86, 0.72, 0.42)
+	var bits := 4
+	var wide := false
+	match kind:
+		"energy_drink":
+			color = Color(0.55, 0.95, 0.32)
+			wide = true
+		"brains":
+			color = Color(0.92, 0.34, 0.48)
+		"bandage":
+			color = Color(0.95, 0.93, 0.88)
+		"pot_lid", "crowbar":
+			color = Color(0.72, 0.74, 0.76)
+		"rifle":
+			color = Color(0.95, 0.82, 0.45)
+			wide = true
+		_:
+			color = Color(0.86, 0.7, 0.4)
+	for i in bits:
+		var crumb := ColorRect.new()
+		crumb.color = color
+		crumb.size = Vector2(3, 9) if wide else Vector2(5, 3)
+		crumb.position = at
+		crumb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(crumb)
+		var angle := TAU * float(i) / float(bits)
+		var dest := at + Vector2(cos(angle), sin(angle)) * (14.0 + float(i) * 2.0) + Vector2(0, 10)
+		var tw := create_tween()
+		tw.set_parallel(true)
+		tw.tween_property(crumb, "position", dest, 0.26)
+		tw.tween_property(crumb, "modulate:a", 0.0, 0.26)
+		tw.finished.connect(crumb.queue_free)
+
+
+func _combo_mark(combo: int, at: Vector2) -> void:
+	var mark := _line("×%d" % combo, 22 + mini(combo, 3) * 6, display)
+	var heat := clampf(0.35 + float(combo) * 0.12, 0.4, 1.0)
+	mark.add_theme_color_override("font_color", Color(1.0, 0.92 - heat * 0.35, 0.45))
+	mark.position = at + Vector2(8, -6 - float(combo) * 4.0)
+	mark.pivot_offset = Vector2(12, 12)
+	mark.scale = Vector2(0.7, 0.7)
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(mark)
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(mark, "position:y", mark.position.y - 22.0 - float(combo) * 6.0, 0.32)
+	tw.tween_property(mark, "scale", Vector2(1.15, 1.15), 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(mark, "modulate:a", 0.0, 0.34)
+	tw.finished.connect(mark.queue_free)
+
+
+func _shake(amount: float) -> void:
+	if Game.reduce_motion or amount <= 0.0:
+		return
+	var tw := create_tween()
+	tw.tween_property(self, "position:x", amount, 0.03)
+	tw.tween_property(self, "position:x", -amount * 0.6, 0.04)
+	tw.tween_property(self, "position:x", 0.0, 0.04)
+
+
+func _play_enemy_beat(fight) -> void:
+	var hit: Dictionary = fight.hero_hit if fight != null else {}
+	if not bool(hit.get("acted", false)):
+		return
+	enemy_beat = true
+	skip_enemy = false
+	var hurt := int(hit.get("hurt", 0))
+	var absorbed := int(hit.get("absorbed", 0))
+	var blocked := bool(hit.get("blocked", false))
+	if not Game.reduce_motion and photo != null:
+		photo.pivot_offset = photo.size * 0.5
+		var lunge := create_tween()
+		lunge.tween_property(photo, "scale", Vector2(1.16, 1.16), 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		lunge.tween_property(photo, "scale", Vector2.ONE, 0.16)
+		if intent != null:
+			intent.add_theme_color_override("font_color", Palette.MARKER)
+		await _beat_wait(0.28)
+		if is_instance_valid(lunge):
+			lunge.kill()
+		photo.scale = Vector2.ONE
+	if hurt > 0:
+		_pulse_vignette(Color(0.72, 0.05, 0.04, 0.5))
+		_shake(6.0)
+		_float_near(hero_label, "-%d" % hurt, Palette.MARKER)
+	elif absorbed > 0 or blocked:
+		_pulse_vignette(Color(0.45, 0.52, 0.58, 0.45))
+		_float_near(hero_label, Game.L("blocked") if blocked else "-%d" % absorbed, Color(0.75, 0.8, 0.84))
+	if intent != null:
+		intent.add_theme_color_override("font_color", Palette.INK)
+	await _beat_wait(0.32 if not Game.reduce_motion else 0.16)
+	if vignette != null and not pose_lock:
+		vignette.color = Color(0, 0, 0, 0)
+	enemy_beat = false
+	skip_enemy = false
+
+
+func _beat_wait(seconds: float) -> void:
+	var left := seconds
+	while left > 0.0 and not skip_enemy:
+		var slice := minf(0.05, left)
+		await get_tree().create_timer(slice).timeout
+		left -= slice
+
+
+func _pulse_vignette(color: Color) -> void:
+	if vignette == null:
+		return
+	vignette.color = Color(color.r, color.g, color.b, 0.0)
+	if Game.reduce_motion:
+		vignette.color = color
+		return
+	var tw := create_tween()
+	tw.tween_property(vignette, "color", color, 0.08)
+	tw.tween_property(vignette, "color", Color(color.r, color.g, color.b, 0.0), 0.22)
+
+
+func _float_near(host: Control, text: String, color: Color) -> void:
+	if host == null:
+		return
+	var number := _line(text, 30, display)
+	number.add_theme_color_override("font_color", color)
+	var spot := host.get_global_rect()
+	number.position = get_global_transform().affine_inverse() * (spot.position + Vector2(0, 26))
+	number.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(number)
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(number, "position:y", number.position.y - 28, 0.32)
+	tw.tween_property(number, "modulate:a", 0.0, 0.36)
+	tw.finished.connect(number.queue_free)
+
+
+func pose_enemy_hit() -> void:
+	pose_lock = true
+	if photo != null:
+		photo.pivot_offset = photo.size * 0.5
+		photo.scale = Vector2(1.28, 1.28)
+	if vignette != null:
+		vignette.color = Color(0.72, 0.05, 0.04, 0.42)
+	if intent != null:
+		intent.add_theme_color_override("font_color", Palette.MARKER)
+	var number := _line("-4", 36, display)
+	number.add_theme_color_override("font_color", Color("ffb4a8"))
+	number.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	number.z_index = 20
+	number.position = Vector2(150, 34)
+	add_child(number)
 
 
 func _react(before_hp: int, before_enemy: int, before_shield: int, fight) -> void:

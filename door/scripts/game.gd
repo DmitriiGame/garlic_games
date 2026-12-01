@@ -40,6 +40,7 @@ var days_to_win: int = 90
 var chapter_break: bool = false
 var chapter_report: Dictionary = {}
 var last_highlight: bool = false
+var recent_types: Array[String] = []
 var stats: Dictionary = {}
 var flags: Dictionary = {}
 var flag_order: Array[String] = []
@@ -76,6 +77,7 @@ var lang: String = "ru"
 var tutorial_story: bool = false
 var tutorial_match3: bool = false
 var first_rifle_given: bool = false
+var reduce_motion: bool = false
 var loadout_done: bool = false
 var flat_medal: bool = false
 var bonus_max_hp: int = 0
@@ -177,6 +179,7 @@ func start_run(fixed_seed: int = -1) -> void:
 	chapter_break = false
 	chapter_report = {}
 	last_highlight = false
+	recent_types.clear()
 	days_to_win = int(meta.get("days_to_win", 90))
 	chapter_days = int(meta.get("days_per_chapter", 30))
 	flags.clear()
@@ -198,6 +201,7 @@ func start_run(fixed_seed: int = -1) -> void:
 	if flat_medal:
 		stats["health"] = stat_max("health")
 	pending = _materialize(_opening_or_pick(1))
+	_note_shown_type(pending)
 	save_checkpoint()
 
 
@@ -561,47 +565,107 @@ func _pick(avoid_id: String) -> Dictionary:
 	if day >= chapter_days:
 		var finale := _finale_event()
 		if not finale.is_empty():
+			_note_shown_type(finale)
 			return finale
 	var pool: Array[Dictionary] = []
-	var total := 0
 	var priority: Array[Dictionary] = []
-	var priority_total := 0
 	for ev in events:
 		if typeof(ev) != TYPE_DICTIONARY:
 			continue
 		if not _eligible(ev):
 			continue
-		var weight := _weight_of(ev)
-		if weight <= 0:
+		if _weight_of(ev) <= 0:
 			continue
 		pool.append(ev)
-		total += weight
 		if bool(ev.get("priority", false)):
 			priority.append(ev)
-			priority_total += weight
 	if pool.is_empty():
-		return _fallback()
+		var quiet := _fallback()
+		_note_shown_type(quiet)
+		return quiet
 	if not priority.is_empty():
 		pool = priority
-		total = priority_total
 	if avoid_id != "" and pool.size() > 1:
 		var trimmed: Array[Dictionary] = []
-		var trimmed_total := 0
 		for ev in pool:
 			if str(ev.get("id", "")) == avoid_id:
 				continue
 			trimmed.append(ev)
-			trimmed_total += maxi(1, _weight_of(ev))
 		if not trimmed.is_empty():
 			pool = trimmed
-			total = trimmed_total
-	var roll := rng.randi_range(1, maxi(1, total))
-	var acc := 0
+	var last := ""
+	if not recent_types.is_empty():
+		last = str(recent_types[recent_types.size() - 1])
+	if last != "":
+		var varied: Array[Dictionary] = []
+		for ev in pool:
+			if _event_type(ev) != last or _type_is_due(ev):
+				varied.append(ev)
+		if not varied.is_empty():
+			pool = varied
+	var total := 0
+	var weights: Array[int] = []
 	for ev in pool:
-		acc += maxi(1, _weight_of(ev))
+		var weight := _type_weight(ev)
+		weights.append(weight)
+		total += weight
+	if total <= 0:
+		var quiet := _fallback()
+		_note_shown_type(quiet)
+		return quiet
+	var roll := rng.randi_range(1, total)
+	var acc := 0
+	var chosen: Dictionary = pool[0]
+	for i in pool.size():
+		acc += weights[i]
 		if roll <= acc:
-			return _materialize(ev)
-	return _materialize(pool[0])
+			chosen = pool[i]
+			break
+	_note_shown_type(chosen)
+	return _materialize(chosen)
+
+
+func _event_type(ev: Dictionary) -> String:
+	var named := str(ev.get("type", "")).strip_edges()
+	return named if named != "" else "noise"
+
+
+func _type_is_due(ev: Dictionary) -> bool:
+	if bool(ev.get("priority", false)) or _event_type(ev) == "key":
+		return true
+	var cond: Dictionary = ev.get("when", {})
+	if cond.has("min_day") and int(cond.get("min_day", -1)) == int(cond.get("max_day", -2)):
+		return true
+	var flags_all: Array = cond.get("flags_all", [])
+	if not flags_all.is_empty():
+		return true
+	var seen_all: Array = cond.get("seen_all", [])
+	return not seen_all.is_empty()
+
+
+func _type_weight(ev: Dictionary) -> int:
+	var weight := maxi(1, _weight_of(ev))
+	if _type_is_due(ev):
+		return weight
+	var kind := _event_type(ev)
+	var ago := 0
+	for i in range(recent_types.size() - 1, -1, -1):
+		ago += 1
+		if str(recent_types[i]) != kind:
+			continue
+		if ago <= 3:
+			return maxi(1, int(weight / (ago + 1)))
+		return weight
+	return weight
+
+
+func _note_shown_type(ev: Dictionary) -> void:
+	var kind := _event_type(ev)
+	if kind == "":
+		return
+	recent_types.append(kind)
+	if recent_types.size() > 6:
+		recent_types.remove_at(0)
 
 
 func _eligible(ev: Dictionary) -> bool:
@@ -930,6 +994,7 @@ func advance_chapter() -> void:
 	span_sanity_drop = false
 	last_highlight = false
 	pending = _materialize(_opening_or_pick(chapter))
+	_note_shown_type(pending)
 	save_checkpoint()
 
 
@@ -964,6 +1029,7 @@ func checkpoint_payload() -> Dictionary:
 		"span_food_gain": span_food_gain,
 		"span_sanity_drop": span_sanity_drop,
 		"last_highlight": last_highlight,
+		"recent_types": recent_types.duplicate(),
 		"weapon": weapon,
 		"artifacts": artifacts.duplicate(),
 		"bonus_max_hp": bonus_max_hp,
@@ -985,6 +1051,9 @@ func load_checkpoint() -> bool:
 	chapter_break = false
 	chapter_report = {}
 	last_highlight = bool(parsed.get("last_highlight", false))
+	recent_types.clear()
+	for kind in parsed.get("recent_types", []):
+		recent_types.append(str(kind))
 	run_over = false
 	won = false
 	ending_title = ""
@@ -1029,6 +1098,7 @@ func _fallback() -> Dictionary:
 	return {
 		"id": "_quiet_fallback",
 		"once": false,
+		"type": "quiet",
 		"scene": "quiet",
 		"setup": "Тишина давит на дверь изнутри. Даже крысы сегодня заняты чужой сменой.",
 		"a": {
@@ -1054,9 +1124,6 @@ func battle_reward_text() -> String:
 	var bits: Array[String] = []
 	for key in reward.keys():
 		bits.append("+%d %s" % [int(reward[key]), stat_label(str(key))])
-	var found := str(spec.get("weapon", ""))
-	if found != "":
-		bits.append(L("weapon_word"))
 	if bits.is_empty():
 		return L("victory_plain")
 	return L("victory") + " " + ", ".join(bits)
@@ -1108,6 +1175,7 @@ func _load_meta() -> void:
 	tutorial_story = bool(cfg.get_value("meta", "tutorial_story", false))
 	tutorial_match3 = bool(cfg.get_value("meta", "tutorial_match3", false))
 	first_rifle_given = bool(cfg.get_value("meta", "first_rifle", false))
+	reduce_motion = bool(cfg.get_value("meta", "reduce_motion", false))
 
 
 func _save_meta() -> void:
@@ -1121,6 +1189,7 @@ func _save_meta() -> void:
 	cfg.set_value("meta", "tutorial_story", tutorial_story)
 	cfg.set_value("meta", "tutorial_match3", tutorial_match3)
 	cfg.set_value("meta", "first_rifle", first_rifle_given)
+	cfg.set_value("meta", "reduce_motion", reduce_motion)
 	cfg.save(META_PATH)
 
 
@@ -1323,14 +1392,12 @@ const UI_RU := {
 	"home": "На титр", "series_closed": "СЕРИЯ ЗАКРЫТА", "series_cut": "СЕРИЯ ОБОРВАЛАСЬ",
 	"seed_line": "зерно %d  ·  глава %d  ·  день %d  ·  всего %d",
 	"missing": "нет", "not_now": "не сейчас",
-	"victory": "Победа:", "victory_plain": "Победа: вы ещё дышите.", "weapon_word": "оружие",
-	"shot": "Выстрел", "shot_cost": "2 · 8 урона",
-	"grenade": "Граната", "grenade_cost": "4 · 12 урона",
-	"kit": "Аптечка", "kit_cost": "3 · хил 10",
+	"victory": "Победа:", "victory_plain": "Победа: вы ещё дышите.",
+	"baguette_strike": "Удар батоном", "strike_cost": "2 · %d урона",
 	"next_hit": "%s · следующий удар +%d", "you": "вы", "shield": "щит %d",
 	"baguette": "Засохший батон",
 	"hint0": "Смахни три батона — это удар.",
-	"hint1": "Бинт лечит. Крышка держит удар. Энергетик копится для выстрела.",
+	"hint1": "Бинт лечит. Крышка держит удар. Энергетик копится для удара батоном.",
 	"hint2": "Мозги — приманка: следующий батон бьёт сильнее.",
 	"tip_baguette": "Удар оружием. Чем длиннее ряд, тем больнее.",
 	"tip_pan": "Удар сковородой. Иногда оглушает.",
@@ -1338,7 +1405,7 @@ const UI_RU := {
 	"tip_rifle": "Удар винтовкой. Тратит патрон.",
 	"tip_bandage": "Лечит вас. Четыре и пять ещё снимают гадость с поля.",
 	"tip_pot_lid": "Щит: следующий удар по вам гасится.",
-	"tip_energy_drink": "Энергия для выстрела, гранаты и аптечки.",
+	"tip_energy_drink": "Энергия для удара батоном. С винтовкой тот же запас уходит в выстрел.",
 	"tip_brains": "Приманка: следующий удар батоном сильнее, плюс немного энергии.",
 	"sanity_full": "Рассудок полон.", "evening": "Вечер. Шкаф напоминает о себе.",
 	"hunger": "Голод.", "sit": "Вы садитесь на коврик и считаете вдохи. Дверь на месте.",
@@ -1348,6 +1415,7 @@ const UI_RU := {
 	"series_end": "Конец серии", "beaten": "Вас добили", "fight_bad": "Бой кончился плохо.",
 	"breath": "Выдох. Руки ещё ваши.",
 	"only_neighbors": "Только соседние клетки.", "stuck_cell": "Эту клетку не сдвинуть.",
+	"blocked": "блок",
 }
 const UI_EN := {
 	"start": "Start", "skip": "Skip", "next": "Next", "help": "?",
@@ -1366,14 +1434,12 @@ const UI_EN := {
 	"home": "Title", "series_closed": "SERIES CLOSED", "series_cut": "SERIES CUT SHORT",
 	"seed_line": "seed %d  ·  chapter %d  ·  day %d  ·  total %d",
 	"missing": "need", "not_now": "not now",
-	"victory": "Victory:", "victory_plain": "Victory: you are still breathing.", "weapon_word": "a weapon",
-	"shot": "Shot", "shot_cost": "2 · 8 damage",
-	"grenade": "Grenade", "grenade_cost": "4 · 12 damage",
-	"kit": "Medkit", "kit_cost": "3 · heal 10",
+	"victory": "Victory:", "victory_plain": "Victory: you are still breathing.",
+	"baguette_strike": "Baguette strike", "strike_cost": "2 · %d damage",
 	"next_hit": "%s · next hit +%d", "you": "you", "shield": "shield %d",
 	"baguette": "Dried baguette",
 	"hint0": "Swipe three baguettes. That is a hit.",
-	"hint1": "A bandage heals. A lid holds a hit. An energy drink is saved for a shot.",
+	"hint1": "A bandage heals. A lid holds a hit. An energy drink is saved for the baguette strike.",
 	"hint2": "Brains are bait: the next baguette hits harder.",
 	"tip_baguette": "A weapon strike. A longer row hurts more.",
 	"tip_pan": "A pan strike. Sometimes it stuns.",
@@ -1381,7 +1447,7 @@ const UI_EN := {
 	"tip_rifle": "A rifle strike. It spends a round.",
 	"tip_bandage": "Heals you. Fours and fives also clear the nasty cells.",
 	"tip_pot_lid": "Shield: the next hit on you is soaked.",
-	"tip_energy_drink": "Energy for the shot, the grenade, and the medkit.",
+	"tip_energy_drink": "Energy for the baguette strike. With the rifle, the same store becomes a shot.",
 	"tip_brains": "Bait: the next baguette hits harder, plus a little energy.",
 	"sanity_full": "Sanity is full.", "evening": "Evening. The cupboard reminds you.",
 	"hunger": "Hunger.", "sit": "You sit on the mat and count breaths. The door is still there.",
@@ -1391,6 +1457,7 @@ const UI_EN := {
 	"series_end": "End of the series", "beaten": "They finished you", "fight_bad": "The fight ended badly.",
 	"breath": "A breath out. Your hands are still yours.",
 	"only_neighbors": "Only neighbouring cells.", "stuck_cell": "That cell will not move.",
+	"blocked": "block",
 }
 
 
