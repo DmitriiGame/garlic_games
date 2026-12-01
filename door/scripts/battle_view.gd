@@ -6,6 +6,7 @@ extends Control
 const Palette := preload("res://scripts/door_theme.gd")
 
 signal finished(won: bool)
+signal help_requested
 
 var header: Label
 var food_label: Label
@@ -31,6 +32,14 @@ var enemy_name: Label
 var enemy_fill: ColorRect
 var intent: Label
 var energy_segs: Array = []
+var slot_buttons: Array = []
+var effect_label: Label
+var effect_row: HBoxContainer
+var spell_titles: Dictionary = {}
+var spell_costs: Dictionary = {}
+var slot_hold := -1
+var slot_hold_at := 0
+var slot_tipped := false
 var energy_label: Label
 var footer: Label
 var grid: GridContainer
@@ -91,7 +100,7 @@ func setup(display_font: Font, body_font: Font) -> void:
 	box.add_child(_board_tray())
 	box.add_child(_reward_bar())
 	leave = Button.new()
-	leave.text = "Дальше"
+	leave.text = Game.L("next")
 	leave.visible = false
 	leave.custom_minimum_size = Vector2(0, 72)
 	leave.add_theme_font_override("font", display)
@@ -103,7 +112,7 @@ func setup(display_font: Font, body_font: Font) -> void:
 
 func _story_card() -> Control:
 	var card := Panel.new()
-	card.custom_minimum_size = Vector2(0, 280)
+	card.custom_minimum_size = Vector2(0, 360)
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	card.add_theme_stylebox_override("panel", preload("res://scripts/chalk_style.gd").panel(8))
@@ -121,7 +130,7 @@ func _story_card() -> Control:
 	art.custom_minimum_size = Vector2(0, 248)
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	art.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	art.clip_contents = false
+	art.clip_contents = true
 	inner.add_child(art)
 	photo = TextureRect.new()
 	photo.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -149,10 +158,10 @@ func _story_card() -> Control:
 	card_scene.material = card_blur
 	art.add_child(card_scene)
 	photo.set_anchors_preset(Control.PRESET_FULL_RECT)
-	photo.offset_left = 8
+	photo.offset_left = 36
 	photo.offset_top = 8
-	photo.offset_right = -8
-	photo.offset_bottom = -40
+	photo.offset_right = -36
+	photo.offset_bottom = -46
 	art.add_child(photo)
 	var name_strip := Panel.new()
 	name_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -224,6 +233,12 @@ func _top_bar() -> Control:
 	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.add_theme_constant_override("separation", 0)
 	stack.add_child(row)
+	var help := Button.new()
+	help.text = "?"
+	help.custom_minimum_size = Vector2(44, 36)
+	help.focus_mode = Control.FOCUS_NONE
+	help.pressed.connect(func() -> void: help_requested.emit())
+	row.add_child(help)
 	weapon_label = _single_line("", 16)
 	weapon_label.add_theme_color_override("font_color", Palette.MUTED)
 	stack.add_child(weapon_label)
@@ -311,13 +326,125 @@ func _enemy_row() -> Control:
 	return row
 
 
+func _slot_row() -> Control:
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 8)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	for i in 3:
+		var button := Button.new()
+		button.custom_minimum_size = Vector2(0, 74)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.focus_mode = Control.FOCUS_NONE
+		button.expand_icon = true
+		button.add_theme_constant_override("icon_max_width", 40)
+		button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_paint_button(button, Palette.PANEL, Palette.RUST)
+		var index := i
+		button.pressed.connect(func() -> void: _on_slot(index))
+		button.gui_input.connect(func(event: InputEvent) -> void: _slot_hold(event, index))
+		row.add_child(button)
+		slot_buttons.append(button)
+	return row
+
+
+func _slot_hold(event: InputEvent, index: int) -> void:
+	var pressed := false
+	var down := false
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		pressed = true
+		down = event.pressed
+	elif event is InputEventScreenTouch:
+		pressed = true
+		down = event.pressed
+	if not pressed:
+		return
+	if down:
+		slot_hold = index
+		slot_hold_at = Time.get_ticks_msec()
+		slot_tipped = false
+	elif slot_hold == index and Time.get_ticks_msec() - slot_hold_at > 420:
+		slot_tipped = true
+		_show_gear_tip(index)
+
+
+func _on_slot(index: int) -> void:
+	if slot_tipped:
+		slot_tipped = false
+		return
+	if Game.battle == null or index >= Game.equipped.size():
+		return
+	var id := str(Game.equipped[index])
+	if Game.battle.use_gear(id):
+		Sfx.play("ui/tap", -8.0)
+		refresh()
+
+
+func _show_gear_tip(index: int) -> void:
+	if index < 0 or index >= Game.equipped.size() or hint_label == null:
+		return
+	hint_label.text = Game.gear_text(str(Game.equipped[index]), "blurb")
+
+
+func _refresh_slots() -> void:
+	var fight = Game.battle
+	for i in slot_buttons.size():
+		var button: Button = slot_buttons[i]
+		button.icon = null
+		button.text = Game.L("empty")
+		button.modulate = Color(0.7, 0.7, 0.7)
+		if i >= Game.equipped.size():
+			continue
+		var id := str(Game.equipped[i])
+		var item := Game.gear_by_id(id)
+		var icon_path := str(item.get("icon", ""))
+		if icon_path != "" and ResourceLoader.exists(icon_path):
+			button.icon = load(icon_path)
+		var kind := str(item.get("kind", "passive"))
+		if kind != "active" or fight == null:
+			button.text = Game.L("passive")
+			button.modulate = Color(0.85, 0.82, 0.75)
+			continue
+		if bool(fight.art_spent.get(id, false)):
+			button.text = Game.L("spent")
+			button.modulate = Color(0.45, 0.45, 0.45)
+		elif int(fight.art_cd.get(id, 0)) > 0:
+			button.text = str(int(fight.art_cd[id]))
+			button.modulate = Color(0.7, 0.65, 0.5)
+		else:
+			button.text = Game.L("ready")
+			button.modulate = Color(0.75, 1.0, 0.7)
+	if effect_row == null:
+		return
+	for child in effect_row.get_children():
+		child.queue_free()
+	for id in Game.run_effects.keys():
+		var badge := PanelContainer.new()
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var plate := StyleBoxFlat.new()
+		plate.bg_color = Color("8d3a32") if str(id) == "poison" else Color("d7c4a3")
+		plate.corner_radius_top_left = 8
+		plate.corner_radius_top_right = 8
+		plate.corner_radius_bottom_left = 8
+		plate.corner_radius_bottom_right = 8
+		plate.content_margin_left = 8
+		plate.content_margin_right = 8
+		plate.content_margin_top = 2
+		plate.content_margin_bottom = 2
+		badge.add_theme_stylebox_override("panel", plate)
+		var caption := _single_line("%s %d" % [Game.L(str(id)), int(Game.run_effects[id])], 16)
+		caption.add_theme_color_override("font_color", Color("1a120f"))
+		badge.add_child(caption)
+		effect_row.add_child(badge)
+
+
 func _spell_row() -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	var spells := [
-		["shot", "Выстрел", "2 · 8 урона", "res://art/ui/spell_shot.png"],
-		["grenade", "Граната", "4 · 12 урона", "res://art/ui/spell_grenade.png"],
-		["kit", "Аптечка", "3 · хил 10", "res://art/ui/spell_kit.png"],
+		["shot", "shot", "shot_cost", "res://art/ui/spell_shot.png"],
+		["grenade", "grenade", "grenade_cost", "res://art/ui/spell_grenade.png"],
+		["kit", "kit", "kit_cost", "res://art/ui/spell_kit.png"],
 	]
 	for item in spells:
 		var button := Button.new()
@@ -335,6 +462,7 @@ func _spell_row() -> Control:
 			"kit": Color("7dba8a"),
 		}
 		_paint_button(button, fills[item[0]], borders[item[0]])
+		button.clip_contents = true
 		var inner := HBoxContainer.new()
 		inner.set_anchors_preset(Control.PRESET_FULL_RECT)
 		inner.offset_left = 14
@@ -355,9 +483,13 @@ func _spell_row() -> Control:
 		var words := VBoxContainer.new()
 		words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var title := _line(item[1], 20, display)
+		var title := _line(Game.L(item[1]), 20, display)
 		title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var cost := _line(item[2], 22, display)
+		spell_titles[str(item[0])] = title
+		var cost := _line(Game.L(item[2]), 18, display)
+		cost.autowrap_mode = TextServer.AUTOWRAP_OFF
+		cost.clip_text = true
+		spell_costs[str(item[0])] = cost
 		cost.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cost.add_theme_color_override("font_color", Color("e2b84a"))
 		words.add_child(title)
@@ -385,6 +517,12 @@ func _spell_row() -> Control:
 	energy_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	energy.add_child(energy_label)
 	wrap.add_child(energy)
+	wrap.add_child(_slot_row())
+	effect_row = HBoxContainer.new()
+	effect_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	effect_row.add_theme_constant_override("separation", 6)
+	effect_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	wrap.add_child(effect_row)
 	return wrap
 
 
@@ -430,6 +568,17 @@ func _board_tray() -> Control:
 	return tray
 
 
+func apply_locale() -> void:
+	var keys := {"shot": ["shot", "shot_cost"], "grenade": ["grenade", "grenade_cost"], "kit": ["kit", "kit_cost"]}
+	for id in keys.keys():
+		if spell_titles.has(id):
+			spell_titles[id].text = Game.L(keys[id][0])
+		if spell_costs.has(id):
+			spell_costs[id].text = Game.L(keys[id][1])
+	if leave != null and (Game.battle == null or not Game.battle.over):
+		leave.text = Game.L("next")
+
+
 func refresh() -> void:
 	var fight = Game.battle
 	if fight == null:
@@ -442,9 +591,9 @@ func refresh() -> void:
 	_show_enemy_card(fight)
 	var shield := int(fight.shield)
 	hero_label.text = "%d+%d" % [int(fight.hp), shield] if shield > 0 else "%d" % int(fight.hp)
-	var weapon_name := str(fight.WEAPONS.get(fight.weapon, {}).get("name", "Засохший батон"))
+	var weapon_name := str(fight.weapon_title())
 	var lure := int(fight.lure)
-	weapon_label.text = weapon_name if lure <= 0 else "%s · следующий удар +%d" % [weapon_name, lure]
+	weapon_label.text = weapon_name if lure <= 0 else Game.L("next_hit") % [weapon_name, lure]
 	_show_hint()
 	var enemy_max := maxi(1, int(fight.enemy.get("max_hp", 1)))
 	var extra := ""
@@ -452,18 +601,19 @@ func refresh() -> void:
 		extra = " +%d" % int(fight.minion_hp)
 	enemy_name.text = "%d/%d%s" % [int(fight.enemy["hp"]), enemy_max, extra]
 	_set_fill(enemy_fill, float(int(fight.enemy["hp"])) / float(enemy_max))
-	intent.text = "задумано: %s" % str(fight.enemy.get("intent", ""))
+	intent.text = str(fight.enemy.get("intent", ""))
 	var energy := int(fight.energy)
 	energy_label.text = "%d/10" % energy
 	for i in energy_segs.size():
 		var seg: ColorRect = energy_segs[i]
 		seg.color = Color("7cc440") if i < energy else Color("3a2422")
 	footer.text = Game.battle_reward_text()
+	_refresh_slots()
 	if intent != null:
 		intent.text = "%s · %s" % [str(fight.enemy.get("name", "")), str(fight.enemy.get("intent", ""))]
 	leave.visible = fight.over
 	leave.disabled = not fight.over
-	leave.text = "Дальше" if fight.victory else "Это конец"
+	leave.text = Game.L("next") if fight.victory else Game.L("the_end")
 	for spell_id in spell_buttons.keys():
 		var button: Button = spell_buttons[spell_id]
 		button.disabled = fight.over or fight.turn != "player" or fight.swapped or fight.energy < fight._spell_cost(spell_id) or int(fight.jammed.get(spell_id, 0)) > 0
@@ -641,7 +791,7 @@ func _release(origin: Vector2i, landed: Vector2i) -> void:
 	selected = landed
 	var fight = Game.battle
 	if fight:
-		fight.log_line = "Только соседние клетки."
+		fight.log_line = Game.L("only_neighbors")
 	refresh()
 
 
@@ -653,7 +803,7 @@ func _commit_swap(a: Vector2i, b: Vector2i) -> void:
 	if fight == null:
 		return
 	if fight.board.is_cursed(a.x, a.y) or fight.board.is_cursed(b.x, b.y):
-		fight.log_line = "Эту клетку не сдвинуть."
+		fight.log_line = Game.L("stuck_cell")
 		selected = b
 		refresh()
 		return
@@ -1041,11 +1191,7 @@ func _tile_tint(kind: String) -> Color:
 func _show_hint() -> void:
 	if hint_label == null:
 		return
-	var lines := [
-		"Смахни три батона — это удар.",
-		"Бинт лечит. Крышка держит удар. Энергетик копится для выстрела.",
-		"Мозги — приманка: следующий батон бьёт сильнее.",
-	]
+	var lines := [Game.L("hint0"), Game.L("hint1"), Game.L("hint2")]
 	var step := int(Game.battle_hints)
 	hint_label.text = lines[step] if step >= 0 and step < lines.size() else ""
 
@@ -1065,14 +1211,14 @@ func _show_tile_tip(cell: Vector2i) -> void:
 	if type == "baguette":
 		type = Game.attack_tile()
 	var tips := {
-		"baguette": "Удар оружием. Чем длиннее ряд, тем больнее.",
-		"pan": "Удар сковородой. Иногда оглушает.",
-		"crowbar": "Удар ломом. Пробивает щит врага.",
-		"rifle": "Удар винтовкой. Тратит патрон.",
-		"bandage": "Лечит вас. Четыре и пять ещё снимают гадость с поля.",
-		"pot_lid": "Щит: следующий удар по вам гасится.",
-		"energy_drink": "Энергия для выстрела, гранаты и аптечки.",
-		"brains": "Приманка: следующий удар батоном сильнее, плюс немного энергии.",
+		"baguette": Game.L("tip_baguette"),
+		"pan": Game.L("tip_pan"),
+		"crowbar": Game.L("tip_crowbar"),
+		"rifle": Game.L("tip_rifle"),
+		"bandage": Game.L("tip_bandage"),
+		"pot_lid": Game.L("tip_pot_lid"),
+		"energy_drink": Game.L("tip_energy_drink"),
+		"brains": Game.L("tip_brains"),
 	}
 	tile_tip.text = str(tips.get(type, ""))
 	tile_tip.visible = tile_tip.text != ""

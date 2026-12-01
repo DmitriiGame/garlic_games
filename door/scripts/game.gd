@@ -65,6 +65,18 @@ var _battle_pack: Dictionary = {}
 var weapon: String = "baguette"
 var best_weapon: String = "baguette"
 var artifacts: Array[String] = []
+var unlocked: Array[String] = []
+var equipped: Array[String] = []
+var offer_id: String = ""
+var run_effects: Dictionary = {}
+var gear_catalog: Array = []
+var en_events: Dictionary = {}
+var meta_source: Dictionary = {}
+var lang: String = "ru"
+var tutorial_story: bool = false
+var tutorial_match3: bool = false
+var first_rifle_given: bool = false
+var loadout_done: bool = false
 var flat_medal: bool = false
 var bonus_max_hp: int = 0
 
@@ -114,6 +126,10 @@ func load_data() -> bool:
 		by_id[id] = ev
 	days_to_win = int(meta.get("days_to_win", 90))
 	chapter_days = int(meta.get("days_per_chapter", 30))
+	_load_gear()
+	_load_meta()
+	meta_source = meta.duplicate(true)
+	_apply_lang_meta()
 	source_label = path
 	using_override = path == USER_PATH
 	return true
@@ -147,8 +163,12 @@ func start_run(fixed_seed: int = -1) -> void:
 		seed_value = randi() % 1000000
 	rng.seed = seed_value
 	_load_meta()
-	weapon = best_weapon
+	weapon = "baguette"
 	artifacts.clear()
+	equipped.clear()
+	run_effects.clear()
+	offer_id = ""
+	loadout_done = false
 	_recompute_bonus()
 	awaiting_battle = false
 	battle = null
@@ -219,7 +239,8 @@ func choice_view(which: String) -> Dictionary:
 	var enabled := missing.is_empty() or raw.has("blocked")
 	var label := str(raw.get("label", "…"))
 	var low := int(stats.get("sanity", 8)) <= 2
-	var watch := low and (label.find("смотреть") >= 0 or label.find("слушать") >= 0 or label.find("Смотреть") >= 0 or label.find("Слушать") >= 0)
+	var probe := label.to_lower()
+	var watch := low and (probe.find("смотр") >= 0 or probe.find("слуш") >= 0 or probe.find("look") >= 0 or probe.find("listen") >= 0 or probe.find("watch") >= 0)
 	return {
 		"label": label,
 		"enabled": enabled,
@@ -268,8 +289,8 @@ func finish_battle(victory: bool) -> Dictionary:
 		stats["health"] = 0
 		run_over = true
 		won = false
-		ending_title = "Вас добили"
-		ending_line = str(battle.log_line) if battle else "Бой кончился плохо."
+		ending_title = L("beaten")
+		ending_line = str(battle.log_line) if battle else L("fight_bad")
 		last_reveal = {
 			"text": ending_line,
 			"deltas": {"health": -int(stat_max("health"))},
@@ -294,18 +315,17 @@ func finish_battle(victory: bool) -> Dictionary:
 	for key in reward.keys():
 		effects[str(key)] = int(effects.get(key, 0)) + int(reward[key])
 	effects["sanity"] = int(effects.get("sanity", 0)) + 1
+	add_effect("guard", 1)
+	if str(spec.get("enemy", "")) == "small_zombie":
+		add_effect("fury", 2)
 	var breath := str(branch.get("text", ""))
 	if breath != "":
 		breath += " "
-	branch["text"] = breath + "Выдох. Руки ещё ваши."
+	branch["text"] = breath + L("breath")
 	if effects.is_empty():
 		branch.erase("effects")
 	else:
 		branch["effects"] = effects
-	var found := str(spec.get("weapon", ""))
-	if found != "":
-		grant_weapon(found)
-	_maybe_artifact()
 	battle = null
 	return _conclude(branch, pack["event"], str(pack["event_id"]), str(pack.get("choice", "")))
 
@@ -321,7 +341,8 @@ func _conclude(branch: Dictionary, event: Dictionary, event_id: String, which: S
 		stats["sanity"] = extra_c
 	if event_id == "day27" and flags.get("warned_27", false) and int(deltas.get("sanity", 0)) > 0:
 		var before_s := int(stats.get("sanity", 0))
-		var bumped := mini(stat_max("sanity"), before_s + 1)
+		var bump_n := 1 + (1 if has_gear("magnet") else 0)
+		var bumped := mini(stat_max("sanity"), before_s + bump_n)
 		deltas["sanity"] = int(deltas.get("sanity", 0)) + (bumped - before_s)
 		stats["sanity"] = bumped
 	_apply_flags(branch)
@@ -341,7 +362,13 @@ func _conclude(branch: Dictionary, event: Dictionary, event_id: String, which: S
 		else:
 			stats["sanity"] = 1
 			_set_flag("sanity_brink")
-			notes.append("Вы садитесь на коврик и считаете вдохи. Дверь на месте.")
+			notes.append(L("sit"))
+	if event_id == "cat_food" and which == "a":
+		add_effect("poison", 2)
+	var status: Variant = branch.get("status", {})
+	if typeof(status) == TYPE_DICTIONARY:
+		for key in (status as Dictionary).keys():
+			add_effect(str(key), int((status as Dictionary)[key]))
 	if not dead:
 		var upkeep_notes := _apply_upkeep(deltas, gained)
 		notes.append_array(upkeep_notes)
@@ -355,23 +382,28 @@ func _conclude(branch: Dictionary, event: Dictionary, event_id: String, which: S
 			else:
 				stats["sanity"] = 1
 				_set_flag("sanity_brink")
-				notes.append("Вы садитесь на коврик и считаете вдохи. Дверь на месте.")
+				notes.append(L("sit"))
 	if dead:
 		run_over = true
 		won = false
+		equipped.clear()
+		artifacts.clear()
+		run_effects.clear()
+		weapon = "baguette"
+		offer_id = ""
 		if title == "":
 			match cause:
 				"health":
-					title = "Тело сдалось"
-					line = "Здоровье кончилось раньше консервов."
+					title = L("body_gave")
+					line = L("body_line")
 				"sanity":
-					title = "Ты вышел сам"
-					line = "Рассудок открыл дверь изнутри."
+					title = L("walked_out")
+					line = L("walked_line")
 				"hunger":
-					title = "Голод не стучит"
-					line = "Еда кончилась. Следом — ты."
+					title = L("hunger_title")
+					line = L("hunger_line")
 				_:
-					title = "Конец серии"
+					title = L("series_end")
 					line = _fill(str(branch.get("text", "")))
 		ending_title = title
 		ending_line = line if line != "" else _fill(str(branch.get("text", "")))
@@ -385,6 +417,10 @@ func _conclude(branch: Dictionary, event: Dictionary, event_id: String, which: S
 			_mark_chapter_break()
 	else:
 		day += 1
+		_tick_run_effects()
+		if chapter == 1 and day == 13 and not unlocked.has("coffee"):
+			unlock_gear("coffee")
+			offer_id = "coffee"
 		pending = _pick(event_id)
 	var bad := dead
 	for key in deltas.keys():
@@ -411,6 +447,33 @@ func setup_text() -> String:
 	return _fill(str(pending.get("setup", "…")))
 
 
+func shown_setup() -> String:
+	if lang != "en":
+		return setup_text()
+	var pack: Dictionary = en_events.get(str(pending.get("id", "")), {})
+	var line := str(pack.get("setup", ""))
+	return line if line != "" else setup_text()
+
+
+func shown_outcome(reveal: Dictionary) -> String:
+	var ru := str(reveal.get("text", ""))
+	if lang != "en":
+		return ru
+	var pack: Dictionary = en_events.get(str(reveal.get("event_id", "")), {})
+	var line := str(pack.get(str(reveal.get("choice", "a")) + "_text", ""))
+	return line if line != "" else ru
+
+
+func shown_choice(which: String, field: String) -> String:
+	var raw: Dictionary = pending.get(which, {})
+	var ru := str(raw.get(field, ""))
+	if lang != "en":
+		return ru
+	var pack: Dictionary = en_events.get(str(pending.get("id", "")), {})
+	var line := str(pack.get(which + "_" + field, ""))
+	return line if line != "" else ru
+
+
 func scene_id() -> String:
 	return str(pending.get("scene", "quiet"))
 
@@ -422,7 +485,7 @@ func is_highlight() -> bool:
 func chapter_title(number: int = -1) -> String:
 	var info := _chapter_info(chapter if number < 0 else number)
 	var name := str(info.get("name", ""))
-	return name if name != "" else "Глава"
+	return name if name != "" else ("Chapter" if lang == "en" else "Глава")
 
 
 func total_day() -> int:
@@ -430,6 +493,8 @@ func total_day() -> int:
 
 
 func header_text() -> String:
+	if lang == "en":
+		return "Chapter %d · %s · Turn %02d" % [chapter, chapter_title(), day]
 	return "Глава %d · %s · Ход %02d" % [chapter, chapter_title(), day]
 
 
@@ -660,6 +725,9 @@ func _apply_effects(effects: Variant) -> Dictionary:
 		return deltas
 	for key in effects.keys():
 		var stat_id := str(key)
+		if STATUS_KEYS.has(stat_id):
+			add_effect(stat_id, maxi(1, int(effects[key])))
+			continue
 		if not stats.has(stat_id):
 			continue
 		var before := int(stats[stat_id])
@@ -669,7 +737,7 @@ func _apply_effects(effects: Variant) -> Dictionary:
 		var cap := stat_max(stat_id)
 		var after := clampi(before + amount, 0, cap)
 		if stat_id == "sanity" and amount > 0 and before >= cap:
-			clamp_notes.append("Рассудок полон.")
+			clamp_notes.append(L("sanity_full"))
 		if stat_id == "sanity" and after < before:
 			span_sanity_drop = true
 		if stat_id == "food" and after > before:
@@ -685,12 +753,12 @@ func _apply_upkeep(deltas: Dictionary, gained: Dictionary) -> Array[String]:
 	if span_turns < 3:
 		return notes
 	span_turns = 0
-	notes.append("Вечер. Шкаф напоминает о себе.")
+	notes.append(L("evening"))
 	if not span_sanity_drop:
 		var before_s := int(stats.get("sanity", 0))
 		var cap := stat_max("sanity")
 		if before_s >= cap:
-			notes.append("Рассудок полон.")
+			notes.append(L("sanity_full"))
 		else:
 			stats["sanity"] = mini(cap, before_s + 1)
 			deltas["sanity"] = int(deltas.get("sanity", 0)) + (int(stats["sanity"]) - before_s)
@@ -723,7 +791,7 @@ func _apply_upkeep(deltas: Dictionary, gained: Dictionary) -> Array[String]:
 					var dafter := clampi(dbefore + damount, 0, stat_max(did))
 					stats[did] = dafter
 					deltas[did] = int(deltas.get(did, 0)) + (dafter - dbefore)
-				notes.append(str(starve.get("line", "Голод.")))
+				notes.append(str(starve.get("line", L("hunger"))))
 		else:
 			stats[stat_id] = mini(want, stat_max(stat_id))
 		deltas[stat_id] = int(deltas.get(stat_id, 0)) + (int(stats[stat_id]) - before)
@@ -832,12 +900,19 @@ func _opening_or_pick(number: int) -> Dictionary:
 
 func _mark_chapter_break() -> void:
 	chapter_break = true
+	var reward := roll_chapter_reward(chapter)
+	if reward != "":
+		unlock_gear(reward)
+		offer_id = reward
+		if reward == "rifle":
+			first_rifle_given = true
+			_save_meta()
 	var info := _chapter_info(chapter)
 	chapter_report = {
 		"number": chapter,
 		"name": str(info.get("name", chapter_title(chapter))),
-		"line": str(info.get("clear_line", "Глава пройдена.")),
-		"next": str(info.get("next_label", "Дальше")),
+		"line": str(info.get("clear_line", L("chapter_done"))),
+		"next": str(info.get("next_label", L("next"))),
 	}
 
 
@@ -970,7 +1045,7 @@ func _fallback() -> Dictionary:
 
 
 func battle_blurb() -> String:
-	return setup_text()
+	return shown_setup()
 
 
 func battle_reward_text() -> String:
@@ -981,10 +1056,10 @@ func battle_reward_text() -> String:
 		bits.append("+%d %s" % [int(reward[key]), stat_label(str(key))])
 	var found := str(spec.get("weapon", ""))
 	if found != "":
-		bits.append("оружие")
+		bits.append(L("weapon_word"))
 	if bits.is_empty():
-		return "Победа: вы ещё дышите."
-	return "Победа: " + ", ".join(bits)
+		return L("victory_plain")
+	return L("victory") + " " + ", ".join(bits)
 
 
 func attack_tile() -> String:
@@ -1000,22 +1075,12 @@ func grant_weapon(found: String) -> void:
 
 
 func _maybe_artifact() -> void:
-	var pool: Array[String] = ["backpack_patch", "sticking_plaster", "raisa_pepper", "zhek_notebook", "coffee_3in1", "electrical_tape", "postman_whistle", "training_grenade", "plastic_bag", "radio_antenna"]
-	var open: Array[String] = []
-	for item in pool:
-		if not artifacts.has(item):
-			open.append(item)
-	if open.is_empty() or rng.randi_range(0, 2) > 0:
-		return
-	var pick: String = open[rng.randi_range(0, open.size() - 1)]
-	artifacts.append(pick)
-	if pick == "backpack_patch":
-		bonus_max_hp += 8
+	return
 
 
 func _recompute_bonus() -> void:
 	bonus_max_hp = 5 if flat_medal else 0
-	if artifacts.has("backpack_patch"):
+	if equipped.has("patch") or artifacts.has("backpack_patch") or artifacts.has("patch"):
 		bonus_max_hp += 8
 
 
@@ -1024,12 +1089,25 @@ func _load_meta() -> void:
 	if cfg.load(META_PATH) != OK:
 		best_weapon = "baguette"
 		flat_medal = false
+		_pick_default_lang()
 		return
 	battle_hints = int(cfg.get_value("meta", "battle_hints", 0))
 	best_weapon = str(cfg.get_value("meta", "best_weapon", "baguette"))
 	if WEAPON_ORDER.find(best_weapon) < 0:
 		best_weapon = "baguette"
 	flat_medal = bool(cfg.get_value("meta", "flat_medal", false))
+	unlocked.clear()
+	for part in str(cfg.get_value("meta", "unlocked", "")).split(",", false):
+		if part != "":
+			unlocked.append(part)
+	var saved_lang := str(cfg.get_value("meta", "lang", ""))
+	if saved_lang == "ru" or saved_lang == "en":
+		lang = saved_lang
+	else:
+		_pick_default_lang()
+	tutorial_story = bool(cfg.get_value("meta", "tutorial_story", false))
+	tutorial_match3 = bool(cfg.get_value("meta", "tutorial_match3", false))
+	first_rifle_given = bool(cfg.get_value("meta", "first_rifle", false))
 
 
 func _save_meta() -> void:
@@ -1038,7 +1116,282 @@ func _save_meta() -> void:
 	cfg.set_value("meta", "battle_hints", battle_hints)
 	cfg.set_value("meta", "best_weapon", best_weapon)
 	cfg.set_value("meta", "flat_medal", flat_medal)
+	cfg.set_value("meta", "unlocked", ",".join(unlocked))
+	cfg.set_value("meta", "lang", lang)
+	cfg.set_value("meta", "tutorial_story", tutorial_story)
+	cfg.set_value("meta", "tutorial_match3", tutorial_match3)
+	cfg.set_value("meta", "first_rifle", first_rifle_given)
 	cfg.save(META_PATH)
+
+
+func _pick_default_lang() -> void:
+	lang = "ru" if OS.get_locale().to_lower().begins_with("ru") else "en"
+
+
+func _load_gear() -> void:
+	gear_catalog.clear()
+	var file := FileAccess.open("res://data/gear.json", FileAccess.READ)
+	if file == null:
+		return
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	if typeof(parsed) == TYPE_DICTIONARY:
+		gear_catalog = parsed.get("items", [])
+	var en_file := FileAccess.open("res://data/events_en.json", FileAccess.READ)
+	if en_file != null:
+		var en_parsed: Variant = JSON.parse_string(en_file.get_as_text())
+		if typeof(en_parsed) == TYPE_DICTIONARY:
+			en_events = en_parsed
+
+
+func _apply_lang_meta() -> void:
+	if meta_source.is_empty():
+		meta_source = meta.duplicate(true)
+	meta = meta_source.duplicate(true)
+	if lang != "en":
+		return
+	var pack: Dictionary = en_events.get("_meta", {})
+	if pack.is_empty():
+		return
+	for key in ["title", "tagline", "night_hint", "win_title", "win_line"]:
+		if str(pack.get(key, "")) != "":
+			meta[key] = pack[key]
+	if meta.has("starve") and typeof(meta["starve"]) == TYPE_DICTIONARY and str(pack.get("starve_line", "")) != "":
+		(meta["starve"] as Dictionary)["line"] = pack["starve_line"]
+	var labels: Dictionary = pack.get("stats", {})
+	var stats_meta: Dictionary = meta.get("stats", {})
+	for id in labels.keys():
+		if stats_meta.has(id) and typeof(stats_meta[id]) == TYPE_DICTIONARY:
+			(stats_meta[id] as Dictionary)["label"] = str(labels[id])
+	var chapters_pack: Array = pack.get("chapters", [])
+	var chapters_meta: Array = meta.get("chapters", [])
+	for i in mini(chapters_pack.size(), chapters_meta.size()):
+		if typeof(chapters_pack[i]) != TYPE_DICTIONARY or typeof(chapters_meta[i]) != TYPE_DICTIONARY:
+			continue
+		var src: Dictionary = chapters_pack[i]
+		var row: Dictionary = chapters_meta[i]
+		for key in ["name", "clear_line", "next_label"]:
+			if str(src.get(key, "")) != "":
+				row[key] = src[key]
+	var epi: Dictionary = pack.get("epithets", {})
+	var dest_epi: Dictionary = meta.get("epithets", {})
+	for key in epi.keys():
+		dest_epi[str(key)] = str(epi[key])
+
+
+func gear_by_id(id: String) -> Dictionary:
+	for item in gear_catalog:
+		if typeof(item) == TYPE_DICTIONARY and str(item.get("id", "")) == id:
+			return item
+	return {}
+
+
+func gear_text(id: String, field: String) -> String:
+	var item := gear_by_id(id)
+	var pack: Variant = item.get(field, {})
+	if typeof(pack) == TYPE_DICTIONARY:
+		var value := str(pack.get(lang, pack.get("ru", "")))
+		return value
+	return str(pack)
+
+
+func unlock_gear(id: String) -> void:
+	if id == "" or unlocked.has(id):
+		return
+	unlocked.append(id)
+	_save_meta()
+
+
+func has_gear(id: String) -> bool:
+	return equipped.has(id) or artifacts.has(id)
+
+
+func strike_weapon() -> String:
+	var best := "baguette"
+	for id in equipped:
+		var kind := str(gear_by_id(id).get("weapon", ""))
+		if kind != "" and WEAPON_ORDER.find(kind) > WEAPON_ORDER.find(best):
+			best = kind
+	return best
+
+
+func roll_chapter_reward(which: int) -> String:
+	if which == 1 and not first_rifle_given and not unlocked.has("rifle"):
+		return "rifle"
+	var pool: Array[String] = []
+	for item in gear_catalog:
+		if typeof(item) != TYPE_DICTIONARY:
+			continue
+		if int(item.get("chapter", 0)) != which:
+			continue
+		var id := str(item.get("id", ""))
+		if id != "" and not unlocked.has(id):
+			pool.append(id)
+	if pool.is_empty():
+		return ""
+	return pool[rng.randi_range(0, pool.size() - 1)]
+
+
+func take_offer(replace_index: int) -> void:
+	var id := offer_id
+	if id == "":
+		return
+	unlock_gear(id)
+	if equipped.has(id):
+		offer_id = ""
+		return
+	if equipped.size() < 3:
+		equipped.append(id)
+	elif replace_index >= 0 and replace_index < equipped.size():
+		equipped[replace_index] = id
+	else:
+		return
+	offer_id = ""
+	artifacts = equipped.duplicate()
+	if id == "patch":
+		stats["health"] = mini(stat_max("health"), int(stats.get("health", 0)) + 8)
+	_sync_strike()
+
+
+func leave_offer() -> void:
+	if offer_id != "":
+		unlock_gear(offer_id)
+	offer_id = ""
+
+
+func toggle_loadout(id: String) -> void:
+	if not unlocked.has(id):
+		return
+	if equipped.has(id):
+		equipped.erase(id)
+	elif equipped.size() < 3:
+		equipped.append(id)
+	artifacts = equipped.duplicate()
+	_sync_strike()
+
+
+func confirm_loadout() -> void:
+	loadout_done = true
+	artifacts = equipped.duplicate()
+	_sync_strike()
+	if has_gear("patch"):
+		stats["health"] = mini(stat_max("health"), int(stats.get("health", 0)))
+
+
+func _sync_strike() -> void:
+	weapon = strike_weapon()
+	_recompute_bonus()
+
+
+func add_effect(id: String, turns: int) -> void:
+	run_effects[id] = maxi(int(run_effects.get(id, 0)), turns)
+
+
+func _tick_run_effects() -> void:
+	var gone: Array[String] = []
+	for id in run_effects.keys():
+		var left := int(run_effects[id]) - 1
+		if id == "poison" and left >= 0:
+			stats["health"] = maxi(0, int(stats.get("health", 0)) - 4)
+		if left <= 0:
+			gone.append(str(id))
+		else:
+			run_effects[id] = left
+	for id in gone:
+		run_effects.erase(id)
+
+
+func L(key: String) -> String:
+	var pack: Dictionary = UI_RU if lang != "en" else UI_EN
+	return str(pack.get(key, UI_RU.get(key, key)))
+
+
+const STATUS_KEYS: Array[String] = ["poison", "weak", "guard", "fury"]
+const UI_RU := {
+	"start": "Начать", "skip": "Пропустить", "next": "Дальше", "help": "?",
+	"continue": "Продолжить", "edit": "Править события",
+	"title_a": "ОТКРОЕШЬ", "title_b": "ДВЕРЬ?",
+	"lang": "EN", "take": "Взять", "leave": "Оставить", "slots": "Слоты",
+	"loadout": "Что берём с собой", "loadout_hint": "Три слота. Батон и так в руке.",
+	"go": "В путь", "empty": "пусто", "passive": "пассив", "ready": "готов",
+	"spent": "нет", "cd": "ход", "effects": "Эффекты", "swap": "Заменить",
+	"offer_full": "Все три слота заняты. Замените один.",
+	"poison": "яд", "weak": "слабость", "guard": "защита", "fury": "злость",
+	"sound": "Звук", "quiet": "Тихо", "sounds": "Звуки", "music": "Музыка",
+	"and_then": "И ВОТ", "highlight": "изюминка",
+	"the_end": "Это конец", "result": "Итог", "chapter_done": "Глава пройдена",
+	"again": "Ещё раз", "retry": "Главу заново", "fresh": "С начала", "same_seed": "То же зерно",
+	"home": "На титр", "series_closed": "СЕРИЯ ЗАКРЫТА", "series_cut": "СЕРИЯ ОБОРВАЛАСЬ",
+	"seed_line": "зерно %d  ·  глава %d  ·  день %d  ·  всего %d",
+	"missing": "нет", "not_now": "не сейчас",
+	"victory": "Победа:", "victory_plain": "Победа: вы ещё дышите.", "weapon_word": "оружие",
+	"shot": "Выстрел", "shot_cost": "2 · 8 урона",
+	"grenade": "Граната", "grenade_cost": "4 · 12 урона",
+	"kit": "Аптечка", "kit_cost": "3 · хил 10",
+	"next_hit": "%s · следующий удар +%d", "you": "вы", "shield": "щит %d",
+	"baguette": "Засохший батон",
+	"hint0": "Смахни три батона — это удар.",
+	"hint1": "Бинт лечит. Крышка держит удар. Энергетик копится для выстрела.",
+	"hint2": "Мозги — приманка: следующий батон бьёт сильнее.",
+	"tip_baguette": "Удар оружием. Чем длиннее ряд, тем больнее.",
+	"tip_pan": "Удар сковородой. Иногда оглушает.",
+	"tip_crowbar": "Удар ломом. Пробивает щит врага.",
+	"tip_rifle": "Удар винтовкой. Тратит патрон.",
+	"tip_bandage": "Лечит вас. Четыре и пять ещё снимают гадость с поля.",
+	"tip_pot_lid": "Щит: следующий удар по вам гасится.",
+	"tip_energy_drink": "Энергия для выстрела, гранаты и аптечки.",
+	"tip_brains": "Приманка: следующий удар батоном сильнее, плюс немного энергии.",
+	"sanity_full": "Рассудок полон.", "evening": "Вечер. Шкаф напоминает о себе.",
+	"hunger": "Голод.", "sit": "Вы садитесь на коврик и считаете вдохи. Дверь на месте.",
+	"body_gave": "Тело сдалось", "body_line": "Здоровье кончилось раньше консервов.",
+	"walked_out": "Ты вышел сам", "walked_line": "Рассудок открыл дверь изнутри.",
+	"hunger_title": "Голод не стучит", "hunger_line": "Еда кончилась. Следом — ты.",
+	"series_end": "Конец серии", "beaten": "Вас добили", "fight_bad": "Бой кончился плохо.",
+	"breath": "Выдох. Руки ещё ваши.",
+	"only_neighbors": "Только соседние клетки.", "stuck_cell": "Эту клетку не сдвинуть.",
+}
+const UI_EN := {
+	"start": "Start", "skip": "Skip", "next": "Next", "help": "?",
+	"continue": "Continue", "edit": "Edit events",
+	"title_a": "WILL YOU", "title_b": "OPEN IT?",
+	"lang": "RU", "take": "Take", "leave": "Leave it", "slots": "Slots",
+	"loadout": "What you carry", "loadout_hint": "Three slots. The baguette is already in your hand.",
+	"go": "Go", "empty": "empty", "passive": "passive", "ready": "ready",
+	"spent": "spent", "cd": "turn", "effects": "Effects", "swap": "Replace",
+	"offer_full": "All three slots are full. Replace one.",
+	"poison": "poison", "weak": "weak", "guard": "guard", "fury": "fury",
+	"sound": "Sound", "quiet": "Quiet", "sounds": "Sounds", "music": "Music",
+	"and_then": "AND THEN", "highlight": "the good bit",
+	"the_end": "This is the end", "result": "The tally", "chapter_done": "Chapter clear",
+	"again": "Once more", "retry": "Retry chapter", "fresh": "From the start", "same_seed": "Same seed",
+	"home": "Title", "series_closed": "SERIES CLOSED", "series_cut": "SERIES CUT SHORT",
+	"seed_line": "seed %d  ·  chapter %d  ·  day %d  ·  total %d",
+	"missing": "need", "not_now": "not now",
+	"victory": "Victory:", "victory_plain": "Victory: you are still breathing.", "weapon_word": "a weapon",
+	"shot": "Shot", "shot_cost": "2 · 8 damage",
+	"grenade": "Grenade", "grenade_cost": "4 · 12 damage",
+	"kit": "Medkit", "kit_cost": "3 · heal 10",
+	"next_hit": "%s · next hit +%d", "you": "you", "shield": "shield %d",
+	"baguette": "Dried baguette",
+	"hint0": "Swipe three baguettes. That is a hit.",
+	"hint1": "A bandage heals. A lid holds a hit. An energy drink is saved for a shot.",
+	"hint2": "Brains are bait: the next baguette hits harder.",
+	"tip_baguette": "A weapon strike. A longer row hurts more.",
+	"tip_pan": "A pan strike. Sometimes it stuns.",
+	"tip_crowbar": "A crowbar strike. It punches through a shield.",
+	"tip_rifle": "A rifle strike. It spends a round.",
+	"tip_bandage": "Heals you. Fours and fives also clear the nasty cells.",
+	"tip_pot_lid": "Shield: the next hit on you is soaked.",
+	"tip_energy_drink": "Energy for the shot, the grenade, and the medkit.",
+	"tip_brains": "Bait: the next baguette hits harder, plus a little energy.",
+	"sanity_full": "Sanity is full.", "evening": "Evening. The cupboard reminds you.",
+	"hunger": "Hunger.", "sit": "You sit on the mat and count breaths. The door is still there.",
+	"body_gave": "The body gave up", "body_line": "Health ran out before the tins did.",
+	"walked_out": "You walked out yourself", "walked_line": "Sanity opened the door from the inside.",
+	"hunger_title": "Hunger does not knock", "hunger_line": "The food ended. Then you did.",
+	"series_end": "End of the series", "beaten": "They finished you", "fight_bad": "The fight ended badly.",
+	"breath": "A breath out. Your hands are still yours.",
+	"only_neighbors": "Only neighbouring cells.", "stuck_cell": "That cell will not move.",
+}
 
 
 func _write_text(path: String, text: String) -> Error:
