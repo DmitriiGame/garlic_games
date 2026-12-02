@@ -3,18 +3,354 @@
   "starter_chapter": 1,
   "starter_turn": 13,
   "items": [
-    {"id": "pan", "chapter": 1, "kind": "weapon", "weapon": "pan", "icon": "res://art/gear/icon_pan.png", "name": {"ru": "Сковорода «тёщина»", "en": "Mother-in-law's pan"}, "tag": {"ru": "ОРУЖИЕ", "en": "WEAPON"}, "blurb": {"ru": "Удар 8/11/14. Иногда оглушает.", "en": "Strike 8/11/14. Sometimes stuns."}, "line": {"ru": "Тяжёлая, но рука помнит, куда бить.", "en": "Heavy, but the hand remembers where to hit."}},
-    {"id": "crowbar", "chapter": 1, "kind": "weapon", "weapon": "crowbar", "icon": "res://art/gear/icon_crowbar.png", "name": {"ru": "Лом из подвала", "en": "Basement crowbar"}, "tag": {"ru": "ОРУЖИЕ", "en": "WEAPON"}, "blurb": {"ru": "Удар 10/13/16. Бьёт сквозь щит.", "en": "Strike 10/13/16. Ignores shields."}, "line": {"ru": "Подвал отдал его не сразу.", "en": "The basement did not give it up at once."}},
-    {"id": "rifle", "chapter": 1, "kind": "weapon", "weapon": "rifle", "icon": "res://art/gear/icon_rifle.png", "name": {"ru": "Винтовка с чердака", "en": "Attic rifle"}, "tag": {"ru": "ОРУЖИЕ", "en": "WEAPON"}, "blurb": {"ru": "Удар 16/22/28. Тратит патрон. Без патронов — приклад 8/11/14.", "en": "Strike 16/22/28. Spends a round. No ammo: the butt, 8/11/14."}, "line": {"ru": "С чердака пахнет маслом и пылью. Затвор ходит туго, но ходит.", "en": "The attic smells of oil and dust. The bolt is stiff, but it moves."}},
-    {"id": "pepper", "chapter": 1, "kind": "passive", "icon": "res://art/gear/icon_pepper.png", "name": {"ru": "Перцовка Раисы", "en": "Raisa's pepper spray"}, "tag": {"ru": "ПАССИВ", "en": "PASSIVE"}, "blurb": {"ru": "Все удары оружием +3.", "en": "Every weapon strike +3."}, "line": {"ru": "Срок годности вышел в нулевых. Жжёт как вчера.", "en": "It expired in the noughties. It still burns like yesterday."}},
-    {"id": "patch", "chapter": 1, "kind": "passive", "icon": "res://art/gear/icon_patch.png", "name": {"ru": "Заплатка на рюкзак", "en": "Backpack patch"}, "tag": {"ru": "ПАССИВ", "en": "PASSIVE"}, "blurb": {"ru": "+8 к максимуму здоровья и +8 сразу.", "en": "+8 max health, and +8 right away."}, "line": {"ru": "Дно ещё помнит банку горошка. Теперь не высыплется.", "en": "The bottom still remembers the peas. They will not spill now."}},
-    {"id": "chain", "chapter": 1, "kind": "active", "cost": 0, "once": true, "icon": "res://art/gear/icon_chain.png", "name": {"ru": "Цепочка с двери", "en": "Door chain"}, "tag": {"ru": "АКТИВ · 1 раз за бой", "en": "ACTIVE · once a fight"}, "blurb": {"ru": "Полностью блокирует следующий удар врага.", "en": "Fully blocks the enemy's next hit."}, "line": {"ru": "На три звена короче, чем в паспорте двери.", "en": "Three links shorter than the door's passport."}},
-    {"id": "coffee", "chapter": 0, "kind": "passive", "icon": "res://art/gear/icon_coffee.png", "name": {"ru": "Кофе 3-в-1", "en": "3-in-1 coffee"}, "tag": {"ru": "ПАССИВ", "en": "PASSIVE"}, "blurb": {"ru": "В начале боя +3 энергии.", "en": "+3 energy at the start of a fight."}, "line": {"ru": "Растворился ещё в прошлой жизни. Бодрость — нет.", "en": "It dissolved in a previous life. The buzz did not."}},
-    {"id": "tape", "chapter": 2, "kind": "passive", "icon": "res://art/gear/icon_tape.png", "name": {"ru": "Синяя изолента", "en": "Blue electrical tape"}, "tag": {"ru": "ПАССИВ", "en": "PASSIVE"}, "blurb": {"ru": "Бинты лечат +4. Сверх колпака — в щит.", "en": "Bandages heal +4. Past the cap, it becomes shield."}, "line": {"ru": "Держит и трубу, и людей, и то, что уже не должно держаться.", "en": "It holds pipes, people, and things that should not hold."}},
-    {"id": "antenna", "chapter": 2, "kind": "passive", "icon": "res://art/gear/icon_antenna.png", "name": {"ru": "Антенна от рации", "en": "Radio antenna"}, "tag": {"ru": "ПАССИВ", "en": "PASSIVE"}, "blurb": {"ru": "Мозги: +1 энергии и приманка сильнее на 2.", "en": "Brains: +1 energy, and the lure is 2 stronger."}, "line": {"ru": "Теперь слышно, кто голоден.", "en": "Now you can hear who is hungry."}},
-    {"id": "magnet", "chapter": 2, "kind": "passive", "icon": "res://art/gear/icon_magnet.png", "name": {"ru": "Магнит с календаря", "en": "Calendar magnet"}, "tag": {"ru": "ПАССИВ", "en": "PASSIVE"}, "blurb": {"ru": "Если следуешь записанному правилу, +1 рассудок сверху.", "en": "If you follow a rule you wrote down, +1 sanity on top."}, "line": {"ru": "27-е всё ещё висит. Магнит из Сочи не отпускает.", "en": "The 27th is still up. The Sochi magnet will not let go."}},
-    {"id": "flashlight", "chapter": 2, "kind": "active", "cost": 3, "cooldown": 2, "icon": "res://art/gear/icon_flashlight.png", "name": {"ru": "Карманный фонарик", "en": "Pocket flashlight"}, "tag": {"ru": "АКТИВ · 3 энергии · кулдаун 2", "en": "ACTIVE · 3 energy · cooldown 2"}, "blurb": {"ru": "Перетасовывает поле. Две клетки становятся оружием.", "en": "Shuffles the board. Two cells become your weapon."}, "line": {"ru": "Свет доходит недалеко, но клетки становятся честнее.", "en": "The light does not reach far, but the cells get more honest."}},
-    {"id": "whistle", "chapter": 2, "kind": "active", "cost": 4, "once": true, "icon": "res://art/gear/icon_whistle.png", "name": {"ru": "Свисток курьера", "en": "Courier whistle"}, "tag": {"ru": "АКТИВ · 4 энергии · 1 раз", "en": "ACTIVE · 4 energy · once"}, "blurb": {"ru": "Враг пропускает следующий ход.", "en": "The enemy skips its next turn."}, "line": {"ru": "Три раза — ещё он. Четыре — уже не свистеть.", "en": "Three knocks is still him. Four, and you do not whistle."}},
-    {"id": "pills", "chapter": 2, "kind": "active", "cost": 0, "once": true, "icon": "res://art/gear/icon_pills.png", "name": {"ru": "Таблетки «держать себя»", "en": "Hold-yourself pills"}, "tag": {"ru": "АКТИВ · 1 раз за бой", "en": "ACTIVE · once a fight"}, "blurb": {"ru": "+1 рассудок и в этом бою входящий урон −2.", "en": "+1 sanity, and incoming damage −2 this fight."}, "line": {"ru": "Горькие, без названия. На пару минут ты снова человек.", "en": "Bitter, unnamed. For a couple of minutes you are a person again."}}
+    {
+      "id": "pan",
+      "chapter": 1,
+      "kind": "weapon",
+      "weapon": "pan",
+      "icon": "res://art/gear/icon_pan.png",
+      "name": {
+        "ru": "Сковорода «тёщина»",
+        "en": "Mother-in-law's pan"
+      },
+      "tag": {
+        "ru": "ОРУЖИЕ",
+        "en": "WEAPON"
+      },
+      "blurb": {
+        "ru": "Удар 8/11/14. Иногда оглушает.",
+        "en": "Strike 8/11/14. Sometimes stuns."
+      },
+      "line": {
+        "ru": "Тяжёлая, но рука помнит, куда бить.",
+        "en": "Heavy, but the hand remembers where to hit."
+      },
+      "slot": {
+        "ru": "удар",
+        "en": "strike"
+      }
+    },
+    {
+      "id": "crowbar",
+      "chapter": 1,
+      "kind": "weapon",
+      "weapon": "crowbar",
+      "icon": "res://art/gear/icon_crowbar.png",
+      "name": {
+        "ru": "Лом из подвала",
+        "en": "Basement crowbar"
+      },
+      "tag": {
+        "ru": "ОРУЖИЕ",
+        "en": "WEAPON"
+      },
+      "blurb": {
+        "ru": "Удар 10/13/16. Бьёт сквозь щит.",
+        "en": "Strike 10/13/16. Ignores shields."
+      },
+      "line": {
+        "ru": "Подвал отдал его не сразу.",
+        "en": "The basement did not give it up at once."
+      },
+      "slot": {
+        "ru": "пробивает",
+        "en": "pierces"
+      }
+    },
+    {
+      "id": "rifle",
+      "chapter": 1,
+      "kind": "weapon",
+      "weapon": "rifle",
+      "icon": "res://art/gear/icon_rifle.png",
+      "name": {
+        "ru": "Винтовка с чердака",
+        "en": "Attic rifle"
+      },
+      "tag": {
+        "ru": "ОРУЖИЕ",
+        "en": "WEAPON"
+      },
+      "blurb": {
+        "ru": "Удар 16/22/28. Тратит патрон. Без патронов — приклад 8/11/14.",
+        "en": "Strike 16/22/28. Spends a round. No ammo: the butt, 8/11/14."
+      },
+      "line": {
+        "ru": "С чердака пахнет маслом и пылью. Затвор ходит туго, но ходит.",
+        "en": "The attic smells of oil and dust. The bolt is stiff, but it moves."
+      },
+      "slot": {
+        "ru": "тратит патрон",
+        "en": "spends a round"
+      }
+    },
+    {
+      "id": "pepper",
+      "chapter": 1,
+      "kind": "passive",
+      "icon": "res://art/gear/icon_pepper.png",
+      "name": {
+        "ru": "Перцовка Раисы",
+        "en": "Raisa's pepper spray"
+      },
+      "tag": {
+        "ru": "ПАССИВ",
+        "en": "PASSIVE"
+      },
+      "blurb": {
+        "ru": "Все удары оружием +3.",
+        "en": "Every weapon strike +3."
+      },
+      "line": {
+        "ru": "Срок годности вышел в нулевых. Жжёт как вчера.",
+        "en": "It expired in the noughties. It still burns like yesterday."
+      },
+      "slot": {
+        "ru": "+3 к удару",
+        "en": "+3 to hits"
+      }
+    },
+    {
+      "id": "patch",
+      "chapter": 1,
+      "kind": "passive",
+      "icon": "res://art/gear/icon_patch.png",
+      "name": {
+        "ru": "Заплатка на рюкзак",
+        "en": "Backpack patch"
+      },
+      "tag": {
+        "ru": "ПАССИВ",
+        "en": "PASSIVE"
+      },
+      "blurb": {
+        "ru": "+8 к максимуму здоровья и +8 сразу.",
+        "en": "+8 max health, and +8 right away."
+      },
+      "line": {
+        "ru": "Дно ещё помнит банку горошка. Теперь не высыплется.",
+        "en": "The bottom still remembers the peas. They will not spill now."
+      },
+      "slot": {
+        "ru": "+8 ХП",
+        "en": "+8 HP"
+      }
+    },
+    {
+      "id": "chain",
+      "chapter": 1,
+      "kind": "active",
+      "cost": 0,
+      "once": true,
+      "icon": "res://art/gear/icon_chain.png",
+      "name": {
+        "ru": "Цепочка с двери",
+        "en": "Door chain"
+      },
+      "tag": {
+        "ru": "АКТИВ · 1 раз за бой",
+        "en": "ACTIVE · once a fight"
+      },
+      "blurb": {
+        "ru": "Полностью блокирует следующий удар врага.",
+        "en": "Fully blocks the enemy's next hit."
+      },
+      "line": {
+        "ru": "На три звена короче, чем в паспорте двери.",
+        "en": "Three links shorter than the door's passport."
+      },
+      "slot": {
+        "ru": "блок удара",
+        "en": "blocks a hit"
+      }
+    },
+    {
+      "id": "coffee",
+      "chapter": 0,
+      "kind": "passive",
+      "icon": "res://art/gear/icon_coffee.png",
+      "name": {
+        "ru": "Кофе 3-в-1",
+        "en": "3-in-1 coffee"
+      },
+      "tag": {
+        "ru": "ПАССИВ",
+        "en": "PASSIVE"
+      },
+      "blurb": {
+        "ru": "В начале боя +3 энергии.",
+        "en": "+3 energy at the start of a fight."
+      },
+      "line": {
+        "ru": "Растворился ещё в прошлой жизни. Бодрость — нет.",
+        "en": "It dissolved in a previous life. The buzz did not."
+      },
+      "slot": {
+        "ru": "+3 энергии",
+        "en": "+3 energy"
+      }
+    },
+    {
+      "id": "tape",
+      "chapter": 2,
+      "kind": "passive",
+      "icon": "res://art/gear/icon_tape.png",
+      "name": {
+        "ru": "Синяя изолента",
+        "en": "Blue electrical tape"
+      },
+      "tag": {
+        "ru": "ПАССИВ",
+        "en": "PASSIVE"
+      },
+      "blurb": {
+        "ru": "Бинты лечат +4. Сверх колпака — в щит.",
+        "en": "Bandages heal +4. Past the cap, it becomes shield."
+      },
+      "line": {
+        "ru": "Держит и трубу, и людей, и то, что уже не должно держаться.",
+        "en": "It holds pipes, people, and things that should not hold."
+      },
+      "slot": {
+        "ru": "бинт +4",
+        "en": "bandage +4"
+      }
+    },
+    {
+      "id": "antenna",
+      "chapter": 2,
+      "kind": "passive",
+      "icon": "res://art/gear/icon_antenna.png",
+      "name": {
+        "ru": "Антенна от рации",
+        "en": "Radio antenna"
+      },
+      "tag": {
+        "ru": "ПАССИВ",
+        "en": "PASSIVE"
+      },
+      "blurb": {
+        "ru": "Мозги: +1 энергии и приманка сильнее на 2.",
+        "en": "Brains: +1 energy, and the lure is 2 stronger."
+      },
+      "line": {
+        "ru": "Теперь слышно, кто голоден.",
+        "en": "Now you can hear who is hungry."
+      },
+      "slot": {
+        "ru": "приманка +2",
+        "en": "lure +2"
+      }
+    },
+    {
+      "id": "magnet",
+      "chapter": 2,
+      "kind": "passive",
+      "icon": "res://art/gear/icon_magnet.png",
+      "name": {
+        "ru": "Магнит с календаря",
+        "en": "Calendar magnet"
+      },
+      "tag": {
+        "ru": "ПАССИВ",
+        "en": "PASSIVE"
+      },
+      "blurb": {
+        "ru": "Если следуешь записанному правилу, +1 рассудок сверху.",
+        "en": "If you follow a rule you wrote down, +1 sanity on top."
+      },
+      "line": {
+        "ru": "27-е всё ещё висит. Магнит из Сочи не отпускает.",
+        "en": "The 27th is still up. The Sochi magnet will not let go."
+      },
+      "slot": {
+        "ru": "+1 рассудок",
+        "en": "+1 sanity"
+      }
+    },
+    {
+      "id": "flashlight",
+      "chapter": 2,
+      "kind": "active",
+      "cost": 3,
+      "cooldown": 2,
+      "icon": "res://art/gear/icon_flashlight.png",
+      "name": {
+        "ru": "Карманный фонарик",
+        "en": "Pocket flashlight"
+      },
+      "tag": {
+        "ru": "АКТИВ · 3 энергии · кулдаун 2",
+        "en": "ACTIVE · 3 energy · cooldown 2"
+      },
+      "blurb": {
+        "ru": "Перетасовывает поле. Две клетки становятся оружием.",
+        "en": "Shuffles the board. Two cells become your weapon."
+      },
+      "line": {
+        "ru": "Свет доходит недалеко, но клетки становятся честнее.",
+        "en": "The light does not reach far, but the cells get more honest."
+      },
+      "slot": {
+        "ru": "тасует поле",
+        "en": "shuffles"
+      }
+    },
+    {
+      "id": "whistle",
+      "chapter": 2,
+      "kind": "active",
+      "cost": 4,
+      "once": true,
+      "icon": "res://art/gear/icon_whistle.png",
+      "name": {
+        "ru": "Свисток курьера",
+        "en": "Courier whistle"
+      },
+      "tag": {
+        "ru": "АКТИВ · 4 энергии · 1 раз",
+        "en": "ACTIVE · 4 energy · once"
+      },
+      "blurb": {
+        "ru": "Враг пропускает следующий ход.",
+        "en": "The enemy skips its next turn."
+      },
+      "line": {
+        "ru": "Три раза — ещё он. Четыре — уже не свистеть.",
+        "en": "Three knocks is still him. Four, and you do not whistle."
+      },
+      "slot": {
+        "ru": "пропуск хода",
+        "en": "skips a turn"
+      }
+    },
+    {
+      "id": "pills",
+      "chapter": 2,
+      "kind": "active",
+      "cost": 0,
+      "once": true,
+      "icon": "res://art/gear/icon_pills.png",
+      "name": {
+        "ru": "Таблетки «держать себя»",
+        "en": "Hold-yourself pills"
+      },
+      "tag": {
+        "ru": "АКТИВ · 1 раз за бой",
+        "en": "ACTIVE · once a fight"
+      },
+      "blurb": {
+        "ru": "+1 рассудок и в этом бою входящий урон −2.",
+        "en": "+1 sanity, and incoming damage −2 this fight."
+      },
+      "line": {
+        "ru": "Горькие, без названия. На пару минут ты снова человек.",
+        "en": "Bitter, unnamed. For a couple of minutes you are a person again."
+      },
+      "slot": {
+        "ru": "урон −2",
+        "en": "damage −2"
+      }
+    }
   ]
 }

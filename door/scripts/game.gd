@@ -69,6 +69,7 @@ var best_weapon: String = "baguette"
 var artifacts: Array[String] = []
 var unlocked: Array[String] = []
 var equipped: Array[String] = []
+var held_weapon: String = ""
 var offer_id: String = ""
 var run_effects: Dictionary = {}
 var gear_catalog: Array = []
@@ -169,6 +170,7 @@ func start_run(fixed_seed: int = -1) -> void:
 	weapon = "baguette"
 	artifacts.clear()
 	equipped.clear()
+	held_weapon = ""
 	run_effects.clear()
 	offer_id = ""
 	battle_gate = false
@@ -395,6 +397,7 @@ func _conclude(branch: Dictionary, event: Dictionary, event_id: String, which: S
 		won = false
 		equipped.clear()
 		artifacts.clear()
+		held_weapon = ""
 		run_effects.clear()
 		weapon = "baguette"
 		offer_id = ""
@@ -1035,6 +1038,8 @@ func checkpoint_payload() -> Dictionary:
 		"recent_types": recent_types.duplicate(),
 		"weapon": weapon,
 		"artifacts": artifacts.duplicate(),
+		"equipped": equipped.duplicate(),
+		"held_weapon": held_weapon,
 		"bonus_max_hp": bonus_max_hp,
 	}
 
@@ -1085,6 +1090,10 @@ func load_checkpoint() -> bool:
 	artifacts.clear()
 	for item in parsed.get("artifacts", []):
 		artifacts.append(str(item))
+	equipped.clear()
+	for item in parsed.get("equipped", []):
+		equipped.append(str(item))
+	held_weapon = str(parsed.get("held_weapon", ""))
 	_recompute_bonus()
 	var pending_id := str(parsed.get("pending", ""))
 	span_turns = int(parsed.get("span_turns", 0))
@@ -1293,6 +1302,16 @@ func gear_by_id(id: String) -> Dictionary:
 	return {}
 
 
+func gear_slot_line(id: String) -> String:
+	var item := gear_by_id(id)
+	var pack: Variant = item.get("slot", {})
+	if typeof(pack) == TYPE_DICTIONARY:
+		var value := str(pack.get(lang, pack.get("ru", "")))
+		if value != "":
+			return value
+	return gear_text(id, "blurb")
+
+
 func gear_text(id: String, field: String) -> String:
 	var item := gear_by_id(id)
 	var pack: Variant = item.get(field, {})
@@ -1310,16 +1329,18 @@ func unlock_gear(id: String) -> void:
 
 
 func has_gear(id: String) -> bool:
-	return equipped.has(id) or artifacts.has(id)
+	return id != "" and (held_weapon == id or equipped.has(id) or artifacts.has(id))
+
+
+func _is_weapon_gear(id: String) -> bool:
+	return str(gear_by_id(id).get("kind", "")) == "weapon"
 
 
 func strike_weapon() -> String:
-	var best := "baguette"
-	for id in equipped:
-		var kind := str(gear_by_id(id).get("weapon", ""))
-		if kind != "" and WEAPON_ORDER.find(kind) > WEAPON_ORDER.find(best):
-			best = kind
-	return best
+	var kind := str(gear_by_id(held_weapon).get("weapon", ""))
+	if kind != "" and WEAPON_ORDER.find(kind) >= 0:
+		return kind
+	return "baguette"
 
 
 func roll_chapter_reward(which: int) -> String:
@@ -1344,6 +1365,12 @@ func take_offer(replace_index: int) -> void:
 	if id == "":
 		return
 	unlock_gear(id)
+	if _is_weapon_gear(id):
+		held_weapon = id
+		offer_id = ""
+		_pack_artifacts()
+		_sync_strike()
+		return
 	if equipped.has(id):
 		offer_id = ""
 		return
@@ -1354,10 +1381,16 @@ func take_offer(replace_index: int) -> void:
 	else:
 		return
 	offer_id = ""
-	artifacts = equipped.duplicate()
+	_pack_artifacts()
 	if id == "patch":
 		stats["health"] = mini(stat_max("health"), int(stats.get("health", 0)) + 8)
 	_sync_strike()
+
+
+func _pack_artifacts() -> void:
+	artifacts = equipped.duplicate()
+	if held_weapon != "" and not artifacts.has(held_weapon):
+		artifacts.append(held_weapon)
 
 
 func leave_offer() -> void:
@@ -1369,17 +1402,19 @@ func leave_offer() -> void:
 func toggle_loadout(id: String) -> void:
 	if not unlocked.has(id):
 		return
-	if equipped.has(id):
+	if _is_weapon_gear(id):
+		held_weapon = "" if held_weapon == id else id
+	elif equipped.has(id):
 		equipped.erase(id)
 	elif equipped.size() < 3:
 		equipped.append(id)
-	artifacts = equipped.duplicate()
+	_pack_artifacts()
 	_sync_strike()
 
 
 func confirm_loadout() -> void:
 	loadout_done = true
-	artifacts = equipped.duplicate()
+	_pack_artifacts()
 	_sync_strike()
 	if has_gear("patch"):
 		stats["health"] = mini(stat_max("health"), int(stats.get("health", 0)))
@@ -1419,7 +1454,8 @@ const UI_RU := {
 	"continue": "Продолжить", "edit": "Править события",
 	"title_a": "ОТКРОЕШЬ", "title_b": "ДВЕРЬ?",
 	"lang": "EN", "take": "Взять", "leave": "Оставить", "slots": "Слоты",
-	"loadout": "Что берём с собой", "loadout_hint": "Три слота. Батон и так в руке.",
+	"loadout": "Что берём с собой", "loadout_hint": "Оружие — отдельно, на кнопку удара. Три слота — всё остальное.",
+	"weapon_row": "Оружие", "once_badge": "1 раз", "round_badge": "1 патрон", "low_energy": "мало",
 	"go": "В путь", "empty": "пусто", "passive": "пассив", "ready": "готов",
 	"spent": "нет", "cd": "ход", "effects": "Эффекты", "swap": "Заменить",
 	"offer_full": "Все три слота заняты. Замените один.",
@@ -1466,7 +1502,8 @@ const UI_EN := {
 	"continue": "Continue", "edit": "Edit events",
 	"title_a": "WILL YOU", "title_b": "OPEN IT?",
 	"lang": "RU", "take": "Take", "leave": "Leave it", "slots": "Slots",
-	"loadout": "What you carry", "loadout_hint": "Three slots. The baguette is already in your hand.",
+	"loadout": "What you carry", "loadout_hint": "The weapon sits on the strike button. Three slots are everything else.",
+	"weapon_row": "Weapon", "once_badge": "once", "round_badge": "1 round", "low_energy": "low",
 	"go": "Go", "empty": "empty", "passive": "passive", "ready": "ready",
 	"spent": "spent", "cd": "turn", "effects": "Effects", "swap": "Replace",
 	"offer_full": "All three slots are full. Replace one.",
