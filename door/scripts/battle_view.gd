@@ -43,6 +43,15 @@ var effect_row: HBoxContainer
 var spell_titles: Dictionary = {}
 var spell_costs: Dictionary = {}
 var strike_icon: TextureRect
+var strike_pips: Array = []
+var strike_plate: StyleBoxFlat
+var brief_layer: Control
+var brief_title: Label
+var brief_sub: Label
+var brief_rows: VBoxContainer
+var brief_rewards: VBoxContainer
+var brief_button: Button
+var brief_open := false
 var slot_hold := -1
 var slot_hold_at := 0
 var slot_tipped := false
@@ -119,6 +128,7 @@ func setup(display_font: Font, body_font: Font) -> void:
 	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vignette.color = Color(0, 0, 0, 0)
 	add_child(vignette)
+	_build_brief()
 
 
 func _story_card() -> Control:
@@ -458,53 +468,8 @@ func _refresh_slots() -> void:
 
 
 func _spell_row() -> Control:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	var button := Button.new()
-	button.text = ""
-	button.custom_minimum_size = Vector2(0, 78)
-	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_paint_button(button, Color("3a2420"), Palette.MARKER)
-	button.clip_contents = true
-	var inner := HBoxContainer.new()
-	inner.set_anchors_preset(Control.PRESET_FULL_RECT)
-	inner.offset_left = 14
-	inner.offset_top = 10
-	inner.offset_right = -10
-	inner.offset_bottom = -8
-	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	inner.alignment = BoxContainer.ALIGNMENT_CENTER
-	button.add_child(inner)
-	strike_icon = TextureRect.new()
-	strike_icon.custom_minimum_size = Vector2(40, 40)
-	strike_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	strike_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	strike_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if ResourceLoader.exists("res://art/tiles/baguette.png"):
-		strike_icon.texture = load("res://art/tiles/baguette.png")
-	inner.add_child(strike_icon)
-	var words := VBoxContainer.new()
-	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var title := _line(Game.L("baguette_strike"), 22, display)
-	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	title.autowrap_mode = TextServer.AUTOWRAP_OFF
-	spell_titles["strike"] = title
-	var cost := _line(Game.L("strike_cost") % 6, 18, display)
-	cost.autowrap_mode = TextServer.AUTOWRAP_OFF
-	cost.clip_text = true
-	spell_costs["strike"] = cost
-	cost.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cost.add_theme_color_override("font_color", Color("e2b84a"))
-	words.add_child(title)
-	words.add_child(cost)
-	inner.add_child(words)
-	button.pressed.connect(func() -> void: _cast("strike"))
-	row.add_child(button)
-	spell_buttons["strike"] = button
 	var wrap := VBoxContainer.new()
 	wrap.add_theme_constant_override("separation", 6)
-	wrap.add_child(row)
 	var energy := HBoxContainer.new()
 	energy.add_theme_constant_override("separation", 4)
 	energy.add_child(_icon("res://art/ui/lightning.png"))
@@ -519,6 +484,7 @@ func _spell_row() -> Control:
 	energy_label = _single_line("0/10", 20)
 	energy_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	energy.add_child(energy_label)
+	energy.add_child(_strike_button())
 	wrap.add_child(energy)
 	wrap.add_child(_slot_row())
 	effect_row = HBoxContainer.new()
@@ -527,6 +493,194 @@ func _spell_row() -> Control:
 	effect_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	wrap.add_child(effect_row)
 	return wrap
+
+
+func _build_brief() -> void:
+	brief_layer = Control.new()
+	brief_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	brief_layer.mouse_filter = Control.MOUSE_FILTER_STOP
+	brief_layer.visible = false
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.55)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	brief_layer.add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	brief_layer.add_child(center)
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(320, 0)
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = Color("171513")
+	plate.border_color = Color("8f3b32")
+	plate.set_border_width_all(2)
+	plate.set_corner_radius_all(14)
+	plate.content_margin_left = 16
+	plate.content_margin_right = 16
+	plate.content_margin_top = 14
+	plate.content_margin_bottom = 14
+	card.add_theme_stylebox_override("panel", plate)
+	center.add_child(card)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	card.add_child(box)
+	brief_title = _line("", 28, display)
+	brief_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	brief_sub = _line("", 16, body)
+	brief_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	brief_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(brief_title)
+	box.add_child(brief_sub)
+	brief_rows = VBoxContainer.new()
+	brief_rows.add_theme_constant_override("separation", 2)
+	box.add_child(brief_rows)
+	brief_rewards = VBoxContainer.new()
+	brief_rewards.alignment = BoxContainer.ALIGNMENT_CENTER
+	brief_rewards.add_theme_constant_override("separation", 2)
+	box.add_child(brief_rewards)
+	brief_button = Button.new()
+	brief_button.custom_minimum_size = Vector2(0, 56)
+	brief_button.add_theme_font_override("font", display)
+	brief_button.add_theme_font_size_override("font_size", 26)
+	_paint_button(brief_button, Color("6e2e28"), Palette.MARKER)
+	brief_button.pressed.connect(func() -> void:
+		if Game.battle == null:
+			return
+		finished.emit(Game.battle.victory)
+	)
+	box.add_child(brief_button)
+	add_child(brief_layer)
+
+
+func _open_brief(fight) -> void:
+	if brief_layer == null:
+		return
+	brief_open = true
+	var won: bool = fight.victory
+	brief_title.text = Game.L("brief_win") if won else Game.L("brief_loss")
+	brief_title.add_theme_color_override("font_color", Color("7dce57") if won else Palette.MARKER)
+	var name := str(fight.enemy.get("name", ""))
+	brief_sub.text = "%s %s" % [name, Game.L("brief_down") if won else Game.L("brief_lost")]
+	for child in brief_rows.get_children():
+		child.queue_free()
+	var rows := [
+		[Game.L("brief_dealt"), str(int(fight.stat_dealt))],
+		[Game.L("brief_taken"), str(int(fight.stat_taken))],
+		[Game.L("brief_healed"), str(int(fight.stat_healed))],
+		[Game.L("brief_blocked"), str(int(fight.stat_blocked))],
+		[Game.L("brief_turns"), str(int(fight.stat_turns))],
+		[Game.L("brief_combo"), "x%d" % int(fight.stat_combo)],
+	]
+	for pair in rows:
+		var line := HBoxContainer.new()
+		var left := _line(pair[0], 16, body)
+		left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var right := _line(pair[1], 16, display)
+		right.custom_minimum_size = Vector2(48, 0)
+		right.autowrap_mode = TextServer.AUTOWRAP_OFF
+		right.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		line.add_child(left)
+		line.add_child(right)
+		brief_rows.add_child(line)
+	for child in brief_rewards.get_children():
+		child.queue_free()
+	brief_rewards.visible = won
+	if won:
+		for bit in Game.battle_reward_chips():
+			var chip := _line(bit, 15, display)
+			chip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			chip.autowrap_mode = TextServer.AUTOWRAP_OFF
+			chip.add_theme_color_override("font_color", Color("7dce57"))
+			brief_rewards.add_child(chip)
+	brief_button.text = Game.L("next") if won else Game.L("end_run")
+	brief_layer.visible = true
+	move_child(brief_layer, get_child_count() - 1)
+
+
+func pose_win_brief() -> void:
+	if Game.battle == null:
+		return
+	Game.battle.over = true
+	Game.battle.victory = true
+	Game.battle.stat_dealt = 24
+	Game.battle.stat_taken = 8
+	Game.battle.stat_healed = 4
+	Game.battle.stat_blocked = 0
+	Game.battle.stat_turns = 4
+	Game.battle.stat_combo = 3
+	_open_brief(Game.battle)
+
+
+func _strike_button() -> Button:
+	var button := Button.new()
+	button.text = ""
+	button.custom_minimum_size = Vector2(138, 86)
+	button.clip_contents = true
+	button.focus_mode = Control.FOCUS_NONE
+	strike_plate = StyleBoxFlat.new()
+	strike_plate.bg_color = Color("241816")
+	strike_plate.border_color = Color("5d8f45")
+	strike_plate.set_border_width_all(2)
+	strike_plate.set_corner_radius_all(12)
+	strike_plate.content_margin_left = 6
+	strike_plate.content_margin_right = 6
+	strike_plate.content_margin_top = 4
+	strike_plate.content_margin_bottom = 4
+	button.add_theme_stylebox_override("normal", strike_plate)
+	button.add_theme_stylebox_override("hover", strike_plate)
+	button.add_theme_stylebox_override("pressed", strike_plate)
+	button.add_theme_stylebox_override("disabled", strike_plate)
+	button.add_theme_stylebox_override("focus", strike_plate)
+	var inner := VBoxContainer.new()
+	inner.set_anchors_preset(Control.PRESET_FULL_RECT)
+	inner.offset_left = 6
+	inner.offset_right = -6
+	inner.offset_top = 4
+	inner.offset_bottom = -4
+	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inner.alignment = BoxContainer.ALIGNMENT_CENTER
+	button.add_child(inner)
+	var top := HBoxContainer.new()
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.alignment = BoxContainer.ALIGNMENT_CENTER
+	top.add_theme_constant_override("separation", 3)
+	var bolt := _single_line("2", 14)
+	bolt.add_theme_color_override("font_color", Color("e2b84a"))
+	top.add_child(bolt)
+	for _i in 2:
+		var pip := ColorRect.new()
+		pip.custom_minimum_size = Vector2(8, 8)
+		pip.color = Color("7cc440")
+		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		top.add_child(pip)
+		strike_pips.append(pip)
+	inner.add_child(top)
+	strike_icon = TextureRect.new()
+	strike_icon.custom_minimum_size = Vector2(28, 22)
+	strike_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	strike_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	strike_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	strike_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if ResourceLoader.exists("res://art/tiles/baguette.png"):
+		strike_icon.texture = load("res://art/tiles/baguette.png")
+	inner.add_child(strike_icon)
+	var title := _line(Game.L("baguette_strike"), 13, display)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spell_titles["strike"] = title
+	var cost := _line(Game.L("strike_cost") % 6, 13, display)
+	cost.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cost.autowrap_mode = TextServer.AUTOWRAP_OFF
+	cost.add_theme_color_override("font_color", Color("e2b84a"))
+	cost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spell_costs["strike"] = cost
+	inner.add_child(title)
+	inner.add_child(cost)
+	button.pressed.connect(func() -> void: _cast("strike"))
+	spell_buttons["strike"] = button
+	return button
 
 
 func _board_tray() -> Control:
@@ -563,6 +717,7 @@ func _board_tray() -> Control:
 		icon.offset_bottom = -8
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		panel.add_child(icon)
 		grid.add_child(panel)
@@ -588,6 +743,16 @@ func _sync_strike_button() -> void:
 		if fight != null:
 			amount = int(fight.strike_preview())
 		cost.text = Game.L("strike_cost") % amount
+	var ready := false
+	if fight != null:
+		ready = int(fight.energy) >= int(fight._spell_cost("strike")) and not bool(fight.over)
+	if strike_plate != null:
+		strike_plate.border_color = Color("7dce57") if ready else Color("4a403c")
+		strike_plate.bg_color = Color("2a2214") if ready else Color("1a1614")
+	if spell_buttons.has("strike"):
+		(spell_buttons["strike"] as Button).modulate = Color.WHITE if ready else Color(0.55, 0.52, 0.5)
+	for pip in strike_pips:
+		(pip as ColorRect).color = Color("7cc440") if ready else Color("3a342e")
 	if strike_icon == null or fight == null:
 		return
 	var icon_path := "res://art/tiles/baguette.png"
@@ -636,9 +801,12 @@ func refresh() -> void:
 	_refresh_slots()
 	if intent != null:
 		intent.text = "%s · %s" % [str(fight.enemy.get("name", "")), str(fight.enemy.get("intent", ""))]
-	leave.visible = fight.over
-	leave.disabled = not fight.over
-	leave.text = Game.L("next") if fight.victory else Game.L("the_end")
+	leave.visible = false
+	if fight.over and not brief_open:
+		_open_brief(fight)
+	elif not fight.over and brief_layer != null:
+		brief_open = false
+		brief_layer.visible = false
 	_sync_strike_button()
 	for spell_id in spell_buttons.keys():
 		var button: Button = spell_buttons[spell_id]
@@ -1001,10 +1169,12 @@ func _ghost(cell: Vector2i, texture: Texture2D = null) -> TextureRect:
 	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ghost.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	ghost.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ghost.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	var rect := _cell_local(cell)
-	ghost.position = rect.position
-	ghost.size = rect.size
-	ghost.pivot_offset = rect.size * 0.5
+	var inset := 8.0
+	ghost.position = rect.position + Vector2(inset, inset)
+	ghost.size = Vector2(maxf(4.0, rect.size.x - inset * 2.0), maxf(4.0, rect.size.y - inset * 2.0))
+	ghost.pivot_offset = ghost.size * 0.5
 	add_child(ghost)
 	if rect.size.x > 4.0:
 		icon.modulate.a = 0.0

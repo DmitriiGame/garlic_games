@@ -61,6 +61,7 @@ var last_reveal: Dictionary = {}
 var source_label: String = RES_PATH
 var using_override: bool = false
 var awaiting_battle: bool = false
+var battle_gate: bool = false
 var battle = null
 var _battle_pack: Dictionary = {}
 var weapon: String = "baguette"
@@ -170,6 +171,7 @@ func start_run(fixed_seed: int = -1) -> void:
 	equipped.clear()
 	run_effects.clear()
 	offer_id = ""
+	battle_gate = false
 	loadout_done = false
 	_recompute_bonus()
 	awaiting_battle = false
@@ -261,20 +263,21 @@ func choose(which: String) -> Dictionary:
 	if event_id != "":
 		seen[event_id] = int(seen.get(event_id, 0)) + 1
 	last_highlight = bool(event.get("highlight", false))
-	var fight: Variant = branch.get("battle", event.get("battle", {}))
+	var fight: Variant = branch.get("battle", {})
 	if typeof(fight) == TYPE_DICTIONARY and not (fight as Dictionary).is_empty():
 		_battle_pack = {"branch": branch, "event": event, "event_id": event_id, "spec": fight, "choice": which}
-		awaiting_battle = true
-		battle = preload("res://scripts/battle.gd").new()
-		battle.start(self, fight)
+		awaiting_battle = false
+		battle_gate = true
+		battle = null
 		last_reveal = {
-			"text": _fill(str(event.get("setup", ""))),
+			"text": _fill(str(branch.get("text", ""))),
+			"lead": str(branch.get("lead", "")),
 			"deltas": {},
 			"notes": [],
 			"bad": false,
 			"dead": false,
 			"won": false,
-			"battle": true,
+			"battle_gate": true,
 			"event_id": event_id,
 			"choice": which,
 			"scene": str(event.get("scene", "quiet")),
@@ -1115,7 +1118,43 @@ func _fallback() -> Dictionary:
 
 
 func battle_blurb() -> String:
-	return shown_setup()
+	var spec: Dictionary = _battle_pack.get("spec", {})
+	var ru := str(spec.get("blurb", ""))
+	if lang != "en" or ru == "":
+		return ru
+	var pack: Dictionary = en_events.get(str(_battle_pack.get("event_id", "")), {})
+	var line := str(pack.get(str(_battle_pack.get("choice", "a")) + "_blurb", ""))
+	return line if line != "" else ru
+
+
+func shown_lead(reveal: Dictionary) -> String:
+	var ru := str(reveal.get("lead", ""))
+	if lang != "en":
+		return ru
+	var pack: Dictionary = en_events.get(str(reveal.get("event_id", "")), {})
+	var line := str(pack.get(str(reveal.get("choice", "a")) + "_lead", ""))
+	return line if line != "" else ru
+
+
+func begin_battle() -> void:
+	battle_gate = false
+	var spec: Dictionary = _battle_pack.get("spec", {})
+	awaiting_battle = true
+	battle = preload("res://scripts/battle.gd").new()
+	battle.start(self, spec)
+
+
+func battle_reward_chips() -> PackedStringArray:
+	var spec: Dictionary = _battle_pack.get("spec", {})
+	var reward: Dictionary = spec.get("reward", {})
+	var bits: PackedStringArray = []
+	for key in reward.keys():
+		bits.append("+%d %s" % [int(reward[key]), stat_label(str(key))])
+	bits.append("+1 %s" % stat_label("sanity"))
+	bits.append("%s 1" % L("guard"))
+	if str(spec.get("enemy", "")) == "small_zombie":
+		bits.append("%s 2" % L("fury"))
+	return bits
 
 
 func battle_reward_text() -> String:
@@ -1393,7 +1432,12 @@ const UI_RU := {
 	"seed_line": "зерно %d  ·  глава %d  ·  день %d  ·  всего %d",
 	"missing": "нет", "not_now": "не сейчас",
 	"victory": "Победа:", "victory_plain": "Победа: вы ещё дышите.",
-	"baguette_strike": "Удар батоном", "strike_cost": "2 · %d урона",
+	"baguette_strike": "Удар батоном", "strike_cost": "%d урона",
+	"to_fight": "К бою", "end_run": "Конец забега",
+	"brief_win": "ПОБЕДА", "brief_loss": "ПОРАЖЕНИЕ",
+	"brief_dealt": "Нанесено", "brief_taken": "Получено", "brief_healed": "Вылечено",
+	"brief_blocked": "Щит поглотил", "brief_turns": "Ходов", "brief_combo": "Лучшее комбо",
+	"brief_reward": "НАГРАДА", "brief_down": "повержен", "brief_lost": "вас пережил",
 	"next_hit": "%s · следующий удар +%d", "you": "вы", "shield": "щит %d",
 	"baguette": "Засохший батон",
 	"hint0": "Смахни три батона — это удар.",
@@ -1435,7 +1479,12 @@ const UI_EN := {
 	"seed_line": "seed %d  ·  chapter %d  ·  day %d  ·  total %d",
 	"missing": "need", "not_now": "not now",
 	"victory": "Victory:", "victory_plain": "Victory: you are still breathing.",
-	"baguette_strike": "Baguette strike", "strike_cost": "2 · %d damage",
+	"baguette_strike": "Baguette strike", "strike_cost": "%d damage",
+	"to_fight": "To the fight", "end_run": "End the run",
+	"brief_win": "VICTORY", "brief_loss": "DEFEAT",
+	"brief_dealt": "Dealt", "brief_taken": "Taken", "brief_healed": "Healed",
+	"brief_blocked": "Shield absorbed", "brief_turns": "Turns", "brief_combo": "Best combo",
+	"brief_reward": "REWARD", "brief_down": "is down", "brief_lost": "outlasted you",
 	"next_hit": "%s · next hit +%d", "you": "you", "shield": "shield %d",
 	"baguette": "Dried baguette",
 	"hint0": "Swipe three baguettes. That is a hit.",
