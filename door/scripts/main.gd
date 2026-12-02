@@ -487,9 +487,36 @@ func _show_loadout() -> void:
 		child.queue_free()
 	loadout_box.add_child(_label(Game.L("loadout"), 30, INK, display, HORIZONTAL_ALIGNMENT_CENTER))
 	loadout_box.add_child(_label(Game.L("loadout_hint"), 20, MUTED, body, HORIZONTAL_ALIGNMENT_CENTER))
+	loadout_box.add_child(_label(Game.L("weapon_row"), 22, MUTED, display, HORIZONTAL_ALIGNMENT_CENTER))
 	for id in Game.unlocked:
 		var gear_id := str(id)
-		var button := _button(Game.gear_text(gear_id, "name"), Game.equipped.has(gear_id), 52)
+		if not Game._is_weapon_gear(gear_id):
+			continue
+		var chosen := Game.held_weapon == gear_id
+		var button := _button(Game.gear_text(gear_id, "name"), chosen, 52)
+		button.add_theme_font_size_override("font_size", 26)
+		button.add_theme_color_override("font_color", PAPER)
+		button.expand_icon = true
+		button.add_theme_constant_override("icon_max_width", 36)
+		var icon_path := str(Game.gear_by_id(gear_id).get("icon", ""))
+		if icon_path != "" and ResourceLoader.exists(icon_path):
+			button.icon = load(icon_path)
+		button.pressed.connect(func() -> void:
+			Game.toggle_loadout(gear_id)
+			_show_loadout()
+		)
+		loadout_box.add_child(button)
+	var gear_pass := 0
+	for id in Game.unlocked:
+		var gear_id := str(id)
+		var weapon_pick := Game._is_weapon_gear(gear_id)
+		if weapon_pick:
+			continue
+		if gear_pass == 0:
+			loadout_box.add_child(_label(Game.L("slots"), 22, MUTED, display, HORIZONTAL_ALIGNMENT_CENTER))
+			gear_pass = 1
+		var chosen := Game.equipped.has(gear_id)
+		var button := _button(Game.gear_text(gear_id, "name"), chosen, 52)
 		button.add_theme_font_size_override("font_size", 26)
 		button.add_theme_color_override("font_color", PAPER)
 		button.expand_icon = true
@@ -521,7 +548,8 @@ func _open_offer() -> void:
 	var icon_path := str(Game.gear_by_id(Game.offer_id).get("icon", ""))
 	if offer_icon:
 		offer_icon.texture = load(icon_path) if icon_path != "" and ResourceLoader.exists(icon_path) else null
-	var full := Game.equipped.size() >= 3 and not Game.equipped.has(Game.offer_id)
+	var weapon_offer := Game._is_weapon_gear(Game.offer_id)
+	var full := not weapon_offer and Game.equipped.size() >= 3 and not Game.equipped.has(Game.offer_id)
 	if full:
 		offer_flavor.text += "\n" + Game.L("offer_full")
 	if offer_take:
@@ -1524,7 +1552,7 @@ func _maybe_debug_fight() -> bool:
 	if href.find("story=1") >= 0:
 		_debug_story()
 		return true
-	if href.find("fight=1") < 0:
+	if href.find("fight=1") < 0 and href.find("slots=") < 0:
 		return false
 	_debug_fight()
 	return true
@@ -1545,13 +1573,22 @@ func _debug_fight() -> void:
 	Game.tutorial_match3 = true
 	Game.equipped.clear()
 	Game.artifacts.clear()
+	Game.held_weapon = ""
+	if href.find("slots=mixed") >= 0:
+		Game.held_weapon = "rifle"
+		Game.equipped = ["chain", "pepper", "patch"]
+	elif href.find("slots=actives") >= 0:
+		Game.held_weapon = "rifle"
+		Game.equipped = ["chain", "flashlight", "whistle"]
+	Game.stats["ammo"] = 2
+	Game._pack_artifacts()
 	Game._sync_strike()
 	Game.run_effects.clear()
 	Game.day = 8
 	Game.chapter = 1
-	Game._battle_pack = {"spec": {"reward": {"ammo": 2, "health": 1}, "enemy": "zombie_dog", "blurb": "На площадке Колина дворняга — уже не живая."}}
+	Game._battle_pack = {"spec": {"reward": {"food": 1}, "enemy": "cockroach", "blurb": "В открытую дверь вбежал таракан."}}
 	Game.battle = preload("res://scripts/battle.gd").new()
-	Game.battle.start(Game, {"enemy": "zombie_dog", "subtype": "a"})
+	Game.battle.start(Game, {"enemy": "cockroach", "subtype": "a"})
 	Game.battle.energy = 3
 	Game.battle.lure = 0
 	screens.battle.call("apply_locale")

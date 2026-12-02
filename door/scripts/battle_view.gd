@@ -38,12 +38,18 @@ var enemy_fill: ColorRect
 var intent: Label
 var energy_segs: Array = []
 var slot_buttons: Array = []
+var slot_plates: Array = []
+var slot_badges: Array = []
+var slot_icons: Array = []
+var slot_names: Array = []
+var slot_effects: Array = []
 var effect_label: Label
 var effect_row: HBoxContainer
 var spell_titles: Dictionary = {}
 var spell_costs: Dictionary = {}
 var strike_icon: TextureRect
 var strike_pips: Array = []
+var strike_badge: Label
 var strike_plate: StyleBoxFlat
 var brief_layer: Control
 var brief_title: Label
@@ -358,17 +364,63 @@ func _enemy_row() -> Control:
 func _slot_row() -> Control:
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override("separation", 8)
+	row.add_theme_constant_override("separation", 6)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	for i in 3:
 		var button := Button.new()
-		button.custom_minimum_size = Vector2(0, 74)
+		button.custom_minimum_size = Vector2(0, 86)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.focus_mode = Control.FOCUS_NONE
-		button.expand_icon = true
-		button.add_theme_constant_override("icon_max_width", 40)
-		button.alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_paint_button(button, Palette.PANEL, Palette.RUST)
+		button.clip_contents = true
+		var plate := StyleBoxFlat.new()
+		plate.bg_color = Color("1a1614")
+		plate.border_color = Color("4a403c")
+		plate.set_border_width_all(2)
+		plate.set_corner_radius_all(10)
+		plate.content_margin_left = 4
+		plate.content_margin_right = 4
+		plate.content_margin_top = 3
+		plate.content_margin_bottom = 3
+		for state in ["normal", "hover", "pressed", "disabled", "focus"]:
+			button.add_theme_stylebox_override(state, plate)
+		slot_plates.append(plate)
+		var inner := VBoxContainer.new()
+		inner.set_anchors_preset(Control.PRESET_FULL_RECT)
+		inner.offset_left = 3
+		inner.offset_right = -3
+		inner.offset_top = 2
+		inner.offset_bottom = -2
+		inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		inner.alignment = BoxContainer.ALIGNMENT_CENTER
+		button.add_child(inner)
+		var badge := _line("", 11, display)
+		badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		badge.autowrap_mode = TextServer.AUTOWRAP_OFF
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		inner.add_child(badge)
+		slot_badges.append(badge)
+		var icon := TextureRect.new()
+		icon.custom_minimum_size = Vector2(0, 22)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		inner.add_child(icon)
+		slot_icons.append(icon)
+		var name := _line("", 12, display)
+		name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		name.autowrap_mode = TextServer.AUTOWRAP_OFF
+		name.clip_text = true
+		name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		inner.add_child(name)
+		slot_names.append(name)
+		var effect := _line("", 11, body)
+		effect.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		effect.autowrap_mode = TextServer.AUTOWRAP_OFF
+		effect.clip_text = true
+		effect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		inner.add_child(effect)
+		slot_effects.append(effect)
 		var index := i
 		button.pressed.connect(func() -> void: _on_slot(index))
 		button.gui_input.connect(func(event: InputEvent) -> void: _slot_hold(event, index))
@@ -419,30 +471,52 @@ func _refresh_slots() -> void:
 	var fight = Game.battle
 	for i in slot_buttons.size():
 		var button: Button = slot_buttons[i]
-		button.icon = null
-		button.text = Game.L("empty")
-		button.modulate = Color(0.7, 0.7, 0.7)
+		var plate: StyleBoxFlat = slot_plates[i]
+		var badge: Label = slot_badges[i]
+		var icon: TextureRect = slot_icons[i]
+		var name: Label = slot_names[i]
+		var effect: Label = slot_effects[i]
+		button.text = ""
+		button.modulate = Color.WHITE
+		button.disabled = true
+		icon.texture = null
+		badge.text = ""
+		effect.text = ""
+		plate.bg_color = Color("1a1614")
+		plate.border_color = Color("4a403c")
 		if i >= Game.equipped.size():
+			name.text = Game.L("empty")
 			continue
 		var id := str(Game.equipped[i])
 		var item := Game.gear_by_id(id)
+		name.text = Game.gear_text(id, "name")
+		effect.text = Game.gear_slot_line(id)
 		var icon_path := str(item.get("icon", ""))
 		if icon_path != "" and ResourceLoader.exists(icon_path):
-			button.icon = load(icon_path)
+			icon.texture = load(icon_path)
 		var kind := str(item.get("kind", "passive"))
 		if kind != "active" or fight == null:
-			button.text = Game.L("passive")
-			button.modulate = Color(0.85, 0.82, 0.75)
+			badge.text = Game.L("passive")
 			continue
-		if bool(fight.art_spent.get(id, false)):
-			button.text = Game.L("spent")
-			button.modulate = Color(0.45, 0.45, 0.45)
-		elif int(fight.art_cd.get(id, 0)) > 0:
-			button.text = str(int(fight.art_cd[id]))
-			button.modulate = Color(0.7, 0.65, 0.5)
-		else:
-			button.text = Game.L("ready")
-			button.modulate = Color(0.75, 1.0, 0.7)
+		var cost := int(item.get("cost", 0))
+		var spent := bool(fight.art_spent.get(id, false))
+		var cd := int(fight.art_cd.get(id, 0))
+		var ready := false
+		ready = not spent and cd <= 0 and int(fight.energy) >= cost and not bool(fight.over)
+		if bool(item.get("once", false)):
+			badge.text = Game.L("once_badge")
+		elif cost > 0:
+			badge.text = str(cost)
+		if spent:
+			effect.text = Game.L("spent")
+		elif cd > 0:
+			effect.text = "%d" % cd
+		elif int(fight.energy) < cost:
+			effect.text = Game.L("low_energy")
+		button.disabled = not ready
+		button.modulate = Color.WHITE if ready else Color(0.55, 0.52, 0.5)
+		plate.border_color = Color("7dce57") if ready else Color("4a403c")
+		plate.bg_color = Color("2a2214") if ready else Color("1a1614")
 	if effect_row == null:
 		return
 	for child in effect_row.get_children():
@@ -648,6 +722,10 @@ func _strike_button() -> Button:
 	var bolt := _single_line("2", 14)
 	bolt.add_theme_color_override("font_color", Color("e2b84a"))
 	top.add_child(bolt)
+	strike_badge = _single_line("", 11)
+	strike_badge.visible = false
+	strike_badge.add_theme_color_override("font_color", Color("e2b84a"))
+	top.add_child(strike_badge)
 	for _i in 2:
 		var pip := ColorRect.new()
 		pip.custom_minimum_size = Vector2(8, 8)
@@ -753,6 +831,10 @@ func _sync_strike_button() -> void:
 		(spell_buttons["strike"] as Button).modulate = Color.WHITE if ready else Color(0.55, 0.52, 0.5)
 	for pip in strike_pips:
 		(pip as ColorRect).color = Color("7cc440") if ready else Color("3a342e")
+	if strike_badge != null:
+		var rifle := fight != null and str(fight.weapon) == "rifle"
+		strike_badge.visible = rifle
+		strike_badge.text = Game.L("round_badge") if rifle else ""
 	if strike_icon == null or fight == null:
 		return
 	var icon_path := "res://art/tiles/baguette.png"
