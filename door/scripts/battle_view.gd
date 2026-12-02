@@ -893,18 +893,8 @@ func refresh() -> void:
 	for spell_id in spell_buttons.keys():
 		var button: Button = spell_buttons[spell_id]
 		button.disabled = fight.over or fight.turn != "player" or fight.swapped or fight.energy < fight._spell_cost(spell_id) or int(fight.jammed.get(spell_id, 0)) > 0
-	var attack := Game.attack_tile()
-	for i in cell_panels.size():
-		var r := i / 6
-		var c := i % 6
-		var type := str(fight.board.cell(r, c))
-		var icon: TextureRect = cell_icons[i]
-		icon.texture = _tile_texture(type if type != "baguette" else attack)
-		var cursed: bool = fight.board.is_cursed(r, c)
-		var hot := selected == Vector2i(r, c) or drag_from == Vector2i(r, c)
-		var tint := _tile_tint(type if type != "baguette" else attack)
-		icon.modulate = Color(1, 0.45, 0.42) if cursed else tint
-		(cell_panels[i] as Panel).add_theme_stylebox_override("panel", _cell_style(hot, cursed))
+	if not animating:
+		_paint_icons(false)
 	call_deferred("_publish_debug")
 
 
@@ -1103,6 +1093,8 @@ func _commit_swap(a: Vector2i, b: Vector2i) -> void:
 		refresh()
 		return
 	await _play_steps(fight.board.anim_steps, ghosts)
+	_paint_icons(true)
+	_free_ghosts(ghosts)
 	await _play_enemy_beat(fight)
 	selected = Vector2i(-1, -1)
 	Sfx.play("ui/bad" if fight.hp < before_hp or not fight.victory else "ui/good", -6.0)
@@ -1208,7 +1200,7 @@ func _play_steps(steps: Array, ghosts: Dictionary) -> void:
 					continue
 				var ghost: TextureRect = ghosts[from_key]
 				ghost.pivot_offset = ghost.size * 0.5
-				tween.tween_property(ghost, "position", _cell_local(to_cell).position, fall)
+				tween.tween_property(ghost, "position", _icon_rect(to_cell).position, fall)
 				moved["%d,%d" % [to_cell.x, to_cell.y]] = ghost
 				ghosts.erase(from_key)
 				used = true
@@ -1233,12 +1225,12 @@ func _play_steps(steps: Array, ghosts: Dictionary) -> void:
 				await tween.finished
 			else:
 				tween.kill()
-			ghosts = moved
+			ghosts.clear()
+			for key in moved.keys():
+				ghosts[key] = moved[key]
 		elif op == "shuffle":
 			break
-	for key in ghosts.keys():
-		(ghosts[key] as Node).queue_free()
-	_show_icons()
+	# Иконки остаются скрытыми, пока commit_swap не положит под них уже новый стол.
 
 
 func _ghost(cell: Vector2i, texture: Texture2D = null) -> TextureRect:
@@ -1252,15 +1244,40 @@ func _ghost(cell: Vector2i, texture: Texture2D = null) -> TextureRect:
 	ghost.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	ghost.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	ghost.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	var rect := _cell_local(cell)
-	var inset := 8.0
-	ghost.position = rect.position + Vector2(inset, inset)
-	ghost.size = Vector2(maxf(4.0, rect.size.x - inset * 2.0), maxf(4.0, rect.size.y - inset * 2.0))
+	var placed := _icon_rect(cell)
+	ghost.position = placed.position
+	ghost.size = placed.size
 	ghost.pivot_offset = ghost.size * 0.5
 	add_child(ghost)
-	if rect.size.x > 4.0:
+	if placed.size.x > 4.0:
 		icon.modulate.a = 0.0
 	return ghost
+
+
+func _icon_rect(cell: Vector2i) -> Rect2:
+	var rect := _cell_local(cell)
+	var inset := 8.0
+	return Rect2(rect.position + Vector2(inset, inset), Vector2(maxf(4.0, rect.size.x - inset * 2.0), maxf(4.0, rect.size.y - inset * 2.0)))
+
+
+func _paint_icons(hidden: bool) -> void:
+	var fight = Game.battle
+	if fight == null:
+		return
+	var attack := Game.attack_tile()
+	for i in cell_panels.size():
+		var r := i / 6
+		var c := i % 6
+		var type := str(fight.board.cell(r, c))
+		var icon: TextureRect = cell_icons[i]
+		icon.texture = _tile_texture(type if type != "baguette" else attack)
+		var cursed: bool = fight.board.is_cursed(r, c)
+		var hot := selected == Vector2i(r, c) or drag_from == Vector2i(r, c)
+		var tint := _tile_tint(type if type != "baguette" else attack)
+		icon.modulate = Color(1, 0.45, 0.42) if cursed else tint
+		if hidden:
+			icon.modulate.a = 0.0
+		(cell_panels[i] as Panel).add_theme_stylebox_override("panel", _cell_style(hot, cursed))
 
 
 func _show_icons() -> void:
