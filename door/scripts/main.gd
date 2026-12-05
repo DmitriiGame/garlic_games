@@ -89,6 +89,10 @@ var stat_shown: Dictionary = {}
 var stat_tweens: Dictionary = {}
 var editor: Control
 var shot_mode: bool = false
+var screen_tween: Tween
+var transition_token := 0
+var input_locked := false
+var input_shield: Control
 
 
 func _ready() -> void:
@@ -124,6 +128,9 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_echo():
 		return
+	if input_locked:
+		if event is InputEventMouseButton or event is InputEventScreenTouch or event is InputEventKey:
+			return
 	if event is InputEventMouseButton and event.pressed and type_left > 0:
 		_skip_type()
 		return
@@ -196,6 +203,11 @@ func _build() -> void:
 	wash.color = Palette.MARKER
 	wash.modulate.a = 0.0
 	page_host.add_child(wash)
+	input_shield = Control.new()
+	input_shield.set_anchors_preset(Control.PRESET_FULL_RECT)
+	input_shield.mouse_filter = Control.MOUSE_FILTER_STOP
+	input_shield.visible = false
+	page_host.add_child(input_shield)
 	screens.editor = editor
 	for key in ["title", "day", "reveal", "chapter", "end", "battle", "intro"]:
 		screens[key].visible = false
@@ -929,6 +941,8 @@ func _rich(size: int) -> RichTextLabel:
 func _button(text: String, primary: bool, height: int = 92) -> Button:
 	var button := Button.new()
 	button.text = text
+	button.focus_mode = Control.FOCUS_NONE
+	button.action_mode = BaseButton.ACTION_MODE_BUTTON_RELEASE
 	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	button.custom_minimum_size = Vector2(0, height)
@@ -1102,24 +1116,80 @@ func _pop(node: Control) -> void:
 
 
 func _show_screen(screen: Control) -> void:
-	if current == screen:
-		screen.visible = true
+	if screen == null:
 		return
+	if current == screen:
+		_interrupt_transition()
+		_finish_transition(screen, null)
+		return
+	_interrupt_transition()
 	var previous := current
+	transition_token += 1
+	var token := transition_token
 	screen.visible = true
 	screen.modulate.a = 0.0
+	_lock_input()
 	var tween := create_tween()
+	screen_tween = tween
 	tween.set_parallel(true)
 	tween.tween_property(screen, "modulate:a", 1.0, 0.22)
 	if previous != null and previous != screen:
 		tween.tween_property(previous, "modulate:a", 0.0, 0.16)
-		tween.chain().tween_callback(func() -> void:
-			previous.visible = false
-			previous.modulate.a = 1.0
-		)
+	tween.chain().tween_callback(func() -> void:
+		if token != transition_token:
+			return
+		_finish_transition(screen, previous)
+	)
 	current = screen
 	if screen == screens.title:
 		_refresh_title()
+
+
+func _lock_input() -> void:
+	input_locked = true
+	if input_shield == null:
+		return
+	input_shield.visible = true
+	page_host.move_child(input_shield, page_host.get_child_count() - 1)
+
+
+func _unlock_input() -> void:
+	input_locked = false
+	if input_shield != null:
+		input_shield.visible = false
+
+
+func _interrupt_transition() -> void:
+	transition_token += 1
+	if screen_tween != null and is_instance_valid(screen_tween) and screen_tween.is_valid():
+		var dying := screen_tween
+		screen_tween = null
+		dying.kill()
+	# Прерванный кроссфейд не должен оставлять видимый экран на нуле.
+	_restore_visible_screen()
+
+
+func _finish_transition(screen: Control, previous: Control) -> void:
+	screen_tween = null
+	if previous != null and previous != screen and is_instance_valid(previous):
+		previous.visible = false
+		previous.modulate.a = 1.0
+	current = screen
+	_restore_visible_screen()
+	_unlock_input()
+
+
+func _restore_visible_screen() -> void:
+	var shown := current
+	if shown != null and is_instance_valid(shown):
+		shown.visible = true
+		shown.modulate.a = 1.0
+	for key in screens.keys():
+		var node: Control = screens[key]
+		if node == null or node == shown or not is_instance_valid(node):
+			continue
+		node.visible = false
+		node.modulate.a = 1.0
 
 
 func _type_into(label: RichTextLabel, text: String) -> void:
@@ -1263,11 +1333,15 @@ func _apply_choice_button(button: Button, which: String) -> void:
 
 
 func _on_choice(which: String) -> void:
-	if current != screens.day:
+	if input_locked or current != screens.day:
 		return
 	var button := choice_a if which == "a" else choice_b
-	if button.disabled:
+	if button == null or button.disabled:
 		return
+	# Повторный тап по той же кнопке и по кнопке под кроссфейдом не принимается.
+	_lock_input()
+	choice_a.disabled = true
+	choice_b.disabled = true
 	_skip_type()
 	Sfx.note_input()
 	Sfx.play("ui/pen", -4.0)
@@ -1337,6 +1411,8 @@ func _show_reveal(reveal: Dictionary) -> void:
 	else:
 		next_button.text = Game.L("next")
 		Sfx.play("ui/good", -2.0)
+	if next_button:
+		next_button.disabled = false
 	_show_screen(screens.reveal)
 
 
@@ -1353,8 +1429,11 @@ func _enter_battle() -> void:
 
 
 func _on_next() -> void:
-	if current != screens.reveal:
+	if input_locked or current != screens.reveal:
 		return
+	_lock_input()
+	if next_button:
+		next_button.disabled = true
 	Sfx.note_input()
 	Sfx.play("ui/tap", -8.0)
 	if Game.battle_gate:
@@ -1388,13 +1467,18 @@ func _show_chapter() -> void:
 		chapter_stats.add_child(_label("%s %d" % [Game.stat_label(id), value], 28, BLOOD if (id == "health" and value <= 8) or (id != "health" and value <= 1) else INK, display, HORIZONTAL_ALIGNMENT_CENTER))
 	var photo := screens.chapter.find_child("ChapterPhoto", true, false) as TextureRect
 	_present_photo(photo, str(Game.last_reveal.get("image", "res://art/hero.webp")), true)
+	if chapter_next:
+		chapter_next.disabled = false
 	Sfx.play("ui/good", -4.0)
 	_show_screen(screens.chapter)
 
 
 func _on_chapter_next() -> void:
-	if current != screens.chapter:
+	if input_locked or current != screens.chapter:
 		return
+	_lock_input()
+	if chapter_next:
+		chapter_next.disabled = true
 	Sfx.note_input()
 	Sfx.play("ui/tap", -8.0)
 	if Game.offer_id != "":
