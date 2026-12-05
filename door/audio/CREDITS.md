@@ -80,7 +80,7 @@
 
 Спрайты врагов (`art/mobs/`, включая голубя `pigeon_a.png`, `pigeon_b.png`, `pigeon_v.png`), фишки (`art/tiles/`), фигурка героя в бою (`art/ui/hero_fight.png`) и фоны глав (`art/bg/apartment.webp`, `roof.webp`, `road.webp`) нарисованы для этой игры. Это свои картинки, не чужой ассет-пак.
 
-Значки заклинаний `art/ui/spell_shot.png`, `spell_grenade.png`, `spell_kit.png` и значки ресурсов `art/ui/stat_food.png`, `stat_health.png`, `stat_sanity.png`, `stat_ammo.png` нарисованы для этой игры, без чужих паков. Рваные рамки `art/ui/frame_chalk.png` и `frame_cell.png` и бетон `art/ui/concrete.png` собраны кодом в этой игре, без чужих текстур. Полоска здоровья — плоский цвет из палитры.
+Значки заклинаний `art/ui/spell_shot.png`, `spell_grenade.png`, `spell_kit.png` и значки ресурсов `art/ui/stat_food.png`, `stat_health.png`, `stat_sanity.png`, `stat_ammo.png` нарисованы для этой игры, без чужих паков. Рваные рамки `art/ui/frame_chalk.png` и `frame_cell.png` и бетон `art/ui/concrete.png` собраны кодом в этой игре, без чужих текстур.
 
 ## Шрифты
 
@@ -97,3 +97,5 @@
 Значки `art/ui/lightning.png` и `art/ui/door.png` нарисованы для этой игры.
 
 Сегменты полоски энергии `art/ui/energy/filled/seg_00.png`–`seg_05.png` и пустые `art/ui/energy/empty/seg_00.png`–`seg_05.png`, а также изношенная рамка кнопки удара `art/ui/energy/strike_ready.png` — своя процедурная графика этой игры. Чужих текстур в них нет. Цвет — бутылочный `#3B7F2C`.
+
+Полоска здоровья врага `art/ui/hp/fill.png`, `fill_tile.png`, `empty.png`, `empty_tile.png`, `frame_9slice.png`, `edge_chip.png` и `edge_chip_mask.png` — тоже своя процедурная графика, без чужих текстур. Цвет заливки — глубокий кровяной `#6E1A18`. Здоровье героя в бою остаётся числом, не полоской.

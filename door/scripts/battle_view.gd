@@ -24,6 +24,11 @@ const ENERGY_EMPTY: Array[Texture2D] = [
 ]
 const STRIKE_READY_FRAME := preload("res://art/ui/energy/strike_ready.png")
 const BOTTLE := Color("3b7f2c")
+const HP_FILL := preload("res://art/ui/hp/fill.png")
+const HP_EMPTY := preload("res://art/ui/hp/empty_tile.png")
+const HP_FRAME := preload("res://art/ui/hp/frame_9slice.png")
+const HP_EDGE_MASK := preload("res://art/ui/hp/edge_chip_mask.png")
+const HP_FILL_SHADER := preload("res://shaders/hp_fill.gdshader")
 
 signal finished(won: bool)
 signal help_requested
@@ -50,11 +55,11 @@ var card_scene: TextureRect
 var scene_bg: TextureRect
 var card_name: Label
 var ink_mat: ShaderMaterial
-var hero_fill: ColorRect
 var hero_label: Label
 var shield_label: Label
 var enemy_name: Label
-var enemy_fill: ColorRect
+var enemy_hp_mat: ShaderMaterial
+var enemy_hp_fill: ColorRect
 var intent: Label
 var energy_segs: Array = []
 var slot_buttons: Array = []
@@ -236,12 +241,11 @@ func _story_card() -> Control:
 	card_name = _single_line("", 22)
 	card_name.size_flags_horizontal = Control.SIZE_SHRINK_END
 	name_row.add_child(card_name)
-	var life := _bar()
-	enemy_fill = life[1]
-	enemy_fill.color = Palette.MARKER
-	life[0].size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	life[0].custom_minimum_size = Vector2(180, 16)
-	name_row.add_child(life[0])
+	var life := _hp_bar()
+	enemy_hp_mat = life.get_meta("hp_mat")
+	enemy_hp_fill = life.get_meta("hp_fill")
+	life.custom_minimum_size = Vector2(160, 28)
+	name_row.add_child(life)
 	enemy_name = _single_line("0/0", 22)
 	enemy_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	name_row.add_child(enemy_name)
@@ -360,10 +364,7 @@ func _hero_row() -> Control:
 	hero_label = _line("вы", 22, display)
 	hero_label.custom_minimum_size = Vector2(64, 0)
 	row.add_child(hero_label)
-	var bar := _bar()
-	hero_fill = bar[1]
-	hero_fill.color = Palette.MARKER
-	row.add_child(bar[0])
+	row.add_child(_hp_bar())
 	shield_label = _line("щит 0", 20, body)
 	shield_label.custom_minimum_size = Vector2(90, 0)
 	row.add_child(shield_label)
@@ -960,7 +961,7 @@ func refresh() -> void:
 	if int(fight.minion_hp) > 0:
 		extra = " +%d" % int(fight.minion_hp)
 	enemy_name.text = "%d/%d%s" % [int(fight.enemy["hp"]), enemy_max, extra]
-	_set_fill(enemy_fill, float(int(fight.enemy["hp"])) / float(enemy_max))
+	_set_fill(float(int(fight.enemy["hp"])) / float(enemy_max))
 	intent.text = str(fight.enemy.get("intent", ""))
 	_paint_energy(int(fight.energy))
 	footer.text = Game.battle_reward_text()
@@ -1710,36 +1711,65 @@ func _cell_style(hot: bool, cursed: bool) -> StyleBoxTexture:
 	return preload("res://scripts/chalk_style.gd").cell(hot, cursed)
 
 
-func _bar() -> Array:
-	var bg := Panel.new()
-	bg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bg.custom_minimum_size = Vector2(0, 26)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("1a1210")
-	style.set_border_width_all(2)
-	style.border_color = Palette.RUST
-	style.set_corner_radius_all(3)
-	bg.add_theme_stylebox_override("panel", style)
+func _hp_bar() -> Control:
+	var bar := Control.new()
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar.custom_minimum_size = Vector2(120, 28)
+	bar.clip_contents = true
+	var empty := NinePatchRect.new()
+	empty.set_anchors_preset(Control.PRESET_FULL_RECT)
+	empty.offset_left = 4
+	empty.offset_top = 4
+	empty.offset_right = -4
+	empty.offset_bottom = -4
+	empty.texture = HP_EMPTY
+	empty.axis_stretch_horizontal = NinePatchRect.AXIS_STRETCH_MODE_TILE
+	empty.axis_stretch_vertical = NinePatchRect.AXIS_STRETCH_MODE_STRETCH
+	empty.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(empty)
 	var fill := ColorRect.new()
-	fill.anchor_left = 0.0
-	fill.anchor_right = 0.0
-	fill.anchor_top = 0.0
-	fill.anchor_bottom = 1.0
+	fill.set_anchors_preset(Control.PRESET_FULL_RECT)
 	fill.offset_left = 4
 	fill.offset_top = 4
+	fill.offset_right = -4
 	fill.offset_bottom = -4
-	fill.offset_right = 4
 	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bg.add_child(fill)
-	return [bg, fill]
+	fill.color = Color.WHITE
+	var mat := ShaderMaterial.new()
+	mat.shader = HP_FILL_SHADER
+	mat.set_shader_parameter("fill_tex", HP_FILL)
+	mat.set_shader_parameter("edge_mask", HP_EDGE_MASK)
+	mat.set_shader_parameter("mask_px", 28.0)
+	mat.set_shader_parameter("mask_edge", 8.0 / 28.0)
+	mat.set_shader_parameter("ratio", 1.0)
+	mat.set_shader_parameter("bar_px", 180.0)
+	fill.material = mat
+	fill.resized.connect(func() -> void:
+		mat.set_shader_parameter("bar_px", maxf(fill.size.x, 1.0))
+	)
+	bar.add_child(fill)
+	var frame := NinePatchRect.new()
+	frame.set_anchors_preset(Control.PRESET_FULL_RECT)
+	frame.texture = HP_FRAME
+	frame.patch_margin_left = 16
+	frame.patch_margin_top = 16
+	frame.patch_margin_right = 16
+	frame.patch_margin_bottom = 16
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(frame)
+	bar.set_meta("hp_mat", mat)
+	bar.set_meta("hp_fill", fill)
+	return bar
 
 
-func _set_fill(fill: ColorRect, ratio: float) -> void:
-	var clamped := clampf(ratio, 0.0, 1.0)
-	fill.anchor_left = 0.0
-	fill.anchor_right = clamped
-	fill.offset_left = 4.0
-	fill.offset_right = -4.0 if clamped > 0.04 else 0.0
+func _set_fill(ratio: float) -> void:
+	if enemy_hp_mat == null:
+		return
+	enemy_hp_mat.set_shader_parameter("ratio", clampf(ratio, 0.0, 1.0))
+	if enemy_hp_fill != null:
+		enemy_hp_mat.set_shader_parameter("bar_px", maxf(enemy_hp_fill.size.x, 1.0))
 
 
 func _figure_mat() -> ShaderMaterial:
@@ -1996,7 +2026,7 @@ func _poke_counters() -> void:
 		if int(fight.minion_hp) > 0:
 			extra = " +%d" % int(fight.minion_hp)
 		enemy_name.text = "%d/%d%s" % [int(fight.enemy["hp"]), enemy_max, extra]
-		_set_fill(enemy_fill, float(int(fight.enemy["hp"])) / float(enemy_max))
+		_set_fill(float(int(fight.enemy["hp"])) / float(enemy_max))
 	if weapon_label != null:
 		var weapon_name := str(fight.weapon_title())
 		var lure := int(fight.lure)
@@ -2010,7 +2040,7 @@ func _process(_delta: float) -> void:
 	if not is_visible_in_tree() or Game.battle == null:
 		return
 	var enemy_max := maxi(1, int(Game.battle.enemy.get("max_hp", 1)))
-	_set_fill(enemy_fill, float(int(Game.battle.enemy["hp"])) / float(enemy_max))
+	_set_fill(float(int(Game.battle.enemy["hp"])) / float(enemy_max))
 	if OS.is_debug_build() and OS.has_feature("web"):
 		_publish_debug()
 
