@@ -36,6 +36,8 @@ var tutorial_layer: Control
 var tutorial_image: TextureRect
 var tutorial_follow: Callable
 var offer_layer: Control
+var start_layer: Control
+var start_box: VBoxContainer
 var offer_card: PanelContainer
 var offer_icon: TextureRect
 var offer_title: Label
@@ -275,6 +277,9 @@ func _enter_story() -> void:
 	if not Game.tutorial_story:
 		_show_tutorial("story", _enter_story)
 		return
+	if not Game.start_picked:
+		_show_start_pick()
+		return
 	if not Game.loadout_done and not Game.unlocked.is_empty():
 		_show_loadout()
 		return
@@ -435,6 +440,36 @@ func _build_overlays() -> void:
 		offer_swaps.append(swap)
 		offer_box.add_child(swap)
 	add_child(offer_layer)
+	start_layer = Control.new()
+	start_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	start_layer.mouse_filter = Control.MOUSE_FILTER_STOP
+	start_layer.visible = false
+	var start_dim := ColorRect.new()
+	start_dim.color = Color(0, 0, 0, 0.72)
+	start_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	start_dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	start_layer.add_child(start_dim)
+	var start_center := CenterContainer.new()
+	start_center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	start_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	start_layer.add_child(start_center)
+	var start_card := PanelContainer.new()
+	start_card.custom_minimum_size = Vector2(320, 0)
+	var start_plate := StyleBoxFlat.new()
+	start_plate.bg_color = Color("171513")
+	start_plate.border_color = Color("8f3b32")
+	start_plate.set_border_width_all(3)
+	start_plate.set_corner_radius_all(16)
+	start_plate.content_margin_left = 16
+	start_plate.content_margin_right = 16
+	start_plate.content_margin_top = 16
+	start_plate.content_margin_bottom = 16
+	start_card.add_theme_stylebox_override("panel", start_plate)
+	start_center.add_child(start_card)
+	start_box = VBoxContainer.new()
+	start_box.add_theme_constant_override("separation", 8)
+	start_card.add_child(start_box)
+	add_child(start_layer)
 	loadout_layer = _overlay_panel()
 	loadout_layer.add_child(_label("", 28, INK, display, HORIZONTAL_ALIGNMENT_CENTER))
 	loadout_box = VBoxContainer.new()
@@ -492,6 +527,45 @@ func _close_tutorial() -> void:
 	tutorial_follow = Callable()
 	if follow.is_valid():
 		follow.call()
+
+
+func _show_start_pick() -> void:
+	if start_box == null or Game.start_offers.is_empty():
+		Game.start_picked = true
+		_show_day()
+		return
+	for child in start_box.get_children():
+		child.queue_free()
+	var title := _label(Game.L("start_pick"), 28, INK, display, HORIZONTAL_ALIGNMENT_CENTER)
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	start_box.add_child(title)
+	var hint := _label(Game.L("start_pick_hint"), 18, MUTED, body, HORIZONTAL_ALIGNMENT_CENTER)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	start_box.add_child(hint)
+	for i in Game.start_offers.size():
+		var gear_id := str(Game.start_offers[i])
+		var index := i
+		var button := _button(Game.gear_text(gear_id, "name"), true, 72)
+		button.add_theme_font_size_override("font_size", 26)
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.expand_icon = true
+		button.add_theme_constant_override("icon_max_width", 40)
+		var icon_path := str(Game.gear_by_id(gear_id).get("icon", ""))
+		if icon_path != "" and ResourceLoader.exists(icon_path):
+			button.icon = load(icon_path)
+		button.pressed.connect(func() -> void:
+			if Game.start_picked:
+				return
+			Game.pick_start(index)
+			start_layer.visible = false
+			_enter_story()
+		)
+		start_box.add_child(button)
+		var blurb := _label(Game.gear_text(gear_id, "blurb"), 18, MUTED, body, HORIZONTAL_ALIGNMENT_CENTER)
+		blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		start_box.add_child(blurb)
+	start_layer.visible = true
+	move_child(start_layer, get_child_count() - 1)
 
 
 func _show_loadout() -> void:
@@ -1262,6 +1336,9 @@ func _on_same_seed() -> void:
 	Sfx.note_input()
 	Sfx.play("ui/tap", -6.0)
 	Game.start_run(Game.seed_value)
+	if not Game.start_picked:
+		_show_start_pick()
+		return
 	_show_day()
 
 
