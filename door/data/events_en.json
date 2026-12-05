@@ -555,14 +555,18 @@
   "a_label": "Nod to it",
   "a_text": "The pigeon nods back. Either it was trained, or the two of you already keep house.",
   "b_label": "Shoo it with a towel",
-  "b_text": "It flies off low and offended. A minute later it is sitting in the same place, already without the thread. The thread is on your knee."
+  "b_text": "It flies off low and offended. A minute later it is sitting in the same place, already without the thread. The thread is on your knee.",
+  "b_lead": "You waved the towel. The pigeon took it personally, came back without the thread — the thread is on your knee, and the beak is aimed at the carpet.",
+  "b_blurb": "The pigeon came back without the thread and with a complaint about the carpet."
  },
  "pigeon_ultimatum": {
   "setup": "The same pigeon, or its lawyer, drops a rolled note by the tent. Inside, in pencil: \"Crumbs by evening. Otherwise the beak knows your carpet.\" The signature is illegible. The seal, made of droppings, is perfectly legible.",
   "a_label": "Pay with a crumb",
   "a_text": "The pigeon eats slowly, with a creditor's dignity. By evening the rope is quieter.",
   "b_label": "Write a refusal",
-  "b_text": "You write \"no\" on the back and return the roll. The pigeon reads it, as far as that is possible, and carries the petition off to an unknown office."
+  "b_text": "You write \"no\" on the back and return the roll. The pigeon reads it, as far as that is possible, and carries the petition off to an unknown office.",
+  "b_lead": "You wrote \"no\" and handed the note back. The pigeon read it, as far as a beak can, and decided your tent was the office.",
+  "b_blurb": "The pigeon esquire did not accept the refusal."
  },
  "drone_pass": {
   "setup": "A drone buzzes over the roofs with a blinker that still believes in delivery. It drops lower, looks into the tent with its camera, and flies off without apologizing.",
@@ -583,7 +587,9 @@
   "a_label": "Show a can of food",
   "a_text": "He shows his. An exchange of rates, no words. Today's rate is one to one, and both of you are unhappy.",
   "b_label": "Hide behind the tank",
-  "b_text": "The binoculars watch the tank for another minute. Then the man gets bored and takes the socks off the antenna."
+  "b_text": "The binoculars watch the tank for another minute. Then the man gets bored and takes the socks off the antenna.",
+  "b_lead": "You hid behind the tank. The binoculars watched the metal for another minute, and a rat came out from under it: it does not need an audience, it needs your tin.",
+  "b_blurb": "A rat came out from under the tank."
  },
  "rope_seen": {
   "setup": "A rope hangs between your building and the next. Clothespins on it, and one child's mitten. The rope sags as if it already held someone and remembered.",
@@ -695,14 +701,18 @@
   "a_label": "Spend the last coins",
   "a_text": "The machine thinks, buzzes, and pays out a tin with a sound like it is handing over its pension. Inside, it is sweet and warm. You do not argue.",
   "b_label": "Hit the slot",
-  "b_text": "The tin drops onto your boot and stays in one piece. The machine goes dark, offended on behalf of the institution."
+  "b_text": "The tin drops onto your boot and stays in one piece. The machine goes dark, offended on behalf of the institution.",
+  "b_lead": "You hit the slot. The can dropped on your boot, and a cockroach the size of the neck climbed out after it — the neck is clearly too small for him.",
+  "b_blurb": "A cockroach climbed out of the machine's slot."
  },
  "rope_cross": {
   "setup": "The rope creaks an invitation. On the far side someone has left a mug and a note: \"if you make it, the mug is not yours.\" The rain makes the knots more honest.",
   "a_label": "Crawl across",
   "a_text": "The middle sags until the courtyard is a cinema. You make it. You do not take the mug. You do bring a rusk someone dried on nothing but their word.",
   "b_label": "Stay",
-  "b_text": "You wave at the mug. The mug does not wave. By evening you are calmer for it."
+  "b_text": "You wave at the mug. The mug does not wave. By evening you are calmer for it.",
+  "a_lead": "You crawled the rope. On the far side the mug was not alone: a pigeon was sitting on it, and it clearly counts the rusk as its own.",
+  "a_blurb": "A pigeon is sitting on someone else's mug."
  },
  "rain_bucket": {
   "setup": "The rain is on its third day of not asking. The tank is already knee-deep, and someone's badge floats in it, with no name.",
@@ -730,14 +740,18 @@
   "a_label": "Fire into the gap",
   "a_text": "A bang, and the lid seats. The casing rolls off toward the pigeons, and they pretend the consumables are not theirs.",
   "b_label": "Heave the tank on",
-  "b_text": "The tank is heavier than the argument. The knocking stops. The water smells faintly of iron, and of a plumber's victory."
+  "b_text": "The tank is heavier than the argument. The knocking stops. The water smells faintly of iron, and of a plumber's victory.",
+  "a_lead": "You fired into the crack. The lid sat down, but the one who had been counting your rounds was already climbing up — and one round is not enough for him.",
+  "a_blurb": "From under the hatch comes the one who was counting your rounds."
  },
  "tank_rounds": {
   "setup": "Under the water tank, a crate that once held cable. Inside it is not cable. It is rounds, in a sock. The sock has been washed. Someone prepared with manners.",
   "a_label": "Take the sock",
   "a_text": "The rounds are dry. You leave the sock. Even on a roof, there are limits.",
   "b_label": "Close the crate",
-  "b_text": "Let it lie. Water has a poor enough name already. It did not need an arsenal on top of that."
+  "b_text": "Let it lie. Water has a poor enough name already. It did not need an arsenal on top of that.",
+  "a_lead": "You opened the crate under the tank. The rounds were in a sock, and in the sock, besides the rounds, lived a rat with polite manners and very bad plans.",
+  "a_blurb": "A rat was living in the sock with the rounds."
  },
  "sigma_roof": {
   "setup": "That same hood turns up on your roof. He says he moved higher because a sigma needs the view. He eats alone. He offers you a seat no closer than two metres: brand distance.",
@@ -758,7 +772,9 @@
   "a_label": "Sing along off the beat",
   "a_text": "What comes out is cringe of such density that even the drone climbs. Mitya says: \"based\". You do not ask which kind.",
   "b_label": "Switch off the speaker",
-  "b_text": "The word cuts off. The silence after it is far too adult."
+  "b_text": "The word cuts off. The silence after it is far too adult.",
+  "b_lead": "You switched the speaker off. The word broke, and a cockroach fell out of the grille — it seems to have been the one shouting it.",
+  "b_blurb": "A cockroach fell out of the speaker."
  },
  "base_sprat": {
   "setup": "Kolya shouts from the other roof that sprats are base. You ask whether he means a military base or a base for living. He thinks, and answers: fish. The argument is closed.",
@@ -821,7 +837,9 @@
   "a_label": "Shout that the shift is over",
   "a_text": "The echo brings your words back kinder than you said them. Gratitude from below. You sit for a long time after.",
   "b_label": "Close the hatch with the carpet",
-  "b_text": "The voice becomes furniture. It is not a decision. It is soundproofing."
+  "b_text": "The voice becomes furniture. It is not a decision. It is soundproofing.",
+  "a_lead": "You shouted that the shift was over. The echo brought it back kinder, and someone for whom the shift never ends was already coming up the stairs.",
+  "a_blurb": "Up the stairs comes the one whose shift never ends."
  },
  "test_bars": {
   "setup": "In the flat one floor down, the television is still showing colour bars and a tone. The screen shines into a puddle. Someone once waited for a film to start after the bars.",
@@ -849,7 +867,9 @@
   "a_label": "Shoot it down",
   "a_text": "The drone sneezes a spark and drops the bag into your carpet. Inside, rusks and a stranger's bill. The rusks are yours by right of gravity.",
   "b_label": "Do not spend the round",
-  "b_text": "The drone flies off. The rusks fly off with it. You are left with your principles and the hunger."
+  "b_text": "The drone flies off. The rusks fly off with it. You are left with your principles and the hunger.",
+  "a_lead": "You shot the drone down. The parcel hit the carpet, and a dog came running at the spark from below. Rusks interest it more than a receipt.",
+  "a_blurb": "A dog came running at the drone's spark."
  },
  "road_first": {
   "setup": "The asphalt starts at once. The cart creaks, the stairwell stays behind you, and this is not \"the first day of the road\". It is the first kilometre.",
@@ -877,7 +897,9 @@
   "a_label": "Search the boot",
   "a_text": "A first-aid kit, a pump, and one tin. The pump is not for eating. The tin is.",
   "b_label": "Do not get into a stranger's car",
-  "b_text": "The car remains a monument to a traffic jam. You go on by foot, and that is the more honest way."
+  "b_text": "The car remains a monument to a traffic jam. You go on by foot, and that is the more honest way.",
+  "a_lead": "You went into the trunk. A first-aid kit, a pump, a tin — and a rat that had already put the tin in its own name.",
+  "a_blurb": "In the trunk, the tin was already taken by a rat."
  },
  "car_radio": {
   "setup": "In another car the keys are in the ignition, and the stereo screams on its own, as if it has caught the line again: a screech, a pause, someone's digit. On the seat, a cassette and the pencil that used to rewind it.",
@@ -891,7 +913,9 @@
   "a_label": "Take the rounds",
   "a_text": "You leave the instructions. You wind the tape off the lid: it will be useful yet. The wipers already know their work better than the city does.",
   "b_label": "Shut the glovebox",
-  "b_text": "Let it lie. Someone has already made off with the car's peace."
+  "b_text": "Let it lie. Someone has already made off with the car's peace.",
+  "a_lead": "You opened the glovebox. The rounds were in the instructions, the tape is yours now, and under the wrapper a rat also wanted a lift.",
+  "a_blurb": "A rat was sitting under the wrapper in the glovebox."
  },
  "commute_nine": {
   "setup": "At ten to nine, that same jacket is walking the highway, already without the jacket. He stops at a bus stop that is not there and looks at his wrist. At 09:00 he steps on, very punctual for a man who has nowhere to be late to.",
@@ -926,7 +950,9 @@
   "a_label": "Follow the arrow",
   "a_text": "The arrow is wrong by half a kilometre and still brings you to a fence. The fence smells of green tops.",
   "b_label": "Cut through the garages",
-  "b_text": "The garages are empty and they boom. In one of them, a carpet on the wall. You do not linger, but you bow to the habit."
+  "b_text": "The garages are empty and they boom. In one of them, a carpet on the wall. You do not linger, but you bow to the habit.",
+  "b_lead": "You cut through the garages. In an empty bay a carpet hung on the wall, and from under it came a tenant for whom the bay is still a flat.",
+  "b_blurb": "A tenant came out from under the garage carpet."
  },
  "seedlings": {
   "setup": "A greenhouse with no roof holds its seedlings all the same. The tomatoes are small, mean, and alive. They look at you as if you were the one late to water them, and not the end of the city. A handwritten sign beside them: \"do not eat without asking, they keep count.\"",
@@ -1017,7 +1043,9 @@
   "a_label": "Chew a handful",
   "a_text": "Sweet, dusty, and you go on living. The pole has no objection.",
   "b_label": "Leave them for the birds",
-  "b_text": "The birds already left them for you. The gesture is handsome, and hungry."
+  "b_text": "The birds already left them for you. The gesture is handsome, and hungry.",
+  "a_lead": "You chewed a handful by the pole. The berries were sweet, and the pigeon that dried them in that other life was not sharing.",
+  "a_blurb": "The pigeon would not give up the dried berries."
  },
  "road_quiet": {
   "setup": "A bus stop in the ditch. The highway isn't running. The crickets are working a shift nobody cancelled.",
@@ -1031,7 +1059,9 @@
   "a_label": "Fire into the air",
   "a_text": "The air takes the bullet. The two take the hint and dissolve between the garages. The echo keeps guard for one more minute.",
   "b_label": "Hand over the rusk now",
-  "b_text": "The rusk suits them better than geography. They even say 'night.' Night doesn't step in. The teeth don't either."
+  "b_text": "The rusk suits them better than geography. They even say 'night.' Night doesn't step in. The teeth don't either.",
+  "a_lead": "You fired into the air. Two of them took the hint. The third, from behind the garage, did not: he does not need a flashlight, he needs you.",
+  "a_blurb": "A third one came out from behind the garage. He does not take hints."
  },
  "dendy_blow": {
   "setup": "On the back seat, a gray box with a slot for a cartridge. The cartridge is dusty. Out of old memory you blow into it, and the dust goes up like gold. The screen, of course, does not light. The hand remembers.",
@@ -1094,7 +1124,9 @@
   "a_label": "Wait for the green",
   "a_text": "Green comes. You cross the emptiness by the rules. It is funny, and somehow it keeps your back straight.",
   "b_label": "Cross on red",
-  "b_text": "Red doesn't fine you. It is awkward anyway, as if a camera is somewhere and disappointed."
+  "b_text": "Red doesn't fine you. It is awkward anyway, as if a camera is somewhere and disappointed.",
+  "b_lead": "You crossed on red. There was no fine, but a dog stepped off the empty road — green has not lit for it in a very long time.",
+  "b_blurb": "A dog stepped out on the red. It is not waiting for green."
  },
  "mom_note": {
   "setup": "On the pole, a note in a plastic sleeve: 'Mom, I'm at the dacha. Don't knock, there's no door there.' The handwriting is careful. The sleeve has fogged.",
@@ -1108,14 +1140,18 @@
   "a_label": "Sit across from it for a minute",
   "a_text": "The bars are even. Your thoughts even out too, as far as your legs allow.",
   "b_label": "Switch the generator off",
-  "b_text": "The quiet is worth gasoline you didn't spend. The screen goes dark with dignity."
+  "b_text": "The quiet is worth gasoline you didn't spend. The screen goes dark with dignity.",
+  "b_lead": "You switched the generator off. The bars died with dignity, and a cockroach climbed out of the coughing tank. Petrol had been its home.",
+  "b_blurb": "A cockroach climbed out of the generator."
  },
  "pigeon_follow": {
   "setup": "A pigeon with electrical tape on its leg sits on the cart like a ticket inspector. It rode with you from the roof and now looks toward the greenhouses, as if the ultimatum has been updated: crumbs or beet tops.",
   "a_label": "Pay the extra in crumb",
   "a_text": "The inspector eats and flaps up onto the co-op fence. You may consider yourselves escorted.",
   "b_label": "Drive it off for good",
-  "b_text": "It flies off low over the highway. Without it there is more room, and you are dumber."
+  "b_text": "It flies off low over the highway. Without it there is more room, and you are dumber.",
+  "b_lead": "You shooed the inspector off the cart. It flew low over the highway and came back beak first: the crumbs are gone, the greens are not.",
+  "b_blurb": "The pigeon inspector came back beak first."
  },
  "drone_road": {
   "setup": "The drone finds you on the road as well. Nothing in the claws, curiosity in the camera. It flies alongside like a very clingy road companion with no backpack.",
@@ -1143,7 +1179,9 @@
   "a_label": "Wait it out under the bridge",
   "a_text": "From below it smells of river and rust. The crowd passes on a schedule it doesn't have.",
   "b_label": "Walk in the crowd",
-  "b_text": "Shoulder to shoulder to the middle of the bridge. Then someone's hand grabs wrong. You barely reach the railing, and the railing is wet."
+  "b_text": "Shoulder to shoulder to the middle of the bridge. Then someone's hand grabs wrong. You barely reach the railing, and the railing is wet.",
+  "b_lead": "You walked in the crowd. Until the middle of the bridge a shoulder was just a shoulder, and then a hand took hold wrong — and its owner has not looked aside in a long time.",
+  "b_blurb": "Someone who does not look aside followed you off the bridge."
  },
  "camp_rules": {
   "setup": "Three rules on the plywood by the gate. The third is in someone else's handwriting. You can add your own: no need to knock, there is no door.",
@@ -1185,7 +1223,9 @@
   "a_label": "Scoop some with a mug",
   "a_text": "The water is cloudy. The bread is real. Supper with no address.",
   "b_label": "Yield the gutter",
-  "b_text": "The pigeon eats with an owner's face. You are left the rain, as a view from the window."
+  "b_text": "The pigeon eats with an owner's face. You are left the rain, as a view from the window.",
+  "a_lead": "You scooped the gutter with a mug. The bread in the water was real, and so was the rat guarding it.",
+  "a_blurb": "A rat was guarding the bread in the gutter."
  },
  "antenna_tin": {
   "setup": "At the foot of the antenna stands a can with no label. Someone left it as a pledge, and the pledge is overdue on every calendar except hunger.",
@@ -1199,13 +1239,17 @@
   "a_label": "Take the gingerbread",
   "a_text": "Sweet, hard, yours. The kiosk doesn't care anymore.",
   "b_label": "Don't loot the kiosk",
-  "b_text": "You bow to the closed shutter. The gesture is cheap, and somehow filling for the conscience."
+  "b_text": "You bow to the closed shutter. The gesture is cheap, and somehow filling for the conscience.",
+  "a_lead": "You took the gingerbread off the kiosk. It was hard, sweet, and occupied: a cockroach underneath had decided the price tag was his.",
+  "a_blurb": "A cockroach was sitting under the gingerbread."
  },
  "garden_weed": {
   "setup": "By the fence, a weed with a thick root. The dacha people used to dry that kind for soup, back when soup was still a principle and not a memory.",
   "a_label": "Pull it into the cart",
   "a_text": "The root is bitter. Bitterness is more honest than an empty jar.",
   "b_label": "Leave it to the bed",
-  "b_text": "The weed lives on. So do you, for now."
+  "b_text": "The weed lives on. So do you, for now.",
+  "a_lead": "You pulled the root into the cart. The root is bitter, and the rat that lived in it is bitter at you too.",
+  "a_blurb": "A rat was living in the root."
  }
 }
