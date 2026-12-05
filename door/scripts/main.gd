@@ -1713,6 +1713,9 @@ func _maybe_debug_fight() -> bool:
 	if href.find("story=1") >= 0:
 		_debug_story()
 		return true
+	if href.find("pick=1") >= 0:
+		_debug_start_pick()
+		return true
 	if href.find("fight=1") < 0 and href.find("slots=") < 0:
 		return false
 	_debug_fight()
@@ -1809,6 +1812,18 @@ func _debug_loadout() -> void:
 	Game._save_meta()
 	_apply_chrome()
 	_show_loadout()
+
+
+func _debug_start_pick() -> void:
+	Game.tutorial_story = true
+	Game.tutorial_match3 = true
+	Game.start_run(7)
+	Game.lang = "ru"
+	Game._apply_lang_meta()
+	Game.tutorial_story = true
+	Game.loadout_done = true
+	_apply_chrome()
+	_show_start_pick()
 
 
 func _debug_story() -> void:
