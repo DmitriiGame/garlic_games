@@ -132,7 +132,7 @@
   "a_text": "Barbos lays his head on your sneaker and gives back the slipper that was yours anyway. The place is at once more cramped, and warmer.",
   "b_label": "Drive him off",
   "b_text": "A collar stays on the landing, tagged \"don't open for the even ones.\"",
-  "a_lead": "You let Barbos in, but a cockroach ran in through the open door.",
+  "a_lead": "You let Barbos in. He entered with dignity, and right behind him a cockroach the size of a slipper burst into the flat — and it is clearly not afraid of the slipper.",
   "a_blurb": "A cockroach ran in through the open door."
  },
  "dog_warns": {
@@ -176,7 +176,7 @@
   "a_text": "The flashlight takes you down twelve steps.",
   "b_label": "Board up the hatch",
   "b_text": "You spend a board from the overhead cupboard and two nails. The silence becomes official, like a notice from the housing office.",
-  "a_lead": "A rat is already on the tinned meat. It is not giving it up.",
+  "a_lead": "You went down with the flashlight. A rat was already on the Glavprodukt tin: the spoon was ringing for her, not for you, and she is not giving the tin up.",
   "a_blurb": "A rat is sitting on the stew in the basement."
  },
  "basement_smell": {
@@ -192,9 +192,9 @@
   "a_text": "Static, then a cheerful voice: \"north warehouse, doors open, ask for Kolya.\" Too cheerful for a frequency that usually carries only snow.",
   "b_label": "Take it apart",
   "b_text": "Wires, a speaker, and zero news. Sometimes that is a luxury. Sometimes you just broke the last rumor in the building.",
-  "a_lead": "While you were pulling out the radio, a rat climbed out of the cupboard under the sink.",
+  "a_lead": "You switched the radio on. While the dial looked for Kolya, a rat climbed out of the cupboard under the sink and decided the news was her.",
   "a_blurb": "A rat climbed out of the cupboard under the sink.",
-  "b_lead": "While you were pulling out the radio, a rat climbed out of the cupboard under the sink.",
+  "b_lead": "You took the radio apart. There were more wires than news, and a rat climbed out of the cupboard under the sink. The speaker had been her roof.",
   "b_blurb": "A rat climbed out of the cupboard under the sink."
  },
  "radio_name": {
@@ -217,7 +217,7 @@
   "a_text": "The board from the wardrobe is crooked, but the night becomes square and yours. The finger behind the glass takes offense and wipes the signature off.",
   "b_label": "Watch",
   "b_text": "Until morning a silhouette in slippers stands behind the glass and, honestly, asks for nothing. Size-43 slippers. Semyonych did not wear those outside.",
-  "b_lead": "The glass gave way. A pigeon bursts into the kitchen.",
+  "b_lead": "You kept watching. The glass could not hold someone else's signature, and a pigeon flew into the kitchen — it left the slippers outside and brought the beak.",
   "b_blurb": "A pigeon bursts into the kitchen."
  },
  "window_fingers": {
@@ -233,7 +233,7 @@
   "a_text": "The boy eats a cracker with both hands and sets his sneakers straight, toes to the door. His eyes are adult. A bad compliment at ten.",
   "b_label": "Don't open",
   "b_text": "The voice sits on the mat until dawn and counts your steps across the kitchen. Then the mat is empty, and the sneakers are still there. Size 35.",
-  "a_lead": "A rat runs in with the wet sneakers.",
+  "a_lead": "You opened the door for Mitya. A rat ran in with the wet sneakers, and it dries socks faster than a ten-year-old.",
   "a_blurb": "A rat ran in with Mitya."
  },
  "kid_fever": {
@@ -256,7 +256,7 @@
   "a_text": "Seven years of bad luck is a funny price in a year like this. A shard falls into the sink and whispers a number you didn't ask for.",
   "b_label": "Watch to the end",
   "b_text": "He whispers: \"you'll slip on the day the knock is even.\" The number is too round for a bathroom.",
-  "a_lead": "As the mirror spills into the sink, a rat jumps out from behind the cabinet.",
+  "a_lead": "You broke the mirror. A shard whispered a number into the sink, and a rat jumped out from behind the cabinet — it is ready to serve those seven years of bad luck at once.",
   "a_blurb": "A rat jumped out from behind the cabinet."
  },
  "mirror_day": {
@@ -272,7 +272,7 @@
   "a_text": "The can is warm, the lid whole. Zina pushes a schedule of \"services\" at you and whispers: \"we'll write the debt in chalk. Our chalk is honest.\"",
   "b_label": "Send the choir off",
   "b_text": "The singing stops politely. Politeness has teeth today, but it goes downstairs, humming someone else's surname.",
-  "a_lead": "Behind Zina, a choir member in a robe is no longer singing. He follows the tin in.",
+  "a_lead": "You took the stew. The tin was warm, and the choir member in the robe behind Zina was no longer singing: he followed it in, and his verse has teeth.",
   "a_blurb": "A choir member came in with the stew."
  },
  "cult_due": {
@@ -288,7 +288,7 @@
   "a_text": "He nods like a man who is paid in nods, and writes you into a notebook. Noon sounds official. The notebook does not.",
   "b_label": "Don't let him in",
   "b_text": "The uniform leaves. The posture stays military even on the broken step. Kolya throws it over his shoulder: \"noon will wait. It is stubborn.\"",
-  "a_lead": "Kolya's work mutt is on the landing. It does not look alive anymore.",
+  "a_lead": "You believed Kolya. Noon went into the notebook, and his work mutt was already on the landing — it does not sit like a living dog, and it is not waiting for the evacuation.",
   "a_blurb": "Kolya's mutt on the landing is no longer alive."
  },
  "evac_lie": {
@@ -304,9 +304,9 @@
   "a_text": "You circle the 27 on the calendar on the fridge. Future you rarely writes for nothing.",
   "b_label": "Burn it on the stove",
   "b_text": "The ash smells of you. The calendar pretends the numbers have nothing to do with it. The number still shows: the magnet did not burn.",
-  "a_lead": "A cockroach crawled in under the door with the letter.",
+  "a_lead": "You believed the letter. You circled the twenty-seventh, and a cockroach crawled in under the door with the page — it had already opened that date.",
   "a_blurb": "A cockroach crawled in under the door with the letter.",
-  "b_lead": "A cockroach crawled in under the door with the letter.",
+  "b_lead": "You burned the letter on the stove. The ash smelled of you, the magnet did not burn, and a cockroach came out from under the door as if it had not been invited into the ash, and came anyway.",
   "b_blurb": "A cockroach crawled in under the door with the letter."
  },
  "day27": {
@@ -315,7 +315,7 @@
   "a_text": "The day goes by, angry and powerless. Future you was right. A rarity worth a second letter.",
   "b_label": "Open to spite yourself",
   "b_text": "Sometimes an argument with yourself ends in a draw. Sometimes it ends in you.",
-  "b_lead": "A mutt is scratching behind the door. The mutt has not been alive for a long time.",
+  "b_lead": "You opened it to spite yourself. A mutt was scratching behind the door, and it has not scratched like a living dog in a long time — it settles arguments with the calendar using its teeth.",
   "b_blurb": "What scratches behind the door is a mutt that is no longer alive."
  },
  "cat_food": {
@@ -338,7 +338,7 @@
   "a_text": "Dust kisses your cheek. The crowd passes like very bad weather and drops someone's intercom key by the entrance.",
   "b_label": "Look through the crack",
   "b_text": "You count to forty and quit. The faces repeat. Or you are the one repeating. On the forty-first: size-43 slippers.",
-  "b_lead": "One of the crowd notices the crack and comes up to the landing.",
+  "b_lead": "You watched through the crack. You counted to forty, and one of the crowd noticed the eye and came up to the landing — size forty-three slippers, and the walk is nobody's now.",
   "b_blurb": "One of the crowd came up to the landing."
  },
  "quiet": {
@@ -403,7 +403,7 @@
   "a_text": "The count breaks. The crowd shies toward the swings, like bad weather shown an umbrella. The stick stays by the door.",
   "b_label": "Lie down and don't breathe",
   "b_text": "Dust packs your mouth. The crowd passes, drops the stick and a stranger's intercom. You breathe only when the shuffling fades.",
-  "a_lead": "The crowd flinches, but one is already on the stairs. He is not afraid of shots.",
+  "a_lead": "You fired twice into the air. The crowd flinched toward the swings, but one was already on the stairs — he is not afraid of shots, and he did not drop the stick.",
   "a_blurb": "One stayed on the stairs: he is not afraid of shots."
  },
  "window_scare": {
@@ -447,9 +447,9 @@
   "a_text": "You take two cans and the rug. The landing smells of wet lime. The roof is closer than it looked from the couch.",
   "b_label": "Leave the extra",
   "b_text": "The extra stays with the apartment. You still pick one can up off a step. It was lying there as if it knew the schedule.",
-  "a_lead": "The constable is on the landing. He does not stand like a living man anymore.",
+  "a_lead": "You grabbed the tins and went up. The constable was on the landing: he does not stand like a living man anymore, the shield is with him, and he seems to have accepted the floor's complaint.",
   "a_blurb": "The constable is on the landing. He does not stand like a living man anymore.",
-  "b_lead": "The constable is on the landing. He does not stand like a living man anymore.",
+  "b_lead": "You left the extra behind. You still picked one tin off the step, and the constable was on the landing — he does not need the extra, he needs you, and he no longer explains that like a living man.",
   "b_blurb": "The constable is on the landing. He does not stand like a living man anymore."
  },
  "courier_cod": {
