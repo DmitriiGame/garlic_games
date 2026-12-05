@@ -95,3 +95,5 @@
 Текст дней идёт Neucha, числа и заголовки — Unbounded (жирное начертание). Оба шрифта с кириллицей, OFL.
 
 Значки `art/ui/lightning.png` и `art/ui/door.png` нарисованы для этой игры.
+
+Сегменты полоски энергии `art/ui/energy/filled/seg_00.png`–`seg_05.png` и пустые `art/ui/energy/empty/seg_00.png`–`seg_05.png`, а также изношенная рамка кнопки удара `art/ui/energy/strike_ready.png` — своя процедурная графика этой игры. Чужих текстур в них нет. Цвет — бутылочный `#3B7F2C`.

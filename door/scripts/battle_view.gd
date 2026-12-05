@@ -4,6 +4,26 @@ extends Control
 ## на вебе свайп отпускается уже на другой клетке, и TextureButton.pressed не приходит.
 
 const Palette := preload("res://scripts/door_theme.gd")
+## Соседи не повторяются. Порядок фиксированный, чтобы сегменты не прыгали между кадрами.
+const ENERGY_ORDER: Array[int] = [0, 3, 5, 1, 4, 2, 0, 3, 5, 1]
+const ENERGY_FILLED: Array[Texture2D] = [
+	preload("res://art/ui/energy/filled/seg_00.png"),
+	preload("res://art/ui/energy/filled/seg_01.png"),
+	preload("res://art/ui/energy/filled/seg_02.png"),
+	preload("res://art/ui/energy/filled/seg_03.png"),
+	preload("res://art/ui/energy/filled/seg_04.png"),
+	preload("res://art/ui/energy/filled/seg_05.png"),
+]
+const ENERGY_EMPTY: Array[Texture2D] = [
+	preload("res://art/ui/energy/empty/seg_00.png"),
+	preload("res://art/ui/energy/empty/seg_01.png"),
+	preload("res://art/ui/energy/empty/seg_02.png"),
+	preload("res://art/ui/energy/empty/seg_03.png"),
+	preload("res://art/ui/energy/empty/seg_04.png"),
+	preload("res://art/ui/energy/empty/seg_05.png"),
+]
+const STRIKE_READY_FRAME := preload("res://art/ui/energy/strike_ready.png")
+const BOTTLE := Color("3b7f2c")
 
 signal finished(won: bool)
 signal help_requested
@@ -51,6 +71,7 @@ var strike_icon: TextureRect
 var strike_cost_label: Label
 var strike_badge: Label
 var strike_plate: StyleBoxFlat
+var strike_frame: NinePatchRect
 var brief_layer: Control
 var brief_title: Label
 var brief_sub: Label
@@ -515,7 +536,7 @@ func _refresh_slots() -> void:
 			effect.text = Game.L("low_energy")
 		button.disabled = not ready
 		button.modulate = Color.WHITE if ready else Color(0.55, 0.52, 0.5)
-		plate.border_color = Color("7dce57") if ready else Color("4a403c")
+		plate.border_color = BOTTLE if ready else Color("4a403c")
 		plate.bg_color = Color("2a2214") if ready else Color("1a1614")
 	if effect_row == null:
 		return
@@ -547,12 +568,18 @@ func _spell_row() -> Control:
 	var energy := HBoxContainer.new()
 	energy.add_theme_constant_override("separation", 4)
 	energy.add_child(_icon("res://art/ui/lightning.png"))
-	for _i in 10:
-		var seg := ColorRect.new()
+	for i in 10:
+		var seg := TextureRect.new()
 		seg.custom_minimum_size = Vector2(0, 22)
 		seg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		seg.color = Color("3a2422")
+		seg.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		seg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		seg.stretch_mode = TextureRect.STRETCH_SCALE
+		seg.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		seg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var which: int = ENERGY_ORDER[i]
+		seg.texture = ENERGY_EMPTY[which]
+		seg.set_meta("tex_i", which)
 		energy.add_child(seg)
 		energy_segs.append(seg)
 	energy_label = _single_line("0/10", 20)
@@ -702,10 +729,10 @@ func _strike_button() -> Button:
 		button.add_theme_stylebox_override(state, strike_plate)
 	strike_icon = TextureRect.new()
 	strike_icon.set_anchors_preset(Control.PRESET_FULL_RECT)
-	strike_icon.offset_left = 2
-	strike_icon.offset_top = 2
-	strike_icon.offset_right = -2
-	strike_icon.offset_bottom = -2
+	strike_icon.offset_left = 3
+	strike_icon.offset_top = 3
+	strike_icon.offset_right = -3
+	strike_icon.offset_bottom = -3
 	strike_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	strike_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	strike_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
@@ -720,11 +747,22 @@ func _strike_button() -> Button:
 	scrim.anchor_right = 1.0
 	scrim.anchor_top = 1.0
 	scrim.anchor_bottom = 1.0
-	scrim.offset_left = 2
-	scrim.offset_right = -2
-	scrim.offset_top = -30
-	scrim.offset_bottom = -2
+	scrim.offset_left = 3
+	scrim.offset_right = -3
+	scrim.offset_top = -32
+	scrim.offset_bottom = -3
 	button.add_child(scrim)
+	strike_frame = NinePatchRect.new()
+	strike_frame.set_anchors_preset(Control.PRESET_FULL_RECT)
+	strike_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	strike_frame.texture = STRIKE_READY_FRAME
+	strike_frame.patch_margin_left = 24
+	strike_frame.patch_margin_top = 24
+	strike_frame.patch_margin_right = 24
+	strike_frame.patch_margin_bottom = 24
+	strike_frame.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	strike_frame.visible = false
+	button.add_child(strike_frame)
 	var cost_pill := Panel.new()
 	cost_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cost_pill.anchor_left = 0.0
@@ -862,8 +900,11 @@ func _sync_strike_button() -> void:
 			amount = int(fight.strike_preview())
 		cost.text = Game.L("strike_cost") % amount
 	if strike_plate != null:
-		strike_plate.border_color = Color("7dce57") if ready else Color("4a403c")
+		strike_plate.border_color = Color("4a403c")
+		strike_plate.set_border_width_all(0 if ready else 2)
 		strike_plate.bg_color = Color("2a2214") if ready else Color("1a1614")
+	if strike_frame != null:
+		strike_frame.visible = ready
 	if strike_icon != null:
 		strike_icon.modulate = Color.WHITE if ready else Color(0.46, 0.42, 0.4)
 	if strike_badge != null:
@@ -883,6 +924,17 @@ func _sync_strike_button() -> void:
 	strike_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if str(fight.weapon) == "rifle" else CanvasItem.TEXTURE_FILTER_LINEAR
 	if ResourceLoader.exists(icon_path):
 		strike_icon.texture = load(icon_path)
+
+
+func _paint_energy(energy: int) -> void:
+	if energy_label != null:
+		energy_label.text = "%d/10" % energy
+	for i in energy_segs.size():
+		var seg: TextureRect = energy_segs[i]
+		var which := int(seg.get_meta("tex_i"))
+		var next: Texture2D = ENERGY_FILLED[which] if i < energy else ENERGY_EMPTY[which]
+		if seg.texture != next:
+			seg.texture = next
 
 
 func refresh() -> void:
@@ -910,11 +962,7 @@ func refresh() -> void:
 	enemy_name.text = "%d/%d%s" % [int(fight.enemy["hp"]), enemy_max, extra]
 	_set_fill(enemy_fill, float(int(fight.enemy["hp"])) / float(enemy_max))
 	intent.text = str(fight.enemy.get("intent", ""))
-	var energy := int(fight.energy)
-	energy_label.text = "%d/10" % energy
-	for i in energy_segs.size():
-		var seg: ColorRect = energy_segs[i]
-		seg.color = Color("7cc440") if i < energy else Color("3a2422")
+	_paint_energy(int(fight.energy))
 	footer.text = Game.battle_reward_text()
 	_refresh_slots()
 	if intent != null:
@@ -1941,11 +1989,7 @@ func _poke_counters() -> void:
 		var shield := int(fight.shield)
 		hero_label.text = "%d+%d" % [int(fight.hp), shield] if shield > 0 else "%d" % int(fight.hp)
 	if energy_label != null:
-		var energy := int(fight.energy)
-		energy_label.text = "%d/10" % energy
-		for i in energy_segs.size():
-			var seg: ColorRect = energy_segs[i]
-			seg.color = Color("7cc440") if i < energy else Color("3a2422")
+		_paint_energy(int(fight.energy))
 	if enemy_name != null and fight.enemy.has("hp"):
 		var enemy_max := maxi(1, int(fight.enemy.get("max_hp", 1)))
 		var extra := ""
