@@ -71,6 +71,8 @@ var unlocked: Array[String] = []
 var equipped: Array[String] = []
 var held_weapon: String = ""
 var offer_id: String = ""
+var start_offers: Array[String] = []
+var start_picked: bool = false
 var run_effects: Dictionary = {}
 var gear_catalog: Array = []
 var en_events: Dictionary = {}
@@ -175,6 +177,7 @@ func start_run(fixed_seed: int = -1) -> void:
 	offer_id = ""
 	battle_gate = false
 	loadout_done = false
+	_roll_start_offers()
 	_recompute_bonus()
 	awaiting_battle = false
 	battle = null
@@ -432,6 +435,10 @@ func _conclude(branch: Dictionary, event: Dictionary, event_id: String, which: S
 			unlock_gear("coffee")
 			offer_id = "coffee"
 		pending = _pick(event_id)
+	if not dead:
+		var found := str(branch.get("gear", ""))
+		if found != "" and grant_gear(found):
+			notes.append(gear_text(found, "name"))
 	var bad := dead
 	for key in deltas.keys():
 		if int(deltas[key]) < 0:
@@ -1094,6 +1101,8 @@ func load_checkpoint() -> bool:
 	for item in parsed.get("equipped", []):
 		equipped.append(str(item))
 	held_weapon = str(parsed.get("held_weapon", ""))
+	start_picked = true
+	start_offers.clear()
 	_recompute_bonus()
 	var pending_id := str(parsed.get("pending", ""))
 	span_turns = int(parsed.get("span_turns", 0))
@@ -1360,6 +1369,96 @@ func roll_chapter_reward(which: int) -> String:
 	return pool[rng.randi_range(0, pool.size() - 1)]
 
 
+## Кладёт находку в слот забега. Оружие — на кнопку удара, остальное — в три слота.
+## Возвращает true, если вещь уже на герое, а не ждёт замены.
+func grant_gear(id: String) -> bool:
+	if id == "" or gear_by_id(id).is_empty():
+		return false
+	unlock_gear(id)
+	if _is_weapon_gear(id):
+		held_weapon = id
+		_pack_artifacts()
+		_sync_strike()
+		return true
+	if equipped.has(id):
+		_pack_artifacts()
+		return true
+	if equipped.size() >= 3:
+		if offer_id == "":
+			offer_id = id
+		return false
+	equipped.append(id)
+	_pack_artifacts()
+	_sync_strike()
+	if id == "patch":
+		stats["health"] = mini(stat_max("health"), int(stats.get("health", 0)) + 8)
+	return true
+
+
+func _roll_start_offers() -> void:
+	start_offers.clear()
+	start_picked = false
+	var early: Array[String] = []
+	var rest: Array[String] = []
+	for item in gear_catalog:
+		if typeof(item) != TYPE_DICTIONARY:
+			continue
+		if str(item.get("kind", "")) == "weapon":
+			continue
+		var id := str(item.get("id", ""))
+		if id == "":
+			continue
+		if int(item.get("chapter", 99)) <= 1:
+			early.append(id)
+		else:
+			rest.append(id)
+	var pool: Array[String] = []
+	pool.append_array(early)
+	if pool.size() < 3:
+		pool.append_array(rest)
+	var roll := RandomNumberGenerator.new()
+	roll.seed = int(seed_value) ^ 0x5A17C0
+	for i in range(pool.size() - 1, 0, -1):
+		var j := roll.randi_range(0, i)
+		var swap := pool[i]
+		pool[i] = pool[j]
+		pool[j] = swap
+	for i in mini(3, pool.size()):
+		start_offers.append(pool[i])
+
+
+func pick_start(index: int) -> void:
+	if start_picked or index < 0 or index >= start_offers.size():
+		return
+	start_picked = true
+	grant_gear(start_offers[index])
+	start_offers.clear()
+	save_checkpoint()
+
+
+func slot_ids() -> Array[String]:
+	var out: Array[String] = []
+	for raw in equipped:
+		var id := str(raw)
+		if id == "" or _is_weapon_gear(id) or out.has(id):
+			continue
+		if gear_by_id(id).is_empty():
+			continue
+		out.append(id)
+	for raw in artifacts:
+		var id := str(raw)
+		if id == "" or _is_weapon_gear(id) or out.has(id):
+			continue
+		if gear_by_id(id).is_empty():
+			continue
+		out.append(id)
+		if out.size() >= 3:
+			break
+	if out.size() > 3:
+		out.resize(3)
+	return out
+
+
 func take_offer(replace_index: int) -> void:
 	var id := offer_id
 	if id == "":
@@ -1457,6 +1556,8 @@ const UI_RU := {
 	"loadout": "Что берём с собой", "loadout_hint": "Оружие — отдельно, на кнопку удара. Три слота — всё остальное.",
 	"weapon_row": "Оружие", "once_badge": "1 раз", "round_badge": "1 патрон", "low_energy": "мало",
 	"go": "В путь", "empty": "пусто", "passive": "пассив", "ready": "готов",
+	"start_pick": "Один артефакт на дорогу",
+	"start_pick_hint": "Выберите один из трёх. Остальные останутся на крыльце.",
 	"spent": "нет", "cd": "ход", "effects": "Эффекты", "swap": "Заменить",
 	"offer_full": "Все три слота заняты. Замените один.",
 	"poison": "яд", "weak": "слабость", "guard": "защита", "fury": "злость",
@@ -1505,6 +1606,8 @@ const UI_EN := {
 	"loadout": "What you carry", "loadout_hint": "The weapon sits on the strike button. Three slots are everything else.",
 	"weapon_row": "Weapon", "once_badge": "once", "round_badge": "1 round", "low_energy": "low",
 	"go": "Go", "empty": "empty", "passive": "passive", "ready": "ready",
+	"start_pick": "One artifact for the road",
+	"start_pick_hint": "Pick one of three. The other two stay on the step.",
 	"spent": "spent", "cd": "turn", "effects": "Effects", "swap": "Replace",
 	"offer_full": "All three slots are full. Replace one.",
 	"poison": "poison", "weak": "weak", "guard": "guard", "fury": "fury",

@@ -36,6 +36,8 @@ var tutorial_layer: Control
 var tutorial_image: TextureRect
 var tutorial_follow: Callable
 var offer_layer: Control
+var start_layer: Control
+var start_box: VBoxContainer
 var offer_card: PanelContainer
 var offer_icon: TextureRect
 var offer_title: Label
@@ -89,6 +91,10 @@ var stat_shown: Dictionary = {}
 var stat_tweens: Dictionary = {}
 var editor: Control
 var shot_mode: bool = false
+var screen_tween: Tween
+var transition_token := 0
+var input_locked := false
+var input_shield: Control
 
 
 func _ready() -> void:
@@ -124,6 +130,9 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_echo():
 		return
+	if input_locked:
+		if event is InputEventMouseButton or event is InputEventScreenTouch or event is InputEventKey:
+			return
 	if event is InputEventMouseButton and event.pressed and type_left > 0:
 		_skip_type()
 		return
@@ -196,6 +205,11 @@ func _build() -> void:
 	wash.color = Palette.MARKER
 	wash.modulate.a = 0.0
 	page_host.add_child(wash)
+	input_shield = Control.new()
+	input_shield.set_anchors_preset(Control.PRESET_FULL_RECT)
+	input_shield.mouse_filter = Control.MOUSE_FILTER_STOP
+	input_shield.visible = false
+	page_host.add_child(input_shield)
 	screens.editor = editor
 	for key in ["title", "day", "reveal", "chapter", "end", "battle", "intro"]:
 		screens[key].visible = false
@@ -262,6 +276,9 @@ func _show_intro() -> void:
 func _enter_story() -> void:
 	if not Game.tutorial_story:
 		_show_tutorial("story", _enter_story)
+		return
+	if not Game.start_picked:
+		_show_start_pick()
 		return
 	if not Game.loadout_done and not Game.unlocked.is_empty():
 		_show_loadout()
@@ -423,6 +440,36 @@ func _build_overlays() -> void:
 		offer_swaps.append(swap)
 		offer_box.add_child(swap)
 	add_child(offer_layer)
+	start_layer = Control.new()
+	start_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	start_layer.mouse_filter = Control.MOUSE_FILTER_STOP
+	start_layer.visible = false
+	var start_dim := ColorRect.new()
+	start_dim.color = Color(0, 0, 0, 0.72)
+	start_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	start_dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	start_layer.add_child(start_dim)
+	var start_center := CenterContainer.new()
+	start_center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	start_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	start_layer.add_child(start_center)
+	var start_card := PanelContainer.new()
+	start_card.custom_minimum_size = Vector2(320, 0)
+	var start_plate := StyleBoxFlat.new()
+	start_plate.bg_color = Color("171513")
+	start_plate.border_color = Color("8f3b32")
+	start_plate.set_border_width_all(3)
+	start_plate.set_corner_radius_all(16)
+	start_plate.content_margin_left = 16
+	start_plate.content_margin_right = 16
+	start_plate.content_margin_top = 16
+	start_plate.content_margin_bottom = 16
+	start_card.add_theme_stylebox_override("panel", start_plate)
+	start_center.add_child(start_card)
+	start_box = VBoxContainer.new()
+	start_box.add_theme_constant_override("separation", 8)
+	start_card.add_child(start_box)
+	add_child(start_layer)
 	loadout_layer = _overlay_panel()
 	loadout_layer.add_child(_label("", 28, INK, display, HORIZONTAL_ALIGNMENT_CENTER))
 	loadout_box = VBoxContainer.new()
@@ -480,6 +527,45 @@ func _close_tutorial() -> void:
 	tutorial_follow = Callable()
 	if follow.is_valid():
 		follow.call()
+
+
+func _show_start_pick() -> void:
+	if start_box == null or Game.start_offers.is_empty():
+		Game.start_picked = true
+		_show_day()
+		return
+	for child in start_box.get_children():
+		child.queue_free()
+	var title := _label(Game.L("start_pick"), 28, INK, display, HORIZONTAL_ALIGNMENT_CENTER)
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	start_box.add_child(title)
+	var hint := _label(Game.L("start_pick_hint"), 18, MUTED, body, HORIZONTAL_ALIGNMENT_CENTER)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	start_box.add_child(hint)
+	for i in Game.start_offers.size():
+		var gear_id := str(Game.start_offers[i])
+		var index := i
+		var button := _button(Game.gear_text(gear_id, "name"), true, 72)
+		button.add_theme_font_size_override("font_size", 26)
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.expand_icon = true
+		button.add_theme_constant_override("icon_max_width", 40)
+		var icon_path := str(Game.gear_by_id(gear_id).get("icon", ""))
+		if icon_path != "" and ResourceLoader.exists(icon_path):
+			button.icon = load(icon_path)
+		button.pressed.connect(func() -> void:
+			if Game.start_picked:
+				return
+			Game.pick_start(index)
+			start_layer.visible = false
+			_enter_story()
+		)
+		start_box.add_child(button)
+		var blurb := _label(Game.gear_text(gear_id, "blurb"), 18, MUTED, body, HORIZONTAL_ALIGNMENT_CENTER)
+		blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		start_box.add_child(blurb)
+	start_layer.visible = true
+	move_child(start_layer, get_child_count() - 1)
 
 
 func _show_loadout() -> void:
@@ -929,6 +1015,8 @@ func _rich(size: int) -> RichTextLabel:
 func _button(text: String, primary: bool, height: int = 92) -> Button:
 	var button := Button.new()
 	button.text = text
+	button.focus_mode = Control.FOCUS_NONE
+	button.action_mode = BaseButton.ACTION_MODE_BUTTON_RELEASE
 	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	button.custom_minimum_size = Vector2(0, height)
@@ -1102,24 +1190,80 @@ func _pop(node: Control) -> void:
 
 
 func _show_screen(screen: Control) -> void:
-	if current == screen:
-		screen.visible = true
+	if screen == null:
 		return
+	if current == screen:
+		_interrupt_transition()
+		_finish_transition(screen, null)
+		return
+	_interrupt_transition()
 	var previous := current
+	transition_token += 1
+	var token := transition_token
 	screen.visible = true
 	screen.modulate.a = 0.0
+	_lock_input()
 	var tween := create_tween()
+	screen_tween = tween
 	tween.set_parallel(true)
 	tween.tween_property(screen, "modulate:a", 1.0, 0.22)
 	if previous != null and previous != screen:
 		tween.tween_property(previous, "modulate:a", 0.0, 0.16)
-		tween.chain().tween_callback(func() -> void:
-			previous.visible = false
-			previous.modulate.a = 1.0
-		)
+	tween.chain().tween_callback(func() -> void:
+		if token != transition_token:
+			return
+		_finish_transition(screen, previous)
+	)
 	current = screen
 	if screen == screens.title:
 		_refresh_title()
+
+
+func _lock_input() -> void:
+	input_locked = true
+	if input_shield == null:
+		return
+	input_shield.visible = true
+	page_host.move_child(input_shield, page_host.get_child_count() - 1)
+
+
+func _unlock_input() -> void:
+	input_locked = false
+	if input_shield != null:
+		input_shield.visible = false
+
+
+func _interrupt_transition() -> void:
+	transition_token += 1
+	if screen_tween != null and is_instance_valid(screen_tween) and screen_tween.is_valid():
+		var dying := screen_tween
+		screen_tween = null
+		dying.kill()
+	# Прерванный кроссфейд не должен оставлять видимый экран на нуле.
+	_restore_visible_screen()
+
+
+func _finish_transition(screen: Control, previous: Control) -> void:
+	screen_tween = null
+	if previous != null and previous != screen and is_instance_valid(previous):
+		previous.visible = false
+		previous.modulate.a = 1.0
+	current = screen
+	_restore_visible_screen()
+	_unlock_input()
+
+
+func _restore_visible_screen() -> void:
+	var shown := current
+	if shown != null and is_instance_valid(shown):
+		shown.visible = true
+		shown.modulate.a = 1.0
+	for key in screens.keys():
+		var node: Control = screens[key]
+		if node == null or node == shown or not is_instance_valid(node):
+			continue
+		node.visible = false
+		node.modulate.a = 1.0
 
 
 func _type_into(label: RichTextLabel, text: String) -> void:
@@ -1192,6 +1336,9 @@ func _on_same_seed() -> void:
 	Sfx.note_input()
 	Sfx.play("ui/tap", -6.0)
 	Game.start_run(Game.seed_value)
+	if not Game.start_picked:
+		_show_start_pick()
+		return
 	_show_day()
 
 
@@ -1263,11 +1410,15 @@ func _apply_choice_button(button: Button, which: String) -> void:
 
 
 func _on_choice(which: String) -> void:
-	if current != screens.day:
+	if input_locked or current != screens.day:
 		return
 	var button := choice_a if which == "a" else choice_b
-	if button.disabled:
+	if button == null or button.disabled:
 		return
+	# Повторный тап по той же кнопке и по кнопке под кроссфейдом не принимается.
+	_lock_input()
+	choice_a.disabled = true
+	choice_b.disabled = true
 	_skip_type()
 	Sfx.note_input()
 	Sfx.play("ui/pen", -4.0)
@@ -1337,6 +1488,8 @@ func _show_reveal(reveal: Dictionary) -> void:
 	else:
 		next_button.text = Game.L("next")
 		Sfx.play("ui/good", -2.0)
+	if next_button:
+		next_button.disabled = false
 	_show_screen(screens.reveal)
 
 
@@ -1353,8 +1506,11 @@ func _enter_battle() -> void:
 
 
 func _on_next() -> void:
-	if current != screens.reveal:
+	if input_locked or current != screens.reveal:
 		return
+	_lock_input()
+	if next_button:
+		next_button.disabled = true
 	Sfx.note_input()
 	Sfx.play("ui/tap", -8.0)
 	if Game.battle_gate:
@@ -1388,13 +1544,18 @@ func _show_chapter() -> void:
 		chapter_stats.add_child(_label("%s %d" % [Game.stat_label(id), value], 28, BLOOD if (id == "health" and value <= 8) or (id != "health" and value <= 1) else INK, display, HORIZONTAL_ALIGNMENT_CENTER))
 	var photo := screens.chapter.find_child("ChapterPhoto", true, false) as TextureRect
 	_present_photo(photo, str(Game.last_reveal.get("image", "res://art/hero.webp")), true)
+	if chapter_next:
+		chapter_next.disabled = false
 	Sfx.play("ui/good", -4.0)
 	_show_screen(screens.chapter)
 
 
 func _on_chapter_next() -> void:
-	if current != screens.chapter:
+	if input_locked or current != screens.chapter:
 		return
+	_lock_input()
+	if chapter_next:
+		chapter_next.disabled = true
 	Sfx.note_input()
 	Sfx.play("ui/tap", -8.0)
 	if Game.offer_id != "":
@@ -1552,6 +1713,9 @@ func _maybe_debug_fight() -> bool:
 	if href.find("story=1") >= 0:
 		_debug_story()
 		return true
+	if href.find("pick=1") >= 0:
+		_debug_start_pick()
+		return true
 	if href.find("fight=1") < 0 and href.find("slots=") < 0:
 		return false
 	_debug_fight()
@@ -1657,6 +1821,18 @@ func _debug_loadout() -> void:
 	Game._save_meta()
 	_apply_chrome()
 	_show_loadout()
+
+
+func _debug_start_pick() -> void:
+	Game.tutorial_story = true
+	Game.tutorial_match3 = true
+	Game.start_run(7)
+	Game.lang = "ru"
+	Game._apply_lang_meta()
+	Game.tutorial_story = true
+	Game.loadout_done = true
+	_apply_chrome()
+	_show_start_pick()
 
 
 func _debug_story() -> void:

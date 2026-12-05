@@ -584,6 +584,10 @@ func _make_enemy(spec: Dictionary) -> Dictionary:
 	foe["subtype"] = subtype
 	foe["hp"] = int(foe["max_hp"])
 	foe["shield"] = 0
+	if str(spec.get("name", "")) != "":
+		foe["name"] = str(spec["name"])
+	if str(spec.get("name_en", "")) != "":
+		foe["en"] = str(spec["name_en"])
 	if game != null and str(game.lang) == "en" and str(foe.get("en", "")) != "":
 		foe["name"] = str(foe["en"])
 	enemy = foe

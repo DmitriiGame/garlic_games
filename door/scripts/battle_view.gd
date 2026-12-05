@@ -63,6 +63,7 @@ var enemy_hp_fill: ColorRect
 var intent: Label
 var energy_segs: Array = []
 var slot_buttons: Array = []
+var slot_inners: Array = []
 var slot_plates: Array = []
 var slot_badges: Array = []
 var slot_icons: Array = []
@@ -390,49 +391,46 @@ func _slot_row() -> Control:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	for i in 3:
 		var button := Button.new()
-		button.custom_minimum_size = Vector2(0, 86)
+		button.custom_minimum_size = Vector2(96, 86)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.focus_mode = Control.FOCUS_NONE
-		button.clip_contents = true
-		var plate := StyleBoxFlat.new()
-		plate.bg_color = Color("1a1614")
-		plate.border_color = Color("4a403c")
-		plate.set_border_width_all(2)
-		plate.set_corner_radius_all(10)
-		plate.content_margin_left = 4
-		plate.content_margin_right = 4
-		plate.content_margin_top = 3
-		plate.content_margin_bottom = 3
+		button.clip_contents = false
+		button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var plate := _weapon_plate()
 		for state in ["normal", "hover", "pressed", "disabled", "focus"]:
 			button.add_theme_stylebox_override(state, plate)
 		slot_plates.append(plate)
 		var inner := VBoxContainer.new()
 		inner.set_anchors_preset(Control.PRESET_FULL_RECT)
-		inner.offset_left = 3
-		inner.offset_right = -3
-		inner.offset_top = 2
-		inner.offset_bottom = -2
+		inner.offset_left = 6
+		inner.offset_right = -6
+		inner.offset_top = 4
+		inner.offset_bottom = -4
 		inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		inner.alignment = BoxContainer.ALIGNMENT_CENTER
 		button.add_child(inner)
-		var badge := _line("", 11, display)
+		slot_inners.append(inner)
+		var badge := _line("", 13, display)
 		badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		badge.autowrap_mode = TextServer.AUTOWRAP_OFF
+		badge.custom_minimum_size = Vector2(0, 16)
 		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		inner.add_child(badge)
 		slot_badges.append(badge)
 		var icon := TextureRect.new()
-		icon.custom_minimum_size = Vector2(0, 22)
+		icon.custom_minimum_size = Vector2(28, 26)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		inner.add_child(icon)
 		slot_icons.append(icon)
-		var name := _line("", 12, display)
+		var name := _line("", 13, display)
 		name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		name.autowrap_mode = TextServer.AUTOWRAP_OFF
 		name.clip_text = true
+		name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		name.custom_minimum_size = Vector2(0, 16)
 		name.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		inner.add_child(name)
 		slot_names.append(name)
@@ -475,22 +473,50 @@ func _on_slot(index: int) -> void:
 	if slot_tipped:
 		slot_tipped = false
 		return
-	if Game.battle == null or index >= Game.equipped.size():
+	var carried := Game.slot_ids()
+	if Game.battle == null or index >= carried.size():
 		return
-	var id := str(Game.equipped[index])
+	var id := str(carried[index])
 	if Game.battle.use_gear(id):
 		Sfx.play("ui/tap", -8.0)
 		refresh()
 
 
 func _show_gear_tip(index: int) -> void:
-	if index < 0 or index >= Game.equipped.size() or hint_label == null:
+	var carried := Game.slot_ids()
+	if index < 0 or index >= carried.size() or hint_label == null:
 		return
-	hint_label.text = Game.gear_text(str(Game.equipped[index]), "blurb")
+	hint_label.text = Game.gear_text(str(carried[index]), "blurb")
+
+
+func _weapon_plate() -> StyleBoxFlat:
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = Color("241816")
+	plate.border_color = Color("5d8f45")
+	plate.set_border_width_all(2)
+	plate.set_corner_radius_all(12)
+	plate.content_margin_left = 6
+	plate.content_margin_right = 6
+	plate.content_margin_top = 4
+	plate.content_margin_bottom = 4
+	return plate
+
+
+func _paint_slot_plate(plate: StyleBoxFlat, active: bool, ready: bool) -> void:
+	plate.set_corner_radius_all(12)
+	if not active:
+		plate.bg_color = Color("171513")
+		plate.border_color = Color("171513")
+		plate.set_border_width_all(0)
+		return
+	plate.set_border_width_all(2)
+	plate.border_color = BOTTLE if ready else Color("4a403c")
+	plate.bg_color = Color("2a2214") if ready else Color("1a1614")
 
 
 func _refresh_slots() -> void:
 	var fight = Game.battle
+	var carried := Game.slot_ids()
 	for i in slot_buttons.size():
 		var button: Button = slot_buttons[i]
 		var plate: StyleBoxFlat = slot_plates[i]
@@ -503,13 +529,14 @@ func _refresh_slots() -> void:
 		button.disabled = true
 		icon.texture = null
 		badge.text = ""
+		badge.add_theme_color_override("font_color", Palette.MUTED)
 		effect.text = ""
-		plate.bg_color = Color("1a1614")
-		plate.border_color = Color("4a403c")
-		if i >= Game.equipped.size():
+		if i >= carried.size():
 			name.text = Game.L("empty")
+			_paint_slot_plate(plate, false, false)
+			button.queue_redraw()
 			continue
-		var id := str(Game.equipped[i])
+		var id := str(carried[i])
 		var item := Game.gear_by_id(id)
 		name.text = Game.gear_text(id, "name")
 		effect.text = Game.gear_slot_line(id)
@@ -519,16 +546,21 @@ func _refresh_slots() -> void:
 		var kind := str(item.get("kind", "passive"))
 		if kind != "active" or fight == null:
 			badge.text = Game.L("passive")
+			badge.add_theme_color_override("font_color", Palette.MUTED)
+			_paint_slot_plate(plate, false, false)
+			button.queue_redraw()
 			continue
 		var cost := int(item.get("cost", 0))
 		var spent := bool(fight.art_spent.get(id, false))
 		var cd := int(fight.art_cd.get(id, 0))
-		var ready := false
-		ready = not spent and cd <= 0 and int(fight.energy) >= cost and not bool(fight.over)
+		var ready := not spent and cd <= 0 and int(fight.energy) >= cost and not bool(fight.over)
 		if bool(item.get("once", false)):
 			badge.text = Game.L("once_badge")
 		elif cost > 0:
 			badge.text = str(cost)
+		else:
+			badge.text = Game.L("ready")
+		badge.add_theme_color_override("font_color", Color("e2b84a"))
 		if spent:
 			effect.text = Game.L("spent")
 		elif cd > 0:
@@ -537,30 +569,46 @@ func _refresh_slots() -> void:
 			effect.text = Game.L("low_energy")
 		button.disabled = not ready
 		button.modulate = Color.WHITE if ready else Color(0.55, 0.52, 0.5)
-		plate.border_color = BOTTLE if ready else Color("4a403c")
-		plate.bg_color = Color("2a2214") if ready else Color("1a1614")
-	if effect_row == null:
-		return
-	for child in effect_row.get_children():
-		child.queue_free()
-	for id in Game.run_effects.keys():
-		var badge := PanelContainer.new()
-		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var plate := StyleBoxFlat.new()
-		plate.bg_color = Color("8d3a32") if str(id) == "poison" else Color("d7c4a3")
-		plate.corner_radius_top_left = 8
-		plate.corner_radius_top_right = 8
-		plate.corner_radius_bottom_left = 8
-		plate.corner_radius_bottom_right = 8
-		plate.content_margin_left = 8
-		plate.content_margin_right = 8
-		plate.content_margin_top = 2
-		plate.content_margin_bottom = 2
-		badge.add_theme_stylebox_override("panel", plate)
-		var caption := _single_line("%s %d" % [Game.L(str(id)), int(Game.run_effects[id])], 16)
-		caption.add_theme_color_override("font_color", Color("1a120f"))
-		badge.add_child(caption)
-		effect_row.add_child(badge)
+		_paint_slot_plate(plate, true, ready)
+		button.queue_redraw()
+	if effect_row != null:
+		for child in effect_row.get_children():
+			child.queue_free()
+		for id in Game.run_effects.keys():
+			var status := PanelContainer.new()
+			status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var chip := StyleBoxFlat.new()
+			chip.bg_color = Color("8d3a32") if str(id) == "poison" else Color("d7c4a3")
+			chip.corner_radius_top_left = 8
+			chip.corner_radius_top_right = 8
+			chip.corner_radius_bottom_left = 8
+			chip.corner_radius_bottom_right = 8
+			chip.content_margin_left = 8
+			chip.content_margin_right = 8
+			chip.content_margin_top = 2
+			chip.content_margin_bottom = 2
+			status.add_theme_stylebox_override("panel", chip)
+			var caption := _single_line("%s %d" % [Game.L(str(id)), int(Game.run_effects[id])], 16)
+			caption.add_theme_color_override("font_color", Color("1a120f"))
+			status.add_child(caption)
+			effect_row.add_child(status)
+	call_deferred("_fit_slots")
+
+
+func _fit_slots() -> void:
+	for i in slot_buttons.size():
+		if i >= slot_inners.size():
+			return
+		var button: Button = slot_buttons[i]
+		var inner: Control = slot_inners[i]
+		var width := button.size.x
+		var height := button.size.y
+		if width < 8.0:
+			width = 96.0
+		if height < 8.0:
+			height = 86.0
+		inner.position = Vector2(6, 4)
+		inner.size = Vector2(maxf(8.0, width - 12.0), maxf(8.0, height - 8.0))
 
 
 func _spell_row() -> Control:
