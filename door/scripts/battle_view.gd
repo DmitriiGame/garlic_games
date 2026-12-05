@@ -48,7 +48,7 @@ var effect_row: HBoxContainer
 var spell_titles: Dictionary = {}
 var spell_costs: Dictionary = {}
 var strike_icon: TextureRect
-var strike_pips: Array = []
+var strike_cost_label: Label
 var strike_badge: Label
 var strike_plate: StyleBoxFlat
 var brief_layer: Control
@@ -689,73 +689,108 @@ func pose_win_brief() -> void:
 func _strike_button() -> Button:
 	var button := Button.new()
 	button.text = ""
-	button.custom_minimum_size = Vector2(138, 86)
+	button.custom_minimum_size = Vector2(132, 92)
 	button.clip_contents = true
 	button.focus_mode = Control.FOCUS_NONE
 	strike_plate = StyleBoxFlat.new()
-	strike_plate.bg_color = Color("241816")
-	strike_plate.border_color = Color("5d8f45")
+	strike_plate.bg_color = Color("1a1614")
+	strike_plate.border_color = Color("4a403c")
 	strike_plate.set_border_width_all(2)
 	strike_plate.set_corner_radius_all(12)
-	strike_plate.content_margin_left = 6
-	strike_plate.content_margin_right = 6
-	strike_plate.content_margin_top = 4
-	strike_plate.content_margin_bottom = 4
-	button.add_theme_stylebox_override("normal", strike_plate)
-	button.add_theme_stylebox_override("hover", strike_plate)
-	button.add_theme_stylebox_override("pressed", strike_plate)
-	button.add_theme_stylebox_override("disabled", strike_plate)
-	button.add_theme_stylebox_override("focus", strike_plate)
-	var inner := VBoxContainer.new()
-	inner.set_anchors_preset(Control.PRESET_FULL_RECT)
-	inner.offset_left = 6
-	inner.offset_right = -6
-	inner.offset_top = 4
-	inner.offset_bottom = -4
-	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	inner.alignment = BoxContainer.ALIGNMENT_CENTER
-	button.add_child(inner)
-	var top := HBoxContainer.new()
-	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top.alignment = BoxContainer.ALIGNMENT_CENTER
-	top.add_theme_constant_override("separation", 3)
-	var bolt := _single_line("2", 14)
-	bolt.add_theme_color_override("font_color", Color("e2b84a"))
-	top.add_child(bolt)
-	strike_badge = _single_line("", 11)
-	strike_badge.visible = false
-	strike_badge.add_theme_color_override("font_color", Color("e2b84a"))
-	top.add_child(strike_badge)
-	for _i in 2:
-		var pip := ColorRect.new()
-		pip.custom_minimum_size = Vector2(8, 8)
-		pip.color = Color("7cc440")
-		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		top.add_child(pip)
-		strike_pips.append(pip)
-	inner.add_child(top)
+	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
+		button.add_theme_stylebox_override(state, strike_plate)
 	strike_icon = TextureRect.new()
-	strike_icon.custom_minimum_size = Vector2(28, 22)
+	strike_icon.set_anchors_preset(Control.PRESET_FULL_RECT)
+	strike_icon.offset_left = 2
+	strike_icon.offset_top = 2
+	strike_icon.offset_right = -2
+	strike_icon.offset_bottom = -2
 	strike_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	strike_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	strike_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	strike_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	strike_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if ResourceLoader.exists("res://art/tiles/baguette.png"):
 		strike_icon.texture = load("res://art/tiles/baguette.png")
-	inner.add_child(strike_icon)
-	var title := _line(Game.L("baguette_strike"), 13, display)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.autowrap_mode = TextServer.AUTOWRAP_OFF
-	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	spell_titles["strike"] = title
-	var cost := _line(Game.L("strike_cost") % 6, 13, display)
-	cost.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	cost.autowrap_mode = TextServer.AUTOWRAP_OFF
-	cost.add_theme_color_override("font_color", Color("e2b84a"))
-	cost.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	spell_costs["strike"] = cost
-	inner.add_child(title)
-	inner.add_child(cost)
+	button.add_child(strike_icon)
+	var scrim := ColorRect.new()
+	scrim.color = Color(0.04, 0.03, 0.03, 0.78)
+	scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	scrim.anchor_left = 0.0
+	scrim.anchor_right = 1.0
+	scrim.anchor_top = 1.0
+	scrim.anchor_bottom = 1.0
+	scrim.offset_left = 2
+	scrim.offset_right = -2
+	scrim.offset_top = -30
+	scrim.offset_bottom = -2
+	button.add_child(scrim)
+	var cost_pill := Panel.new()
+	cost_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cost_pill.anchor_left = 0.0
+	cost_pill.anchor_top = 0.0
+	cost_pill.anchor_right = 0.0
+	cost_pill.anchor_bottom = 0.0
+	cost_pill.offset_left = 6
+	cost_pill.offset_top = 6
+	cost_pill.offset_right = 54
+	cost_pill.offset_bottom = 30
+	var pill := StyleBoxFlat.new()
+	pill.bg_color = Color(0.05, 0.04, 0.03, 0.88)
+	pill.set_corner_radius_all(8)
+	cost_pill.add_theme_stylebox_override("panel", pill)
+	button.add_child(cost_pill)
+	var cost_row := HBoxContainer.new()
+	cost_row.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cost_row.offset_left = 4
+	cost_row.offset_right = -4
+	cost_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cost_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	cost_row.add_theme_constant_override("separation", 2)
+	var bolt := TextureRect.new()
+	bolt.custom_minimum_size = Vector2(14, 14)
+	bolt.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bolt.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	bolt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if ResourceLoader.exists("res://art/ui/lightning.png"):
+		bolt.texture = load("res://art/ui/lightning.png")
+	cost_row.add_child(bolt)
+	strike_cost_label = _single_line("2", 16)
+	strike_cost_label.add_theme_color_override("font_color", Color("e2b84a"))
+	cost_row.add_child(strike_cost_label)
+	cost_pill.add_child(cost_row)
+	strike_badge = _single_line("", 12)
+	strike_badge.visible = false
+	strike_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	strike_badge.anchor_left = 1.0
+	strike_badge.anchor_right = 1.0
+	strike_badge.anchor_top = 0.0
+	strike_badge.anchor_bottom = 0.0
+	strike_badge.offset_left = -86
+	strike_badge.offset_top = 6
+	strike_badge.offset_right = -6
+	strike_badge.offset_bottom = 24
+	strike_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	strike_badge.add_theme_color_override("font_color", Color("e2b84a"))
+	_shadow_label(strike_badge)
+	button.add_child(strike_badge)
+	var dmg := _line(Game.L("strike_cost") % 6, 16, display)
+	dmg.anchor_left = 0.0
+	dmg.anchor_right = 1.0
+	dmg.anchor_top = 1.0
+	dmg.anchor_bottom = 1.0
+	dmg.offset_left = 4
+	dmg.offset_right = -4
+	dmg.offset_top = -30
+	dmg.offset_bottom = -2
+	dmg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dmg.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	dmg.autowrap_mode = TextServer.AUTOWRAP_OFF
+	dmg.clip_text = true
+	dmg.add_theme_color_override("font_color", Color("f3ead7"))
+	dmg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_shadow_label(dmg)
+	spell_costs["strike"] = dmg
+	button.add_child(dmg)
 	button.pressed.connect(func() -> void: _cast("strike"))
 	spell_buttons["strike"] = button
 	return button
@@ -812,25 +847,24 @@ func apply_locale() -> void:
 
 func _sync_strike_button() -> void:
 	var fight = Game.battle
-	if spell_titles.has("strike"):
-		var title: Label = spell_titles["strike"]
-		title.text = fight.strike_button_name() if fight != null else Game.L("baguette_strike")
+	var ready := false
+	var cost_n := 2
+	if fight != null:
+		cost_n = int(fight._spell_cost("strike"))
+		ready = int(fight.energy) >= cost_n and not bool(fight.over) and int(fight.jammed.get("strike", 0)) <= 0
+	if strike_cost_label != null:
+		strike_cost_label.text = str(cost_n)
 	if spell_costs.has("strike"):
 		var cost: Label = spell_costs["strike"]
 		var amount := 6
 		if fight != null:
 			amount = int(fight.strike_preview())
 		cost.text = Game.L("strike_cost") % amount
-	var ready := false
-	if fight != null:
-		ready = int(fight.energy) >= int(fight._spell_cost("strike")) and not bool(fight.over)
 	if strike_plate != null:
 		strike_plate.border_color = Color("7dce57") if ready else Color("4a403c")
 		strike_plate.bg_color = Color("2a2214") if ready else Color("1a1614")
-	if spell_buttons.has("strike"):
-		(spell_buttons["strike"] as Button).modulate = Color.WHITE if ready else Color(0.55, 0.52, 0.5)
-	for pip in strike_pips:
-		(pip as ColorRect).color = Color("7cc440") if ready else Color("3a342e")
+	if strike_icon != null:
+		strike_icon.modulate = Color.WHITE if ready else Color(0.46, 0.42, 0.4)
 	if strike_badge != null:
 		var rifle := fight != null and str(fight.weapon) == "rifle"
 		strike_badge.visible = rifle
@@ -845,6 +879,7 @@ func _sync_strike_button() -> void:
 			icon_path = "res://art/gear/icon_pan.png"
 		"crowbar":
 			icon_path = "res://art/gear/icon_crowbar.png"
+	strike_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if str(fight.weapon) == "rifle" else CanvasItem.TEXTURE_FILTER_LINEAR
 	if ResourceLoader.exists(icon_path):
 		strike_icon.texture = load(icon_path)
 
@@ -1767,3 +1802,10 @@ func _line(text: String, size: int, font: Font) -> Label:
 	label.add_theme_color_override("font_color", Palette.INK)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return label
+
+
+func _shadow_label(label: Label) -> void:
+	label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.92))
+	label.add_theme_constant_override("shadow_offset_x", 0)
+	label.add_theme_constant_override("shadow_offset_y", 1)
+	label.add_theme_constant_override("shadow_outline_size", 4)
