@@ -17,6 +17,25 @@
 | `ui/win.ogg` | подтверждение победы | Kenney Interface Sounds, `confirmation_003.ogg` | Kenney | https://kenney.nl/assets/interface-sounds |
 | `ui/stamp.ogg` | короткий шлепок штампа | Kenney RPG Audio, `bookFlip3.ogg`, обрезан | Kenney | https://kenney.nl/assets/rpg-audio |
 
+## Бой
+
+Короткие эффекты боя сгенерированы процедурно для этой игры (моно, 22050 Гц, OGG Vorbis, fade-in и fade-out). Чужих записей в них нет. В коде на каждый вызов берётся один из трёх файлов и высота слегка случайно сдвигается (примерно 0.94–1.07). На вебе звук не стартует, пока игрок сам не коснётся экрана.
+
+| Файл | Что это | Источник |
+| --- | --- | --- |
+| `battle/strike_1.ogg`, `battle/strike_2.ogg`, `battle/strike_3.ogg` | удар оружием | процедурно, эта игра |
+| `battle/match_baguette_1.ogg`, `battle/match_baguette_2.ogg`, `battle/match_baguette_3.ogg` | матч батона | процедурно, эта игра |
+| `battle/match_brains_1.ogg`, `battle/match_brains_2.ogg`, `battle/match_brains_3.ogg` | матч мозгов | процедурно, эта игра |
+| `battle/match_bandage_1.ogg`, `battle/match_bandage_2.ogg`, `battle/match_bandage_3.ogg` | матч бинта | процедурно, эта игра |
+| `battle/match_energy_1.ogg`, `battle/match_energy_2.ogg`, `battle/match_energy_3.ogg` | матч энергетика | процедурно, эта игра |
+| `battle/match_lid_1.ogg`, `battle/match_lid_2.ogg`, `battle/match_lid_3.ogg` | матч крышки | процедурно, эта игра |
+| `battle/shield_1.ogg`, `battle/shield_2.ogg`, `battle/shield_3.ogg` | щит | процедурно, эта игра |
+| `battle/heal_1.ogg`, `battle/heal_2.ogg`, `battle/heal_3.ogg` | лечение | процедурно, эта игра |
+| `battle/enemy_hit_1.ogg`, `battle/enemy_hit_2.ogg`, `battle/enemy_hit_3.ogg` | удар врага по герою | процедурно, эта игра |
+| `battle/enemy_death_1.ogg`, `battle/enemy_death_2.ogg`, `battle/enemy_death_3.ogg` | смерть врага | процедурно, эта игра |
+| `battle/win_1.ogg`, `battle/win_2.ogg`, `battle/win_3.ogg` | победа в бою | процедурно, эта игра |
+| `battle/lose_1.ogg`, `battle/lose_2.ogg`, `battle/lose_3.ogg` | поражение в бою | процедурно, эта игра |
+
 ## Сцены
 
 | Файл | Что это | Источник | Автор | URL |

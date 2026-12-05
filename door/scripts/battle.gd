@@ -537,6 +537,7 @@ func _win() -> void:
 		return
 	over = true
 	victory = true
+	hero_hit = {"hurt": 0, "absorbed": 0, "blocked": false, "acted": false}
 	game.stats["health"] = hp
 	log_line = "Враг падает."
 	if str(enemy.get("id", "")) == "uber_cop" and not game.flat_medal:

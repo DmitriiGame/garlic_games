@@ -632,6 +632,7 @@ func _open_brief(fight) -> void:
 		return
 	brief_open = true
 	var won: bool = fight.victory
+	_play_outcome_sound(won)
 	brief_title.text = Game.L("brief_win") if won else Game.L("brief_loss")
 	brief_title.add_theme_color_override("font_color", Color("7dce57") if won else Palette.MARKER)
 	var name := str(fight.enemy.get("name", ""))
@@ -1128,12 +1129,13 @@ func _commit_swap(a: Vector2i, b: Vector2i) -> void:
 		refresh()
 		return
 	await _play_steps(fight.board.anim_steps, ghosts)
+	if fight.over and fight.victory:
+		Sfx.play_var("battle/enemy_death", 3, -2.0)
 	_paint_icons(true)
 	_free_ghosts(ghosts)
 	await _play_enemy_beat(fight)
 	_show_fx_combo(0, _control_point(hero_label))
 	selected = Vector2i(-1, -1)
-	Sfx.play("ui/bad" if fight.hp < before_hp or not fight.victory else "ui/good", -6.0)
 	animating = false
 	refresh()
 	_react(before_hp, before_enemy, before_shield, fight)
@@ -1204,6 +1206,7 @@ func _play_steps(steps: Array, ghosts: Dictionary) -> void:
 				var first: TextureRect = popping[0]
 				origin = first.position + first.size * 0.5
 			_show_fx_combo(combo, origin)
+			_play_tile_sounds(step.get("types", []))
 			if combo >= 2 and not popping.is_empty():
 				_combo_mark(combo, (popping[0] as TextureRect).position)
 			if popping.size() >= 5 or combo >= 3:
@@ -1436,12 +1439,15 @@ func _play_enemy_beat(fight) -> void:
 	var gained_shield := int(hit.get("enemy_shield", 0))
 	if gained_shield > 0:
 		_pop_chip(_enemy_point(), "res://art/tiles/pot_lid.png", "+%d" % gained_shield, Color(0.82, 0.86, 0.9))
+		Sfx.play_var("battle/shield", 3, -5.0)
 	if hurt > 0:
 		_pulse_vignette(Color(0.72, 0.05, 0.04, 0.5))
 		_shake(6.0)
 		_float_up(_control_point(hero_label), "-%d" % hurt, Palette.MARKER, 34)
+		Sfx.play_var("battle/enemy_hit", 3, -3.0)
 	elif absorbed > 0 or blocked:
 		_pulse_vignette(Color(0.45, 0.52, 0.58, 0.45))
+		Sfx.play_var("battle/shield", 3, -6.0)
 		if blocked:
 			_float_up(_control_point(hero_label), Game.L("blocked"), Color(0.75, 0.8, 0.84), 28)
 		else:
@@ -1521,7 +1527,8 @@ func _cast(spell_id: String) -> void:
 	Sfx.note_input()
 	if Game.battle != null and Game.battle.cast(spell_id):
 		_show_fx_combo(0, _control_point(spell_buttons.get("strike", self)))
-		Sfx.play("ui/tap", -8.0)
+		if Game.battle.over and Game.battle.victory:
+			Sfx.play_var("battle/enemy_death", 3, -2.0)
 		selected = Vector2i(-1, -1)
 		refresh()
 
@@ -1750,6 +1757,37 @@ func _show_tile_tip(cell: Vector2i) -> void:
 	tile_tip.visible = tile_tip.text != ""
 
 
+func _play_tile_sounds(types: Array) -> void:
+	var heard := {}
+	for raw in types:
+		var tile := str(raw)
+		if heard.has(tile):
+			continue
+		heard[tile] = true
+		var id := ""
+		match tile:
+			"brains":
+				id = "battle/match_brains"
+			"bandage":
+				id = "battle/match_bandage"
+			"energy_drink":
+				id = "battle/match_energy"
+			"pot_lid":
+				id = "battle/match_lid"
+			"baguette", "pan", "crowbar", "rifle", "rifle_ammo":
+				id = "battle/match_baguette"
+		if id != "":
+			Sfx.play_var(id, 3, -7.0)
+
+
+func _play_outcome_sound(won: bool) -> void:
+	var id := "battle/win" if won else "battle/lose"
+	var wait := 0.34 if won else 0.05
+	get_tree().create_timer(wait).timeout.connect(func() -> void:
+		Sfx.play_var(id, 3, -3.0)
+	)
+
+
 func _show_fx_combo(combo: int, origin: Vector2) -> void:
 	var fight = Game.battle
 	if fight == null:
@@ -1778,10 +1816,13 @@ func _spawn_fx(item: Dictionary, origin: Vector2, shift: Vector2) -> void:
 	match kind:
 		"damage":
 			_float_up(_enemy_point() + shift, "-%d" % absi(n), Palette.MARKER, 36)
+			Sfx.play_var("battle/strike", 3, -3.0)
 		"heal":
 			_float_up(_control_point(hero_label) + shift, "+%d" % n, Color("7dce57"), 32)
+			Sfx.play_var("battle/heal", 3, -4.0)
 		"shield":
 			_pop_chip(_control_point(hero_label) + shift, "res://art/tiles/pot_lid.png", "+%d" % n, Color(0.82, 0.86, 0.9))
+			Sfx.play_var("battle/shield", 3, -4.0)
 		"energy":
 			_fly_chip(origin, energy_label, "res://art/ui/lightning.png", signed, Color("e2b84a"))
 		"ammo":
