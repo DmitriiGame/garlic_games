@@ -17,7 +17,9 @@ var shield := 0
 var energy := 0
 var heal_used := 0
 var lure := 0
-var pops: Array[String] = []
+var fx: Array = []
+var fx_combo := 0
+var fx_on := false
 var enemy: Dictionary = {}
 var minion_hp := 0
 var turn := "player"
@@ -55,6 +57,7 @@ func start(owner: Node, spec: Dictionary) -> void:
 	enemy = _make_enemy(spec)
 	log_line = _t("%s смотрит на вас. %s" % [enemy["name"], enemy["intent"]], "%s is looking at you. %s" % [enemy["name"], enemy["intent"]])
 	_ensure_board()
+	fx_on = true
 
 
 func hero_max() -> int:
@@ -74,9 +77,10 @@ func cast(spell_id: String) -> bool:
 		log_line = _t("Мало энергии.", "Not enough energy.")
 		return false
 	energy -= cost
+	fx_combo = 0
 	var dmg := _apply_strike(0, 0)
 	_hurt_enemy(dmg)
-	pops.append("-%d" % dmg)
+	_push_fx("damage", dmg)
 	log_line = _t("Удар: %d." % dmg, "Hit: %d." % dmg)
 	if enemy["hp"] <= 0 and minion_hp <= 0:
 		_win()
@@ -94,7 +98,7 @@ func player_swap(r1: int, c1: int, r2: int, c2: int) -> bool:
 	if not board.try_swap(r1, c1, r2, c2):
 		log_line = "Так камни не встают."
 		return false
-	pops.clear()
+	fx.clear()
 	swapped = true
 	stat_turns += 1
 	if game.battle_hints < 3:
@@ -179,7 +183,10 @@ func _begin_player_turn() -> void:
 	turn = "player"
 	swapped = false
 	if game.artifacts.has("sticking_plaster"):
-		_heal(2, true)
+		fx_combo = 0
+		var plaster := _heal(2, true)
+		_push_fx("heal", int(plaster.get("hp", 0)))
+		_push_fx("shield", int(plaster.get("shield", 0)))
 	enemy["intent"] = _intent_text()
 	_ensure_board()
 
@@ -205,7 +212,9 @@ func _trick_before() -> void:
 	else:
 		enemy["double"] = false
 	if kind == "shield" and enemy_turns % 2 == 0:
-		enemy["shield"] = int(enemy.get("shield", 0)) + int(enemy.get("shield_gain", 8))
+		var gain := int(enemy.get("shield_gain", 8))
+		enemy["shield"] = int(enemy.get("shield", 0)) + gain
+		hero_hit["enemy_shield"] = gain
 	if kind == "shield" and enemy_turns == 4 and not whistled:
 		whistled = true
 		if str(enemy.get("whistle", "cockroach")) == "rat":
@@ -227,40 +236,53 @@ func _award(run: Dictionary) -> void:
 		return
 	var tier := 0 if n <= 3 else (1 if n == 4 else 2)
 	var bonus := combo - 1 if combo > 1 else 0
+	fx_combo = combo
 	match type:
 		"baguette":
 			var dmg := _apply_strike(tier, bonus)
 			_hurt_enemy(dmg)
-			pops.append("-%d" % dmg)
+			_push_fx("damage", dmg)
 			log_line = _t("Удар: %d." % dmg, "Hit: %d." % dmg)
 		"brains":
 			var mind := 4 if n >= 5 else (3 if n >= 4 else 2)
 			var bait := 8 if n >= 5 else (6 if n >= 4 else 4)
-			energy = mini(10, energy + mind + bonus)
-			lure += bait
+			var mind_gain := mind + bonus
+			var bait_gain := bait
+			energy = mini(10, energy + mind_gain)
+			lure += bait_gain
 			if game.has_gear("antenna") or game.artifacts.has("radio_antenna"):
 				energy = mini(10, energy + 1)
 				lure += 2
-			pops.append("приманка +%d" % bait)
+				mind_gain += 1
+				bait_gain += 2
+			_push_fx("energy", mind_gain)
+			_push_fx("lure", bait_gain)
 			log_line = "Мозги: приманка +%d, энергия +%d." % [bait, mind]
 		"bandage":
 			var heal: int = int([0, 0, 0, 8, 12, 16][mini(5, n)]) + bonus
 			if game.has_gear("tape") or game.artifacts.has("electrical_tape"):
 				heal += 4
-			_heal(heal, true)
+			var healed := _heal(heal, true)
 			if n >= 4:
 				board.clear_curses()
-			pops.append("+%d" % heal)
+			_push_fx("heal", int(healed.get("hp", 0)))
+			_push_fx("shield", int(healed.get("shield", 0)))
+			if int(healed.get("hp", 0)) == 0 and int(healed.get("shield", 0)) == 0:
+				_push_fx("heal", heal)
 			log_line = "Бинт: +%d." % heal
 		"energy_drink":
 			var gain := 6 if n >= 5 else n
+			var before_energy := energy
 			energy = mini(10, energy + gain + bonus)
-			pops.append("энергия +%d" % gain)
+			var shown := energy - before_energy
+			if shown <= 0:
+				shown = gain + bonus
+			_push_fx("energy", shown)
 			log_line = "Энергетик +%d." % gain
 		"pot_lid":
 			var block := 12 if n >= 5 else (9 if n >= 4 else 6)
 			shield += block + bonus
-			pops.append("щит +%d" % block)
+			_push_fx("shield", block + bonus)
 			log_line = "Крышка: щит +%d." % block
 	if enemy["hp"] <= 0 and minion_hp <= 0:
 		_win()
@@ -317,6 +339,7 @@ func _weapon_damage(tier: int) -> int:
 		if int(game.stats.get("ammo", 0)) <= 0:
 			return int([8, 11, 14][tier])
 		game.stats["ammo"] = int(game.stats["ammo"]) - 1
+		_push_fx("ammo", -1)
 	var row: Array = WEAPONS[using]["dmg"]
 	var dmg := int(row[tier])
 	if float(WEAPONS[using]["stun"]) > 0.0 and rng.randf() < float(WEAPONS[using]["stun"]):
@@ -450,18 +473,28 @@ func _hurt_hero(amount: int) -> void:
 		log_line = "Вас добили."
 
 
-func _heal(amount: int, capped: bool) -> void:
+func _heal(amount: int, capped: bool) -> Dictionary:
 	var grant := amount
+	var shield_gain := 0
 	if capped:
 		var room := maxi(0, 24 - heal_used)
 		var healed := mini(room, grant)
 		heal_used += healed
-		shield += grant - healed
+		shield_gain = grant - healed
+		shield += shield_gain
 		grant = healed
 	var before_hp := hp
 	hp = mini(hero_max(), hp + grant)
-	stat_healed += hp - before_hp
+	var hp_gain := hp - before_hp
+	stat_healed += hp_gain
 	game.stats["health"] = hp
+	return {"hp": hp_gain, "shield": shield_gain}
+
+
+func _push_fx(kind: String, amount: int) -> void:
+	if not fx_on or quiet_effects or amount == 0:
+		return
+	fx.append({"kind": kind, "n": amount, "combo": fx_combo})
 
 
 func _spell_cost(spell_id: String) -> int:

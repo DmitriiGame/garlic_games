@@ -1131,6 +1131,7 @@ func _commit_swap(a: Vector2i, b: Vector2i) -> void:
 	_paint_icons(true)
 	_free_ghosts(ghosts)
 	await _play_enemy_beat(fight)
+	_show_fx_combo(0, _control_point(hero_label))
 	selected = Vector2i(-1, -1)
 	Sfx.play("ui/bad" if fight.hp < before_hp or not fight.victory else "ui/good", -6.0)
 	animating = false
@@ -1198,6 +1199,11 @@ func _play_steps(steps: Array, ghosts: Dictionary) -> void:
 				_burst(ghost.position + ghost.size * 0.5, kind)
 				index += 1
 			var combo := int(step.get("combo", 1))
+			var origin := Vector2(160, 280)
+			if not popping.is_empty():
+				var first: TextureRect = popping[0]
+				origin = first.position + first.size * 0.5
+			_show_fx_combo(combo, origin)
 			if combo >= 2 and not popping.is_empty():
 				_combo_mark(combo, (popping[0] as TextureRect).position)
 			if popping.size() >= 5 or combo >= 3:
@@ -1426,13 +1432,20 @@ func _play_enemy_beat(fight) -> void:
 		if is_instance_valid(lunge):
 			lunge.kill()
 		photo.scale = Vector2.ONE
+	_show_fx_combo(0, _control_point(hero_label))
+	var gained_shield := int(hit.get("enemy_shield", 0))
+	if gained_shield > 0:
+		_pop_chip(_enemy_point(), "res://art/tiles/pot_lid.png", "+%d" % gained_shield, Color(0.82, 0.86, 0.9))
 	if hurt > 0:
 		_pulse_vignette(Color(0.72, 0.05, 0.04, 0.5))
 		_shake(6.0)
-		_float_near(hero_label, "-%d" % hurt, Palette.MARKER)
+		_float_up(_control_point(hero_label), "-%d" % hurt, Palette.MARKER, 34)
 	elif absorbed > 0 or blocked:
 		_pulse_vignette(Color(0.45, 0.52, 0.58, 0.45))
-		_float_near(hero_label, Game.L("blocked") if blocked else "-%d" % absorbed, Color(0.75, 0.8, 0.84))
+		if blocked:
+			_float_up(_control_point(hero_label), Game.L("blocked"), Color(0.75, 0.8, 0.84), 28)
+		else:
+			_pop_chip(_control_point(hero_label), "res://art/tiles/pot_lid.png", "-%d" % absorbed, Color(0.82, 0.86, 0.9))
 	if intent != null:
 		intent.add_theme_color_override("font_color", Palette.INK)
 	await _beat_wait(0.32 if not Game.reduce_motion else 0.16)
@@ -1462,22 +1475,6 @@ func _pulse_vignette(color: Color) -> void:
 	tw.tween_property(vignette, "color", Color(color.r, color.g, color.b, 0.0), 0.22)
 
 
-func _float_near(host: Control, text: String, color: Color) -> void:
-	if host == null:
-		return
-	var number := _line(text, 30, display)
-	number.add_theme_color_override("font_color", color)
-	var spot := host.get_global_rect()
-	number.position = get_global_transform().affine_inverse() * (spot.position + Vector2(0, 26))
-	number.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(number)
-	var tw := create_tween()
-	tw.set_parallel(true)
-	tw.tween_property(number, "position:y", number.position.y - 28, 0.32)
-	tw.tween_property(number, "modulate:a", 0.0, 0.36)
-	tw.finished.connect(number.queue_free)
-
-
 func pose_enemy_hit() -> void:
 	pose_lock = true
 	if photo != null:
@@ -1500,9 +1497,6 @@ func _react(before_hp: int, before_enemy: int, before_shield: int, fight) -> voi
 	var hurt := before_hp - int(fight.hp)
 	var healed := int(fight.hp) - before_hp
 	var shielded := int(fight.shield) - before_shield
-	for pop_text in fight.pops:
-		_float_text(str(pop_text), str(pop_text).begins_with("-"))
-	fight.pops.clear()
 	if dealt > 0 and mob_card != null:
 		var base := mob_card.rotation
 		var pop := create_tween()
@@ -1526,9 +1520,7 @@ func _cast(spell_id: String) -> void:
 	last_gesture_ms = Time.get_ticks_msec()
 	Sfx.note_input()
 	if Game.battle != null and Game.battle.cast(spell_id):
-		for pop_text in Game.battle.pops:
-			_float_text(str(pop_text), str(pop_text).begins_with("-"))
-		Game.battle.pops.clear()
+		_show_fx_combo(0, _control_point(spell_buttons.get("strike", self)))
 		Sfx.play("ui/tap", -8.0)
 		selected = Vector2i(-1, -1)
 		refresh()
@@ -1758,20 +1750,172 @@ func _show_tile_tip(cell: Vector2i) -> void:
 	tile_tip.visible = tile_tip.text != ""
 
 
-func _float_text(pop_text: String, on_enemy: bool) -> void:
-	var number := _line(pop_text, 28, display)
-	number.add_theme_color_override("font_color", Palette.MARKER if on_enemy else Palette.INK)
-	var host: Control = mob_card if on_enemy and mob_card != null else self
-	var spot := host.get_global_rect() if on_enemy else get_global_rect()
-	var anchor := spot.position + Vector2(spot.size.x * (0.62 if on_enemy else 0.72), 36.0 if on_enemy else 8.0)
-	number.position = get_global_transform().affine_inverse() * anchor
+func _show_fx_combo(combo: int, origin: Vector2) -> void:
+	var fight = Game.battle
+	if fight == null:
+		return
+	var keep: Array = []
+	var batch: Array = []
+	for item in fight.fx:
+		if int(item.get("combo", -1)) == combo:
+			batch.append(item)
+		else:
+			keep.append(item)
+	fight.fx = keep
+	var slot := 0
+	for item in batch:
+		var shift := Vector2(float(slot) * 18.0, float(slot) * -8.0)
+		_spawn_fx(item, origin + shift, shift)
+		slot += 1
+	if slot > 0:
+		_poke_counters()
+
+
+func _spawn_fx(item: Dictionary, origin: Vector2, shift: Vector2) -> void:
+	var kind := str(item.get("kind", ""))
+	var n := int(item.get("n", 0))
+	var signed := "%+d" % n
+	match kind:
+		"damage":
+			_float_up(_enemy_point() + shift, "-%d" % absi(n), Palette.MARKER, 36)
+		"heal":
+			_float_up(_control_point(hero_label) + shift, "+%d" % n, Color("7dce57"), 32)
+		"shield":
+			_pop_chip(_control_point(hero_label) + shift, "res://art/tiles/pot_lid.png", "+%d" % n, Color(0.82, 0.86, 0.9))
+		"energy":
+			_fly_chip(origin, energy_label, "res://art/ui/lightning.png", signed, Color("e2b84a"))
+		"ammo":
+			_fly_chip(origin, ammo_label, "res://art/ui/stat_ammo.png", signed, Color("f3ead7"))
+		"food":
+			_fly_chip(origin, food_label, "res://art/ui/stat_food.png", signed, Color("f3ead7"))
+		"lure":
+			_fly_chip(origin, weapon_label, "res://art/tiles/brains.png", "+%d" % n, Color(0.95, 0.55, 0.62))
+		_:
+			_float_up(origin, signed, Palette.INK, 28)
+
+
+func _float_up(at: Vector2, text: String, color: Color, size: int) -> void:
+	var number := _line(text, size, display)
+	number.add_theme_color_override("font_color", color)
+	_shadow_label(number)
+	number.position = at
+	number.z_index = 40
 	number.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	number.scale = Vector2(0.82, 0.82)
 	add_child(number)
-	var pop := create_tween()
-	pop.set_parallel(true)
-	pop.tween_property(number, "position:y", number.position.y - 36, 0.28)
-	pop.tween_property(number, "modulate:a", 0.0, 0.28)
-	pop.finished.connect(number.queue_free)
+	var rise := 16.0 if Game.reduce_motion else 54.0
+	var time := 0.32 if Game.reduce_motion else 0.68
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(number, "position:y", number.position.y - rise, time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(number, "scale", Vector2(1.08, 1.08), minf(0.16, time)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(number, "modulate:a", 0.0, time * 0.55).set_delay(time * 0.45)
+	tw.finished.connect(number.queue_free)
+
+
+func _pop_chip(at: Vector2, icon_path: String, text: String, color: Color) -> void:
+	var chip := _fx_chip(icon_path, text, color)
+	chip.position = at
+	chip.scale = Vector2(0.55, 0.55)
+	add_child(chip)
+	var rise := 8.0 if Game.reduce_motion else 30.0
+	var time := 0.3 if Game.reduce_motion else 0.58
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(chip, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(chip, "position:y", chip.position.y - rise, time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(chip, "modulate:a", 0.0, time * 0.5).set_delay(time * 0.5)
+	tw.finished.connect(chip.queue_free)
+
+
+func _fly_chip(origin: Vector2, target: Control, icon_path: String, text: String, color: Color) -> void:
+	var chip := _fx_chip(icon_path, text, color)
+	var start := origin if origin != Vector2.ZERO else _control_point(grid)
+	chip.position = start
+	chip.scale = Vector2(0.75, 0.75)
+	add_child(chip)
+	var dest := _control_point(target)
+	var time := 0.24 if Game.reduce_motion else 0.5
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(chip, "position", dest, time)
+	tw.tween_property(chip, "scale", Vector2(0.9, 0.9), time)
+	tw.chain().tween_property(chip, "modulate:a", 0.0, 0.14)
+	tw.finished.connect(chip.queue_free)
+	if target == null or Game.reduce_motion:
+		return
+	target.pivot_offset = target.size * 0.5
+	var pulse := create_tween()
+	pulse.tween_interval(time * 0.82)
+	pulse.tween_property(target, "scale", Vector2(1.16, 1.16), 0.08)
+	pulse.tween_property(target, "scale", Vector2.ONE, 0.1)
+
+
+func _fx_chip(icon_path: String, text: String, color: Color) -> Control:
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.z_index = 40
+	row.add_theme_constant_override("separation", 2)
+	var icon := TextureRect.new()
+	icon.custom_minimum_size = Vector2(26, 26)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if icon_path != "" and ResourceLoader.exists(icon_path):
+		icon.texture = load(icon_path)
+	row.add_child(icon)
+	var label := _line(text, 24, display)
+	label.add_theme_color_override("font_color", color)
+	_shadow_label(label)
+	row.add_child(label)
+	return row
+
+
+func _control_point(host: Control) -> Vector2:
+	if host == null:
+		return Vector2(80, 40)
+	var spot := host.get_global_rect()
+	return get_global_transform().affine_inverse() * (spot.position + Vector2(4, 0))
+
+
+func _enemy_point() -> Vector2:
+	var host: Control = photo if photo != null else mob_card
+	if host == null:
+		return Vector2(180, 180)
+	var spot := host.get_global_rect()
+	var mark := spot.position + Vector2(spot.size.x * 0.58, spot.size.y * 0.46)
+	return get_global_transform().affine_inverse() * mark
+
+
+func _poke_counters() -> void:
+	var fight = Game.battle
+	if fight == null:
+		return
+	if food_label != null:
+		food_label.text = str(int(Game.stats.get("food", 0)))
+	if ammo_label != null:
+		ammo_label.text = str(int(Game.stats.get("ammo", 0)))
+	if hero_label != null:
+		var shield := int(fight.shield)
+		hero_label.text = "%d+%d" % [int(fight.hp), shield] if shield > 0 else "%d" % int(fight.hp)
+	if energy_label != null:
+		var energy := int(fight.energy)
+		energy_label.text = "%d/10" % energy
+		for i in energy_segs.size():
+			var seg: ColorRect = energy_segs[i]
+			seg.color = Color("7cc440") if i < energy else Color("3a2422")
+	if enemy_name != null and fight.enemy.has("hp"):
+		var enemy_max := maxi(1, int(fight.enemy.get("max_hp", 1)))
+		var extra := ""
+		if int(fight.minion_hp) > 0:
+			extra = " +%d" % int(fight.minion_hp)
+		enemy_name.text = "%d/%d%s" % [int(fight.enemy["hp"]), enemy_max, extra]
+		_set_fill(enemy_fill, float(int(fight.enemy["hp"])) / float(enemy_max))
+	if weapon_label != null:
+		var weapon_name := str(fight.weapon_title())
+		var lure := int(fight.lure)
+		weapon_label.text = weapon_name if lure <= 0 else Game.L("next_hit") % [weapon_name, lure]
 
 
 func _process(_delta: float) -> void:
