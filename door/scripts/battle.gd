@@ -82,7 +82,7 @@ func cast(spell_id: String) -> bool:
 	_hurt_enemy(dmg)
 	_push_fx("damage", dmg)
 	log_line = _t("Удар: %d." % dmg, "Hit: %d." % dmg)
-	if enemy["hp"] <= 0 and minion_hp <= 0:
+	if int(enemy["hp"]) <= 0:
 		_win()
 	return true
 
@@ -109,7 +109,7 @@ func player_swap(r1: int, c1: int, r2: int, c2: int) -> bool:
 		_award(run)
 		if over:
 			return true
-	if enemy["hp"] <= 0 and minion_hp <= 0:
+	if int(enemy["hp"]) <= 0:
 		_win()
 		return true
 	_enemy_phase()
@@ -149,6 +149,9 @@ func _enemy_phase() -> void:
 	hero_hit = {"hurt": 0, "absorbed": 0, "blocked": false, "acted": false}
 	tick_gear()
 	if over:
+		return
+	if int(enemy.get("hp", 0)) <= 0:
+		_win()
 		return
 	board.clear_curses()
 	turn = "enemy"
@@ -284,7 +287,7 @@ func _award(run: Dictionary) -> void:
 			shield += block + bonus
 			_push_fx("shield", block + bonus)
 			log_line = "Крышка: щит +%d." % block
-	if enemy["hp"] <= 0 and minion_hp <= 0:
+	if int(enemy["hp"]) <= 0:
 		_win()
 
 
@@ -352,7 +355,15 @@ func _weapon_damage(tier: int) -> int:
 
 
 func _hurt_enemy(amount: int) -> void:
+	if over:
+		return
 	stat_dealt += amount
+	# Щит съедает урон до здоровья, но нулевое здоровье уже смерть:
+	# ни остаток щита, ни миньон не оставляют тело в бою.
+	if int(enemy.get("hp", 0)) <= 0:
+		enemy["hp"] = 0
+		_win()
+		return
 	var left := amount
 	var pierce := bool(enemy.get("pierce_next", false))
 	enemy["pierce_next"] = false
@@ -360,17 +371,19 @@ func _hurt_enemy(amount: int) -> void:
 		var absorbed := mini(int(enemy["shield"]), left)
 		enemy["shield"] = int(enemy["shield"]) - absorbed
 		left -= absorbed
-	if int(enemy["hp"]) > 0 and left > 0:
+	if left > 0:
 		enemy["hp"] = int(enemy["hp"]) - left
 		if int(enemy["hp"]) < 0:
 			left = -int(enemy["hp"])
 			enemy["hp"] = 0
 		else:
 			left = 0
+	if int(enemy["hp"]) <= 0:
+		enemy["hp"] = 0
+		_win()
+		return
 	if left > 0 and minion_hp > 0:
 		minion_hp = maxi(0, minion_hp - left)
-	if int(enemy["hp"]) <= 0 and minion_hp <= 0:
-		_win()
 
 
 func _ensure_board() -> void:
@@ -520,6 +533,8 @@ func _tick_jam() -> void:
 
 
 func _win() -> void:
+	if over:
+		return
 	over = true
 	victory = true
 	game.stats["health"] = hp
