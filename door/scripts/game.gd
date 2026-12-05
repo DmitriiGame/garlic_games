@@ -432,6 +432,10 @@ func _conclude(branch: Dictionary, event: Dictionary, event_id: String, which: S
 			unlock_gear("coffee")
 			offer_id = "coffee"
 		pending = _pick(event_id)
+	if not dead:
+		var found := str(branch.get("gear", ""))
+		if found != "" and grant_gear(found):
+			notes.append(gear_text(found, "name"))
 	var bad := dead
 	for key in deltas.keys():
 		if int(deltas[key]) < 0:
@@ -1358,6 +1362,55 @@ func roll_chapter_reward(which: int) -> String:
 	if pool.is_empty():
 		return ""
 	return pool[rng.randi_range(0, pool.size() - 1)]
+
+
+## Кладёт находку в слот забега. Оружие — на кнопку удара, остальное — в три слота.
+## Возвращает true, если вещь уже на герое, а не ждёт замены.
+func grant_gear(id: String) -> bool:
+	if id == "" or gear_by_id(id).is_empty():
+		return false
+	unlock_gear(id)
+	if _is_weapon_gear(id):
+		held_weapon = id
+		_pack_artifacts()
+		_sync_strike()
+		return true
+	if equipped.has(id):
+		_pack_artifacts()
+		return true
+	if equipped.size() >= 3:
+		if offer_id == "":
+			offer_id = id
+		return false
+	equipped.append(id)
+	_pack_artifacts()
+	if id == "patch":
+		stats["health"] = mini(stat_max("health"), int(stats.get("health", 0)) + 8)
+	_sync_strike()
+	return true
+
+
+func slot_ids() -> Array[String]:
+	var out: Array[String] = []
+	for raw in equipped:
+		var id := str(raw)
+		if id == "" or _is_weapon_gear(id) or out.has(id):
+			continue
+		if gear_by_id(id).is_empty():
+			continue
+		out.append(id)
+	for raw in artifacts:
+		var id := str(raw)
+		if id == "" or _is_weapon_gear(id) or out.has(id):
+			continue
+		if gear_by_id(id).is_empty():
+			continue
+		out.append(id)
+		if out.size() >= 3:
+			break
+	if out.size() > 3:
+		out.resize(3)
+	return out
 
 
 func take_offer(replace_index: int) -> void:

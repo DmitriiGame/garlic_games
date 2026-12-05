@@ -574,7 +574,7 @@
  "drone_wrong": {
   "setup": "The drone comes back and drops a parcel into the wrong life. The parcel bursts on a sign: children's socks, a charger, and a note, \"leave it by the door.\" There is no door on the roof. There are socks.",
   "a_label": "Take what's edible",
-  "a_text": "Nothing is edible, but the charger fits the flashlight. You pull the socks onto the kettle. The kettle says nothing, but it is warmer.",
+  "a_text": "Nothing is edible, but the charger fits the flashlight. The flashlight from the parcel is yours now. You pull the socks onto the kettle.",
   "b_label": "Don't touch someone else's address",
   "b_text": "The parcel soaks through. By evening another drone carries it off, already without the socks. The socks left on their own, and that is not your story."
  },
@@ -798,7 +798,7 @@
  "bag_patch": {
   "setup": "The bag of bags, which used to live in the overhead cupboard, becomes a patch. You work a bag into the hole, and the hole looks official.",
   "a_label": "Patch it",
-  "a_text": "The rain looks for another way in and, for a time, gives up. The bags rustle like an archive.",
+  "a_text": "The rain looks for another way in and, for a time, gives up. The patch stays on the backpack. The bags rustle like an archive.",
   "b_label": "Leave the hole as a window",
   "b_text": "Through the hole, a square of sky big enough for a helicopter. Lovely, and wet."
  },
@@ -889,7 +889,7 @@
  "car_glove": {
   "setup": "The glovebox holds on its word of honour and a strip of electrical tape. Inside: a passport with no photo, a sweet wrapper, and two rounds wrapped in the wiper instructions.",
   "a_label": "Take the rounds",
-  "a_text": "You leave the instructions. The wipers already know their work better than the city does.",
+  "a_text": "You leave the instructions. You wind the tape off the lid: it will be useful yet. The wipers already know their work better than the city does.",
   "b_label": "Shut the glovebox",
   "b_text": "Let it lie. Someone has already made off with the car's peace."
  },
