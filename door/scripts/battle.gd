@@ -623,8 +623,8 @@ func _catalog() -> Dictionary:
 			"v": {"name": "Пёс с банкой на хвосте", "en": "Dog with a tin on its tail", "max_hp": 48, "atk": 5, "trick": "lunge"},
 		},
 		"uber_cop": {
-			"a": {"name": "Участковый, щиток поднят", "en": "Constable, shield up", "max_hp": 56, "atk": 4, "trick": "shield", "shield_gain": 3, "club": 8, "club_every": 3, "whistle": "cockroach"},
-			"b": {"name": "Участковый, щиток опущен", "en": "Constable, shield down", "max_hp": 72, "atk": 5, "trick": "shield", "shield_gain": 4, "club": 10, "club_every": 3, "whistle": "cockroach"},
-			"v": {"name": "Толстый участковый", "en": "The fat constable", "max_hp": 64, "atk": 4, "trick": "shield", "shield_gain": 3, "club": 9, "club_every": 3, "whistle": "rat"},
+			"a": {"name": "Участковый, щиток поднят", "en": "Constable, shield up", "max_hp": 62, "atk": 6, "trick": "shield", "shield_gain": 4, "club": 11, "club_every": 3, "whistle": "cockroach"},
+			"b": {"name": "Участковый, щиток опущен", "en": "Constable, shield down", "max_hp": 78, "atk": 7, "trick": "shield", "shield_gain": 4, "club": 13, "club_every": 3, "whistle": "cockroach"},
+			"v": {"name": "Толстый участковый", "en": "The fat constable", "max_hp": 70, "atk": 6, "trick": "shield", "shield_gain": 4, "club": 12, "club_every": 3, "whistle": "rat"},
 		},
 	}
