@@ -4,6 +4,31 @@ extends Control
 ## на вебе свайп отпускается уже на другой клетке, и TextureButton.pressed не приходит.
 
 const Palette := preload("res://scripts/door_theme.gd")
+## Соседи не повторяются. Порядок фиксированный, чтобы сегменты не прыгали между кадрами.
+const ENERGY_ORDER: Array[int] = [0, 3, 5, 1, 4, 2, 0, 3, 5, 1]
+const ENERGY_FILLED: Array[Texture2D] = [
+	preload("res://art/ui/energy/filled/seg_00.png"),
+	preload("res://art/ui/energy/filled/seg_01.png"),
+	preload("res://art/ui/energy/filled/seg_02.png"),
+	preload("res://art/ui/energy/filled/seg_03.png"),
+	preload("res://art/ui/energy/filled/seg_04.png"),
+	preload("res://art/ui/energy/filled/seg_05.png"),
+]
+const ENERGY_EMPTY: Array[Texture2D] = [
+	preload("res://art/ui/energy/empty/seg_00.png"),
+	preload("res://art/ui/energy/empty/seg_01.png"),
+	preload("res://art/ui/energy/empty/seg_02.png"),
+	preload("res://art/ui/energy/empty/seg_03.png"),
+	preload("res://art/ui/energy/empty/seg_04.png"),
+	preload("res://art/ui/energy/empty/seg_05.png"),
+]
+const STRIKE_READY_FRAME := preload("res://art/ui/energy/strike_ready.png")
+const BOTTLE := Color("3b7f2c")
+const HP_FILL := preload("res://art/ui/hp/fill.png")
+const HP_EMPTY := preload("res://art/ui/hp/empty_tile.png")
+const HP_FRAME := preload("res://art/ui/hp/frame_9slice.png")
+const HP_EDGE_MASK := preload("res://art/ui/hp/edge_chip_mask.png")
+const HP_FILL_SHADER := preload("res://shaders/hp_fill.gdshader")
 
 signal finished(won: bool)
 signal help_requested
@@ -30,11 +55,11 @@ var card_scene: TextureRect
 var scene_bg: TextureRect
 var card_name: Label
 var ink_mat: ShaderMaterial
-var hero_fill: ColorRect
 var hero_label: Label
 var shield_label: Label
 var enemy_name: Label
-var enemy_fill: ColorRect
+var enemy_hp_mat: ShaderMaterial
+var enemy_hp_fill: ColorRect
 var intent: Label
 var energy_segs: Array = []
 var slot_buttons: Array = []
@@ -49,9 +74,10 @@ var effect_row: HBoxContainer
 var spell_titles: Dictionary = {}
 var spell_costs: Dictionary = {}
 var strike_icon: TextureRect
-var strike_pips: Array = []
+var strike_cost_label: Label
 var strike_badge: Label
 var strike_plate: StyleBoxFlat
+var strike_frame: NinePatchRect
 var brief_layer: Control
 var brief_title: Label
 var brief_sub: Label
@@ -216,12 +242,11 @@ func _story_card() -> Control:
 	card_name = _single_line("", 22)
 	card_name.size_flags_horizontal = Control.SIZE_SHRINK_END
 	name_row.add_child(card_name)
-	var life := _bar()
-	enemy_fill = life[1]
-	enemy_fill.color = Palette.MARKER
-	life[0].size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	life[0].custom_minimum_size = Vector2(180, 16)
-	name_row.add_child(life[0])
+	var life := _hp_bar()
+	enemy_hp_mat = life.get_meta("hp_mat")
+	enemy_hp_fill = life.get_meta("hp_fill")
+	life.custom_minimum_size = Vector2(160, 28)
+	name_row.add_child(life)
 	enemy_name = _single_line("0/0", 22)
 	enemy_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	name_row.add_child(enemy_name)
@@ -340,10 +365,7 @@ func _hero_row() -> Control:
 	hero_label = _line("вы", 22, display)
 	hero_label.custom_minimum_size = Vector2(64, 0)
 	row.add_child(hero_label)
-	var bar := _bar()
-	hero_fill = bar[1]
-	hero_fill.color = Palette.MARKER
-	row.add_child(bar[0])
+	row.add_child(_hp_bar())
 	shield_label = _line("щит 0", 20, body)
 	shield_label.custom_minimum_size = Vector2(90, 0)
 	row.add_child(shield_label)
@@ -488,7 +510,7 @@ func _paint_slot_plate(plate: StyleBoxFlat, active: bool, ready: bool) -> void:
 		plate.set_border_width_all(0)
 		return
 	plate.set_border_width_all(2)
-	plate.border_color = Color("7dce57") if ready else Color("4a403c")
+	plate.border_color = BOTTLE if ready else Color("4a403c")
 	plate.bg_color = Color("2a2214") if ready else Color("1a1614")
 
 
@@ -595,12 +617,18 @@ func _spell_row() -> Control:
 	var energy := HBoxContainer.new()
 	energy.add_theme_constant_override("separation", 4)
 	energy.add_child(_icon("res://art/ui/lightning.png"))
-	for _i in 10:
-		var seg := ColorRect.new()
+	for i in 10:
+		var seg := TextureRect.new()
 		seg.custom_minimum_size = Vector2(0, 22)
 		seg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		seg.color = Color("3a2422")
+		seg.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		seg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		seg.stretch_mode = TextureRect.STRETCH_SCALE
+		seg.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		seg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var which: int = ENERGY_ORDER[i]
+		seg.texture = ENERGY_EMPTY[which]
+		seg.set_meta("tex_i", which)
 		energy.add_child(seg)
 		energy_segs.append(seg)
 	energy_label = _single_line("0/10", 20)
@@ -680,6 +708,7 @@ func _open_brief(fight) -> void:
 		return
 	brief_open = true
 	var won: bool = fight.victory
+	_play_outcome_sound(won)
 	brief_title.text = Game.L("brief_win") if won else Game.L("brief_loss")
 	brief_title.add_theme_color_override("font_color", Color("7dce57") if won else Palette.MARKER)
 	var name := str(fight.enemy.get("name", ""))
@@ -737,65 +766,119 @@ func pose_win_brief() -> void:
 func _strike_button() -> Button:
 	var button := Button.new()
 	button.text = ""
-	button.custom_minimum_size = Vector2(138, 86)
+	button.custom_minimum_size = Vector2(132, 92)
 	button.clip_contents = true
 	button.focus_mode = Control.FOCUS_NONE
-	strike_plate = _weapon_plate()
-	button.add_theme_stylebox_override("normal", strike_plate)
-	button.add_theme_stylebox_override("hover", strike_plate)
-	button.add_theme_stylebox_override("pressed", strike_plate)
-	button.add_theme_stylebox_override("disabled", strike_plate)
-	button.add_theme_stylebox_override("focus", strike_plate)
-	var inner := VBoxContainer.new()
-	inner.set_anchors_preset(Control.PRESET_FULL_RECT)
-	inner.offset_left = 6
-	inner.offset_right = -6
-	inner.offset_top = 4
-	inner.offset_bottom = -4
-	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	inner.alignment = BoxContainer.ALIGNMENT_CENTER
-	button.add_child(inner)
-	var top := HBoxContainer.new()
-	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top.alignment = BoxContainer.ALIGNMENT_CENTER
-	top.add_theme_constant_override("separation", 3)
-	var bolt := _single_line("2", 14)
-	bolt.add_theme_color_override("font_color", Color("e2b84a"))
-	top.add_child(bolt)
-	strike_badge = _single_line("", 11)
-	strike_badge.visible = false
-	strike_badge.add_theme_color_override("font_color", Color("e2b84a"))
-	top.add_child(strike_badge)
-	for _i in 2:
-		var pip := ColorRect.new()
-		pip.custom_minimum_size = Vector2(8, 8)
-		pip.color = Color("7cc440")
-		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		top.add_child(pip)
-		strike_pips.append(pip)
-	inner.add_child(top)
+	strike_plate = StyleBoxFlat.new()
+	strike_plate.bg_color = Color("1a1614")
+	strike_plate.border_color = Color("4a403c")
+	strike_plate.set_border_width_all(2)
+	strike_plate.set_corner_radius_all(12)
+	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
+		button.add_theme_stylebox_override(state, strike_plate)
 	strike_icon = TextureRect.new()
-	strike_icon.custom_minimum_size = Vector2(28, 22)
+	strike_icon.set_anchors_preset(Control.PRESET_FULL_RECT)
+	strike_icon.offset_left = 3
+	strike_icon.offset_top = 3
+	strike_icon.offset_right = -3
+	strike_icon.offset_bottom = -3
 	strike_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	strike_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	strike_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	strike_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	strike_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if ResourceLoader.exists("res://art/tiles/baguette.png"):
 		strike_icon.texture = load("res://art/tiles/baguette.png")
-	inner.add_child(strike_icon)
-	var title := _line(Game.L("baguette_strike"), 13, display)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.autowrap_mode = TextServer.AUTOWRAP_OFF
-	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	spell_titles["strike"] = title
-	var cost := _line(Game.L("strike_cost") % 6, 13, display)
-	cost.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	cost.autowrap_mode = TextServer.AUTOWRAP_OFF
-	cost.add_theme_color_override("font_color", Color("e2b84a"))
-	cost.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	spell_costs["strike"] = cost
-	inner.add_child(title)
-	inner.add_child(cost)
+	button.add_child(strike_icon)
+	var scrim := ColorRect.new()
+	scrim.color = Color(0.04, 0.03, 0.03, 0.78)
+	scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	scrim.anchor_left = 0.0
+	scrim.anchor_right = 1.0
+	scrim.anchor_top = 1.0
+	scrim.anchor_bottom = 1.0
+	scrim.offset_left = 3
+	scrim.offset_right = -3
+	scrim.offset_top = -32
+	scrim.offset_bottom = -3
+	button.add_child(scrim)
+	strike_frame = NinePatchRect.new()
+	strike_frame.set_anchors_preset(Control.PRESET_FULL_RECT)
+	strike_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	strike_frame.texture = STRIKE_READY_FRAME
+	strike_frame.patch_margin_left = 24
+	strike_frame.patch_margin_top = 24
+	strike_frame.patch_margin_right = 24
+	strike_frame.patch_margin_bottom = 24
+	strike_frame.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	strike_frame.visible = false
+	button.add_child(strike_frame)
+	var cost_pill := Panel.new()
+	cost_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cost_pill.anchor_left = 0.0
+	cost_pill.anchor_top = 0.0
+	cost_pill.anchor_right = 0.0
+	cost_pill.anchor_bottom = 0.0
+	cost_pill.offset_left = 6
+	cost_pill.offset_top = 6
+	cost_pill.offset_right = 54
+	cost_pill.offset_bottom = 30
+	var pill := StyleBoxFlat.new()
+	pill.bg_color = Color(0.05, 0.04, 0.03, 0.88)
+	pill.set_corner_radius_all(8)
+	cost_pill.add_theme_stylebox_override("panel", pill)
+	button.add_child(cost_pill)
+	var cost_row := HBoxContainer.new()
+	cost_row.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cost_row.offset_left = 4
+	cost_row.offset_right = -4
+	cost_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cost_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	cost_row.add_theme_constant_override("separation", 2)
+	var bolt := TextureRect.new()
+	bolt.custom_minimum_size = Vector2(14, 14)
+	bolt.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bolt.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	bolt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if ResourceLoader.exists("res://art/ui/lightning.png"):
+		bolt.texture = load("res://art/ui/lightning.png")
+	cost_row.add_child(bolt)
+	strike_cost_label = _single_line("2", 16)
+	strike_cost_label.add_theme_color_override("font_color", Color("e2b84a"))
+	cost_row.add_child(strike_cost_label)
+	cost_pill.add_child(cost_row)
+	strike_badge = _single_line("", 12)
+	strike_badge.visible = false
+	strike_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	strike_badge.anchor_left = 1.0
+	strike_badge.anchor_right = 1.0
+	strike_badge.anchor_top = 0.0
+	strike_badge.anchor_bottom = 0.0
+	strike_badge.offset_left = -86
+	strike_badge.offset_top = 6
+	strike_badge.offset_right = -6
+	strike_badge.offset_bottom = 24
+	strike_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	strike_badge.add_theme_color_override("font_color", Color("e2b84a"))
+	_shadow_label(strike_badge)
+	button.add_child(strike_badge)
+	var dmg := _line(Game.L("strike_cost") % 6, 16, display)
+	dmg.anchor_left = 0.0
+	dmg.anchor_right = 1.0
+	dmg.anchor_top = 1.0
+	dmg.anchor_bottom = 1.0
+	dmg.offset_left = 4
+	dmg.offset_right = -4
+	dmg.offset_top = -30
+	dmg.offset_bottom = -2
+	dmg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dmg.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	dmg.autowrap_mode = TextServer.AUTOWRAP_OFF
+	dmg.clip_text = true
+	dmg.add_theme_color_override("font_color", Color("f3ead7"))
+	dmg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_shadow_label(dmg)
+	spell_costs["strike"] = dmg
+	button.add_child(dmg)
 	button.pressed.connect(func() -> void: _cast("strike"))
 	spell_buttons["strike"] = button
 	return button
@@ -852,25 +935,27 @@ func apply_locale() -> void:
 
 func _sync_strike_button() -> void:
 	var fight = Game.battle
-	if spell_titles.has("strike"):
-		var title: Label = spell_titles["strike"]
-		title.text = fight.strike_button_name() if fight != null else Game.L("baguette_strike")
+	var ready := false
+	var cost_n := 2
+	if fight != null:
+		cost_n = int(fight._spell_cost("strike"))
+		ready = int(fight.energy) >= cost_n and not bool(fight.over) and int(fight.jammed.get("strike", 0)) <= 0
+	if strike_cost_label != null:
+		strike_cost_label.text = str(cost_n)
 	if spell_costs.has("strike"):
 		var cost: Label = spell_costs["strike"]
 		var amount := 6
 		if fight != null:
 			amount = int(fight.strike_preview())
 		cost.text = Game.L("strike_cost") % amount
-	var ready := false
-	if fight != null:
-		ready = int(fight.energy) >= int(fight._spell_cost("strike")) and not bool(fight.over)
 	if strike_plate != null:
-		strike_plate.border_color = Color("7dce57") if ready else Color("4a403c")
+		strike_plate.border_color = Color("4a403c")
+		strike_plate.set_border_width_all(0 if ready else 2)
 		strike_plate.bg_color = Color("2a2214") if ready else Color("1a1614")
-	if spell_buttons.has("strike"):
-		(spell_buttons["strike"] as Button).modulate = Color.WHITE if ready else Color(0.55, 0.52, 0.5)
-	for pip in strike_pips:
-		(pip as ColorRect).color = Color("7cc440") if ready else Color("3a342e")
+	if strike_frame != null:
+		strike_frame.visible = ready
+	if strike_icon != null:
+		strike_icon.modulate = Color.WHITE if ready else Color(0.46, 0.42, 0.4)
 	if strike_badge != null:
 		var rifle := fight != null and str(fight.weapon) == "rifle"
 		strike_badge.visible = rifle
@@ -885,8 +970,20 @@ func _sync_strike_button() -> void:
 			icon_path = "res://art/gear/icon_pan.png"
 		"crowbar":
 			icon_path = "res://art/gear/icon_crowbar.png"
+	strike_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if str(fight.weapon) == "rifle" else CanvasItem.TEXTURE_FILTER_LINEAR
 	if ResourceLoader.exists(icon_path):
 		strike_icon.texture = load(icon_path)
+
+
+func _paint_energy(energy: int) -> void:
+	if energy_label != null:
+		energy_label.text = "%d/10" % energy
+	for i in energy_segs.size():
+		var seg: TextureRect = energy_segs[i]
+		var which := int(seg.get_meta("tex_i"))
+		var next: Texture2D = ENERGY_FILLED[which] if i < energy else ENERGY_EMPTY[which]
+		if seg.texture != next:
+			seg.texture = next
 
 
 func refresh() -> void:
@@ -912,13 +1009,9 @@ func refresh() -> void:
 	if int(fight.minion_hp) > 0:
 		extra = " +%d" % int(fight.minion_hp)
 	enemy_name.text = "%d/%d%s" % [int(fight.enemy["hp"]), enemy_max, extra]
-	_set_fill(enemy_fill, float(int(fight.enemy["hp"])) / float(enemy_max))
+	_set_fill(float(int(fight.enemy["hp"])) / float(enemy_max))
 	intent.text = str(fight.enemy.get("intent", ""))
-	var energy := int(fight.energy)
-	energy_label.text = "%d/10" % energy
-	for i in energy_segs.size():
-		var seg: ColorRect = energy_segs[i]
-		seg.color = Color("7cc440") if i < energy else Color("3a2422")
+	_paint_energy(int(fight.energy))
 	footer.text = Game.battle_reward_text()
 	_refresh_slots()
 	if intent != null:
@@ -1133,11 +1226,13 @@ func _commit_swap(a: Vector2i, b: Vector2i) -> void:
 		refresh()
 		return
 	await _play_steps(fight.board.anim_steps, ghosts)
+	if fight.over and fight.victory:
+		Sfx.play_var("battle/enemy_death", 3, -2.0)
 	_paint_icons(true)
 	_free_ghosts(ghosts)
 	await _play_enemy_beat(fight)
+	_show_fx_combo(0, _control_point(hero_label))
 	selected = Vector2i(-1, -1)
-	Sfx.play("ui/bad" if fight.hp < before_hp or not fight.victory else "ui/good", -6.0)
 	animating = false
 	refresh()
 	_react(before_hp, before_enemy, before_shield, fight)
@@ -1203,6 +1298,12 @@ func _play_steps(steps: Array, ghosts: Dictionary) -> void:
 				_burst(ghost.position + ghost.size * 0.5, kind)
 				index += 1
 			var combo := int(step.get("combo", 1))
+			var origin := Vector2(160, 280)
+			if not popping.is_empty():
+				var first: TextureRect = popping[0]
+				origin = first.position + first.size * 0.5
+			_show_fx_combo(combo, origin)
+			_play_tile_sounds(step.get("types", []))
 			if combo >= 2 and not popping.is_empty():
 				_combo_mark(combo, (popping[0] as TextureRect).position)
 			if popping.size() >= 5 or combo >= 3:
@@ -1431,13 +1532,23 @@ func _play_enemy_beat(fight) -> void:
 		if is_instance_valid(lunge):
 			lunge.kill()
 		photo.scale = Vector2.ONE
+	_show_fx_combo(0, _control_point(hero_label))
+	var gained_shield := int(hit.get("enemy_shield", 0))
+	if gained_shield > 0:
+		_pop_chip(_enemy_point(), "res://art/tiles/pot_lid.png", "+%d" % gained_shield, Color(0.82, 0.86, 0.9))
+		Sfx.play_var("battle/shield", 3, -5.0)
 	if hurt > 0:
 		_pulse_vignette(Color(0.72, 0.05, 0.04, 0.5))
 		_shake(6.0)
-		_float_near(hero_label, "-%d" % hurt, Palette.MARKER)
+		_float_up(_control_point(hero_label), "-%d" % hurt, Palette.MARKER, 34)
+		Sfx.play_var("battle/enemy_hit", 3, -3.0)
 	elif absorbed > 0 or blocked:
 		_pulse_vignette(Color(0.45, 0.52, 0.58, 0.45))
-		_float_near(hero_label, Game.L("blocked") if blocked else "-%d" % absorbed, Color(0.75, 0.8, 0.84))
+		Sfx.play_var("battle/shield", 3, -6.0)
+		if blocked:
+			_float_up(_control_point(hero_label), Game.L("blocked"), Color(0.75, 0.8, 0.84), 28)
+		else:
+			_pop_chip(_control_point(hero_label), "res://art/tiles/pot_lid.png", "-%d" % absorbed, Color(0.82, 0.86, 0.9))
 	if intent != null:
 		intent.add_theme_color_override("font_color", Palette.INK)
 	await _beat_wait(0.32 if not Game.reduce_motion else 0.16)
@@ -1467,22 +1578,6 @@ func _pulse_vignette(color: Color) -> void:
 	tw.tween_property(vignette, "color", Color(color.r, color.g, color.b, 0.0), 0.22)
 
 
-func _float_near(host: Control, text: String, color: Color) -> void:
-	if host == null:
-		return
-	var number := _line(text, 30, display)
-	number.add_theme_color_override("font_color", color)
-	var spot := host.get_global_rect()
-	number.position = get_global_transform().affine_inverse() * (spot.position + Vector2(0, 26))
-	number.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(number)
-	var tw := create_tween()
-	tw.set_parallel(true)
-	tw.tween_property(number, "position:y", number.position.y - 28, 0.32)
-	tw.tween_property(number, "modulate:a", 0.0, 0.36)
-	tw.finished.connect(number.queue_free)
-
-
 func pose_enemy_hit() -> void:
 	pose_lock = true
 	if photo != null:
@@ -1505,9 +1600,6 @@ func _react(before_hp: int, before_enemy: int, before_shield: int, fight) -> voi
 	var hurt := before_hp - int(fight.hp)
 	var healed := int(fight.hp) - before_hp
 	var shielded := int(fight.shield) - before_shield
-	for pop_text in fight.pops:
-		_float_text(str(pop_text), str(pop_text).begins_with("-"))
-	fight.pops.clear()
 	if dealt > 0 and mob_card != null:
 		var base := mob_card.rotation
 		var pop := create_tween()
@@ -1531,10 +1623,9 @@ func _cast(spell_id: String) -> void:
 	last_gesture_ms = Time.get_ticks_msec()
 	Sfx.note_input()
 	if Game.battle != null and Game.battle.cast(spell_id):
-		for pop_text in Game.battle.pops:
-			_float_text(str(pop_text), str(pop_text).begins_with("-"))
-		Game.battle.pops.clear()
-		Sfx.play("ui/tap", -8.0)
+		_show_fx_combo(0, _control_point(spell_buttons.get("strike", self)))
+		if Game.battle.over and Game.battle.victory:
+			Sfx.play_var("battle/enemy_death", 3, -2.0)
 		selected = Vector2i(-1, -1)
 		refresh()
 
@@ -1668,36 +1759,65 @@ func _cell_style(hot: bool, cursed: bool) -> StyleBoxTexture:
 	return preload("res://scripts/chalk_style.gd").cell(hot, cursed)
 
 
-func _bar() -> Array:
-	var bg := Panel.new()
-	bg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bg.custom_minimum_size = Vector2(0, 26)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("1a1210")
-	style.set_border_width_all(2)
-	style.border_color = Palette.RUST
-	style.set_corner_radius_all(3)
-	bg.add_theme_stylebox_override("panel", style)
+func _hp_bar() -> Control:
+	var bar := Control.new()
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar.custom_minimum_size = Vector2(120, 28)
+	bar.clip_contents = true
+	var empty := NinePatchRect.new()
+	empty.set_anchors_preset(Control.PRESET_FULL_RECT)
+	empty.offset_left = 4
+	empty.offset_top = 4
+	empty.offset_right = -4
+	empty.offset_bottom = -4
+	empty.texture = HP_EMPTY
+	empty.axis_stretch_horizontal = NinePatchRect.AXIS_STRETCH_MODE_TILE
+	empty.axis_stretch_vertical = NinePatchRect.AXIS_STRETCH_MODE_STRETCH
+	empty.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(empty)
 	var fill := ColorRect.new()
-	fill.anchor_left = 0.0
-	fill.anchor_right = 0.0
-	fill.anchor_top = 0.0
-	fill.anchor_bottom = 1.0
+	fill.set_anchors_preset(Control.PRESET_FULL_RECT)
 	fill.offset_left = 4
 	fill.offset_top = 4
+	fill.offset_right = -4
 	fill.offset_bottom = -4
-	fill.offset_right = 4
 	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bg.add_child(fill)
-	return [bg, fill]
+	fill.color = Color.WHITE
+	var mat := ShaderMaterial.new()
+	mat.shader = HP_FILL_SHADER
+	mat.set_shader_parameter("fill_tex", HP_FILL)
+	mat.set_shader_parameter("edge_mask", HP_EDGE_MASK)
+	mat.set_shader_parameter("mask_px", 28.0)
+	mat.set_shader_parameter("mask_edge", 8.0 / 28.0)
+	mat.set_shader_parameter("ratio", 1.0)
+	mat.set_shader_parameter("bar_px", 180.0)
+	fill.material = mat
+	fill.resized.connect(func() -> void:
+		mat.set_shader_parameter("bar_px", maxf(fill.size.x, 1.0))
+	)
+	bar.add_child(fill)
+	var frame := NinePatchRect.new()
+	frame.set_anchors_preset(Control.PRESET_FULL_RECT)
+	frame.texture = HP_FRAME
+	frame.patch_margin_left = 16
+	frame.patch_margin_top = 16
+	frame.patch_margin_right = 16
+	frame.patch_margin_bottom = 16
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(frame)
+	bar.set_meta("hp_mat", mat)
+	bar.set_meta("hp_fill", fill)
+	return bar
 
 
-func _set_fill(fill: ColorRect, ratio: float) -> void:
-	var clamped := clampf(ratio, 0.0, 1.0)
-	fill.anchor_left = 0.0
-	fill.anchor_right = clamped
-	fill.offset_left = 4.0
-	fill.offset_right = -4.0 if clamped > 0.04 else 0.0
+func _set_fill(ratio: float) -> void:
+	if enemy_hp_mat == null:
+		return
+	enemy_hp_mat.set_shader_parameter("ratio", clampf(ratio, 0.0, 1.0))
+	if enemy_hp_fill != null:
+		enemy_hp_mat.set_shader_parameter("bar_px", maxf(enemy_hp_fill.size.x, 1.0))
 
 
 func _figure_mat() -> ShaderMaterial:
@@ -1763,20 +1883,202 @@ func _show_tile_tip(cell: Vector2i) -> void:
 	tile_tip.visible = tile_tip.text != ""
 
 
-func _float_text(pop_text: String, on_enemy: bool) -> void:
-	var number := _line(pop_text, 28, display)
-	number.add_theme_color_override("font_color", Palette.MARKER if on_enemy else Palette.INK)
-	var host: Control = mob_card if on_enemy and mob_card != null else self
-	var spot := host.get_global_rect() if on_enemy else get_global_rect()
-	var anchor := spot.position + Vector2(spot.size.x * (0.62 if on_enemy else 0.72), 36.0 if on_enemy else 8.0)
-	number.position = get_global_transform().affine_inverse() * anchor
+func _play_tile_sounds(types: Array) -> void:
+	var heard := {}
+	for raw in types:
+		var tile := str(raw)
+		if heard.has(tile):
+			continue
+		heard[tile] = true
+		var id := ""
+		match tile:
+			"brains":
+				id = "battle/match_brains"
+			"bandage":
+				id = "battle/match_bandage"
+			"energy_drink":
+				id = "battle/match_energy"
+			"pot_lid":
+				id = "battle/match_lid"
+			"baguette", "pan", "crowbar", "rifle", "rifle_ammo":
+				id = "battle/match_baguette"
+		if id != "":
+			Sfx.play_var(id, 3, -7.0)
+
+
+func _play_outcome_sound(won: bool) -> void:
+	var id := "battle/win" if won else "battle/lose"
+	var wait := 0.34 if won else 0.05
+	get_tree().create_timer(wait).timeout.connect(func() -> void:
+		Sfx.play_var(id, 3, -3.0)
+	)
+
+
+func _show_fx_combo(combo: int, origin: Vector2) -> void:
+	var fight = Game.battle
+	if fight == null:
+		return
+	var keep: Array = []
+	var batch: Array = []
+	for item in fight.fx:
+		if int(item.get("combo", -1)) == combo:
+			batch.append(item)
+		else:
+			keep.append(item)
+	fight.fx = keep
+	var slot := 0
+	for item in batch:
+		var shift := Vector2(float(slot) * 18.0, float(slot) * -8.0)
+		_spawn_fx(item, origin + shift, shift)
+		slot += 1
+	if slot > 0:
+		_poke_counters()
+
+
+func _spawn_fx(item: Dictionary, origin: Vector2, shift: Vector2) -> void:
+	var kind := str(item.get("kind", ""))
+	var n := int(item.get("n", 0))
+	var signed := "%+d" % n
+	match kind:
+		"damage":
+			_float_up(_enemy_point() + shift, "-%d" % absi(n), Palette.MARKER, 36)
+			Sfx.play_var("battle/strike", 3, -3.0)
+		"heal":
+			_float_up(_control_point(hero_label) + shift, "+%d" % n, Color("7dce57"), 32)
+			Sfx.play_var("battle/heal", 3, -4.0)
+		"shield":
+			_pop_chip(_control_point(hero_label) + shift, "res://art/tiles/pot_lid.png", "+%d" % n, Color(0.82, 0.86, 0.9))
+			Sfx.play_var("battle/shield", 3, -4.0)
+		"energy":
+			_fly_chip(origin, energy_label, "res://art/ui/lightning.png", signed, Color("e2b84a"))
+		"ammo":
+			_fly_chip(origin, ammo_label, "res://art/ui/stat_ammo.png", signed, Color("f3ead7"))
+		"food":
+			_fly_chip(origin, food_label, "res://art/ui/stat_food.png", signed, Color("f3ead7"))
+		"lure":
+			_fly_chip(origin, weapon_label, "res://art/tiles/brains.png", "+%d" % n, Color(0.95, 0.55, 0.62))
+		_:
+			_float_up(origin, signed, Palette.INK, 28)
+
+
+func _float_up(at: Vector2, text: String, color: Color, size: int) -> void:
+	var number := _line(text, size, display)
+	number.add_theme_color_override("font_color", color)
+	_shadow_label(number)
+	number.position = at
+	number.z_index = 40
 	number.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	number.scale = Vector2(0.82, 0.82)
 	add_child(number)
-	var pop := create_tween()
-	pop.set_parallel(true)
-	pop.tween_property(number, "position:y", number.position.y - 36, 0.28)
-	pop.tween_property(number, "modulate:a", 0.0, 0.28)
-	pop.finished.connect(number.queue_free)
+	var rise := 16.0 if Game.reduce_motion else 54.0
+	var time := 0.32 if Game.reduce_motion else 0.68
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(number, "position:y", number.position.y - rise, time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(number, "scale", Vector2(1.08, 1.08), minf(0.16, time)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(number, "modulate:a", 0.0, time * 0.55).set_delay(time * 0.45)
+	tw.finished.connect(number.queue_free)
+
+
+func _pop_chip(at: Vector2, icon_path: String, text: String, color: Color) -> void:
+	var chip := _fx_chip(icon_path, text, color)
+	chip.position = at
+	chip.scale = Vector2(0.55, 0.55)
+	add_child(chip)
+	var rise := 8.0 if Game.reduce_motion else 30.0
+	var time := 0.3 if Game.reduce_motion else 0.58
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(chip, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(chip, "position:y", chip.position.y - rise, time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(chip, "modulate:a", 0.0, time * 0.5).set_delay(time * 0.5)
+	tw.finished.connect(chip.queue_free)
+
+
+func _fly_chip(origin: Vector2, target: Control, icon_path: String, text: String, color: Color) -> void:
+	var chip := _fx_chip(icon_path, text, color)
+	var start := origin if origin != Vector2.ZERO else _control_point(grid)
+	chip.position = start
+	chip.scale = Vector2(0.75, 0.75)
+	add_child(chip)
+	var dest := _control_point(target)
+	var time := 0.24 if Game.reduce_motion else 0.5
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(chip, "position", dest, time)
+	tw.tween_property(chip, "scale", Vector2(0.9, 0.9), time)
+	tw.chain().tween_property(chip, "modulate:a", 0.0, 0.14)
+	tw.finished.connect(chip.queue_free)
+	if target == null or Game.reduce_motion:
+		return
+	target.pivot_offset = target.size * 0.5
+	var pulse := create_tween()
+	pulse.tween_interval(time * 0.82)
+	pulse.tween_property(target, "scale", Vector2(1.16, 1.16), 0.08)
+	pulse.tween_property(target, "scale", Vector2.ONE, 0.1)
+
+
+func _fx_chip(icon_path: String, text: String, color: Color) -> Control:
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.z_index = 40
+	row.add_theme_constant_override("separation", 2)
+	var icon := TextureRect.new()
+	icon.custom_minimum_size = Vector2(26, 26)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if icon_path != "" and ResourceLoader.exists(icon_path):
+		icon.texture = load(icon_path)
+	row.add_child(icon)
+	var label := _line(text, 24, display)
+	label.add_theme_color_override("font_color", color)
+	_shadow_label(label)
+	row.add_child(label)
+	return row
+
+
+func _control_point(host: Control) -> Vector2:
+	if host == null:
+		return Vector2(80, 40)
+	var spot := host.get_global_rect()
+	return get_global_transform().affine_inverse() * (spot.position + Vector2(4, 0))
+
+
+func _enemy_point() -> Vector2:
+	var host: Control = photo if photo != null else mob_card
+	if host == null:
+		return Vector2(180, 180)
+	var spot := host.get_global_rect()
+	var mark := spot.position + Vector2(spot.size.x * 0.58, spot.size.y * 0.46)
+	return get_global_transform().affine_inverse() * mark
+
+
+func _poke_counters() -> void:
+	var fight = Game.battle
+	if fight == null:
+		return
+	if food_label != null:
+		food_label.text = str(int(Game.stats.get("food", 0)))
+	if ammo_label != null:
+		ammo_label.text = str(int(Game.stats.get("ammo", 0)))
+	if hero_label != null:
+		var shield := int(fight.shield)
+		hero_label.text = "%d+%d" % [int(fight.hp), shield] if shield > 0 else "%d" % int(fight.hp)
+	if energy_label != null:
+		_paint_energy(int(fight.energy))
+	if enemy_name != null and fight.enemy.has("hp"):
+		var enemy_max := maxi(1, int(fight.enemy.get("max_hp", 1)))
+		var extra := ""
+		if int(fight.minion_hp) > 0:
+			extra = " +%d" % int(fight.minion_hp)
+		enemy_name.text = "%d/%d%s" % [int(fight.enemy["hp"]), enemy_max, extra]
+		_set_fill(float(int(fight.enemy["hp"])) / float(enemy_max))
+	if weapon_label != null:
+		var weapon_name := str(fight.weapon_title())
+		var lure := int(fight.lure)
+		weapon_label.text = weapon_name if lure <= 0 else Game.L("next_hit") % [weapon_name, lure]
 
 
 func _process(_delta: float) -> void:
@@ -1786,7 +2088,7 @@ func _process(_delta: float) -> void:
 	if not is_visible_in_tree() or Game.battle == null:
 		return
 	var enemy_max := maxi(1, int(Game.battle.enemy.get("max_hp", 1)))
-	_set_fill(enemy_fill, float(int(Game.battle.enemy["hp"])) / float(enemy_max))
+	_set_fill(float(int(Game.battle.enemy["hp"])) / float(enemy_max))
 	if OS.is_debug_build() and OS.has_feature("web"):
 		_publish_debug()
 
@@ -1807,3 +2109,10 @@ func _line(text: String, size: int, font: Font) -> Label:
 	label.add_theme_color_override("font_color", Palette.INK)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return label
+
+
+func _shadow_label(label: Label) -> void:
+	label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.92))
+	label.add_theme_constant_override("shadow_offset_x", 0)
+	label.add_theme_constant_override("shadow_offset_y", 1)
+	label.add_theme_constant_override("shadow_outline_size", 4)

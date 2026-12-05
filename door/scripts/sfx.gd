@@ -16,6 +16,7 @@ var music_volume: float = 0.4
 var heard_input: bool = false
 var players: Dictionary = {}
 var ducked: bool = false
+var _voices: Array[AudioStreamPlayer] = []
 
 var _music: Array[AudioStreamPlayer] = []
 var _music_lead := 0
@@ -79,17 +80,53 @@ func note_input() -> void:
 
 
 func play(id: String, gain_db: float = 0.0) -> void:
-	if id == "":
+	_play_stream(_stream_for(id), gain_db, 1.0)
+
+
+## Случайный вариант prefix_1 … prefix_count и небольшой разброс высоты.
+func play_var(prefix: String, count: int = 3, gain_db: float = 0.0) -> void:
+	if prefix == "" or count < 1:
+		return
+	var index := (randi() % count) + 1
+	var pitch := randf_range(0.94, 1.07)
+	_play_stream(_stream_for("%s_%d" % [prefix, index]), gain_db, pitch)
+
+
+func _play_stream(stream: AudioStream, gain_db: float, pitch: float) -> void:
+	if stream == null:
 		return
 	if OS.has_feature("web") and not heard_input:
 		return
 	if muted or volume <= 0.001:
 		return
-	var player := _player(id)
-	if player == null:
-		return
+	var player := _voice()
+	player.stream = stream
+	player.pitch_scale = pitch
 	player.volume_db = gain_db
 	player.play()
+
+
+func _stream_for(id: String) -> AudioStream:
+	if id == "":
+		return null
+	var path := "res://audio/%s.ogg" % id
+	if not ResourceLoader.exists(path) and not FileAccess.file_exists(path):
+		return null
+	return load(path)
+
+
+func _voice() -> AudioStreamPlayer:
+	for player in _voices:
+		if not player.playing:
+			return player
+	if _voices.size() < 6:
+		var player := AudioStreamPlayer.new()
+		player.playback_type = PLAYBACK_STREAM
+		player.bus = "SFX"
+		add_child(player)
+		_voices.append(player)
+		return player
+	return _voices[randi() % _voices.size()]
 
 
 func set_volume(value: float) -> void:

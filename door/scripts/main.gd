@@ -1755,6 +1755,15 @@ func _debug_fight() -> void:
 	Game.battle.start(Game, {"enemy": "cockroach", "subtype": "a"})
 	Game.battle.energy = 3
 	Game.battle.lure = 0
+	var frac_at := href.find("hpfrac=")
+	if frac_at >= 0:
+		var rest := href.substr(frac_at + 7)
+		var amp := rest.find("&")
+		if amp >= 0:
+			rest = rest.substr(0, amp)
+		var frac := clampf(rest.to_float(), 0.0, 1.0)
+		var max_hp := maxi(1, int(Game.battle.enemy.get("max_hp", 1)))
+		Game.battle.enemy["hp"] = int(round(float(max_hp) * frac))
 	screens.battle.call("apply_locale")
 	screens.battle.call("refresh")
 	_show_screen(screens.battle)
