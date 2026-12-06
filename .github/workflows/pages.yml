@@ -56,15 +56,16 @@ jobs:
           cp "${RUNNER_TEMP}/godot-templates/"* "${HOME}/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
           test "$(cat "${HOME}/.local/share/godot/export_templates/${GODOT_VERSION}.stable/version.txt")" = "${GODOT_VERSION}.stable"
 
-      - name: Export the door game
+      - name: Use the committed door web export
         run: |
           set -euo pipefail
-          godot --headless --path door --import --quit
+          # Pages /door/ is the export committed at door/build/web (Godot preset path).
           mkdir -p /tmp/door-web
-          godot --headless --path door --export-release "Web" /tmp/door-web/index.html
+          cp -a door/build/web/. /tmp/door-web/
           test -s /tmp/door-web/index.html
           test -s /tmp/door-web/index.wasm
           test -s /tmp/door-web/index.pck
+          test -s /tmp/door-web/index.js
           if ! grep -q 'GODOT_THREADS_ENABLED = false' /tmp/door-web/index.html; then
             echo "Web export is not the single-threaded build."
             exit 1
