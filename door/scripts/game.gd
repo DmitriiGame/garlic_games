@@ -57,6 +57,7 @@ var run_over: bool = false
 var won: bool = false
 var ending_title: String = ""
 var ending_line: String = ""
+var ending_peaceful: bool = false
 var last_reveal: Dictionary = {}
 var source_label: String = RES_PATH
 var using_override: bool = false
@@ -200,6 +201,7 @@ func start_run(fixed_seed: int = -1) -> void:
 	won = false
 	ending_title = ""
 	ending_line = ""
+	ending_peaceful = false
 	last_reveal = {}
 	stats.clear()
 	var spec: Dictionary = meta.get("stats", {})
@@ -276,7 +278,7 @@ func choose(which: String) -> Dictionary:
 		battle = null
 		last_reveal = {
 			"text": _fill(str(branch.get("text", ""))),
-			"lead": str(branch.get("lead", "")),
+			"lead": _fill(str(branch.get("lead", ""))),
 			"deltas": {},
 			"notes": [],
 			"bad": false,
@@ -344,7 +346,12 @@ func finish_battle(victory: bool) -> Dictionary:
 
 func _conclude(branch: Dictionary, event: Dictionary, event_id: String, which: String) -> Dictionary:
 	clamp_notes.clear()
-	var deltas := _apply_effects(branch.get("effects", {}))
+	var effects: Dictionary = {}
+	if typeof(branch.get("effects", {})) == TYPE_DICTIONARY:
+		effects = (branch.get("effects", {}) as Dictionary).duplicate(true)
+	for key in _conditional_effects(branch).keys():
+		effects[key] = int(effects.get(key, 0)) + int(_conditional_effects(branch)[key])
+	var deltas := _apply_effects(effects)
 	var gained: Dictionary = deltas.duplicate()
 	if event_id == "courier_cod" and which == "b" and flags.get("rule_three_knocks", false) and int(seen.get("courier_cod", 0)) >= 3 and int(deltas.get("sanity", 0)) > 0:
 		var before_c := int(stats.get("sanity", 0))
@@ -362,6 +369,7 @@ func _conclude(branch: Dictionary, event: Dictionary, event_id: String, which: S
 	notes.append_array(clamp_notes)
 	var dead := bool(branch.get("kill", false))
 	var cause := "kill" if dead else ""
+	ending_peaceful = false
 	var title := str(branch.get("death_title", ""))
 	var line := str(branch.get("death_line", ""))
 	if not dead and int(stats.get("health", 0)) <= 0:
@@ -419,7 +427,8 @@ func _conclude(branch: Dictionary, event: Dictionary, event_id: String, which: S
 					title = L("series_end")
 					line = _fill(str(branch.get("text", "")))
 		ending_title = title
-		ending_line = line if line != "" else _fill(str(branch.get("text", "")))
+		ending_line = _fill(line) if line != "" else _fill(str(branch.get("text", "")))
+		ending_peaceful = bool(branch.get("ending", false)) and cause == "kill"
 	elif day >= chapter_days:
 		if chapter >= _chapter_count():
 			run_over = true
@@ -578,44 +587,50 @@ func _pick(avoid_id: String) -> Dictionary:
 	if day >= chapter_days:
 		var finale := _finale_event()
 		if not finale.is_empty():
-			_note_shown_type(finale)
-			return finale
+			var shown := _materialize(finale)
+			_note_shown_type(shown)
+			return shown
+	var owed := _owed_events()
 	var pool: Array[Dictionary] = []
 	var priority: Array[Dictionary] = []
-	for ev in events:
-		if typeof(ev) != TYPE_DICTIONARY:
-			continue
-		if not _eligible(ev):
-			continue
-		if _weight_of(ev) <= 0:
-			continue
-		pool.append(ev)
-		if bool(ev.get("priority", false)):
-			priority.append(ev)
+	if not owed.is_empty():
+		pool = owed
+	else:
+		for ev in events:
+			if typeof(ev) != TYPE_DICTIONARY:
+				continue
+			if not _eligible(ev):
+				continue
+			if _weight_of(ev) <= 0:
+				continue
+			pool.append(ev)
+			if bool(ev.get("priority", false)):
+				priority.append(ev)
 	if pool.is_empty():
 		var quiet := _fallback()
 		_note_shown_type(quiet)
 		return quiet
-	if not priority.is_empty():
-		pool = priority
-	if avoid_id != "" and pool.size() > 1:
-		var trimmed: Array[Dictionary] = []
-		for ev in pool:
-			if str(ev.get("id", "")) == avoid_id:
-				continue
-			trimmed.append(ev)
-		if not trimmed.is_empty():
-			pool = trimmed
-	var last := ""
-	if not recent_types.is_empty():
-		last = str(recent_types[recent_types.size() - 1])
-	if last != "":
-		var varied: Array[Dictionary] = []
-		for ev in pool:
-			if _event_type(ev) != last or _type_is_due(ev):
-				varied.append(ev)
-		if not varied.is_empty():
-			pool = varied
+	if owed.is_empty():
+		if not priority.is_empty():
+			pool = priority
+		if avoid_id != "" and pool.size() > 1:
+			var trimmed: Array[Dictionary] = []
+			for ev in pool:
+				if str(ev.get("id", "")) == avoid_id:
+					continue
+				trimmed.append(ev)
+			if not trimmed.is_empty():
+				pool = trimmed
+		var last := ""
+		if not recent_types.is_empty():
+			last = str(recent_types[recent_types.size() - 1])
+		if last != "":
+			var varied: Array[Dictionary] = []
+			for ev in pool:
+				if _event_type(ev) != last or _type_is_due(ev):
+					varied.append(ev)
+			if not varied.is_empty():
+				pool = varied
 	var total := 0
 	var weights: Array[int] = []
 	for ev in pool:
@@ -681,11 +696,31 @@ func _note_shown_type(ev: Dictionary) -> void:
 		recent_types.remove_at(0)
 
 
-func _eligible(ev: Dictionary) -> bool:
+func _owed_events() -> Array[Dictionary]:
+	var owed: Array[Dictionary] = []
+	for ev in events:
+		if typeof(ev) != TYPE_DICTIONARY:
+			continue
+		if not bool(ev.get("guarantee", false)):
+			continue
+		var flag := str(ev.get("guarantees", ""))
+		if flag != "" and flags.get(flag, false):
+			continue
+		var cond: Dictionary = ev.get("when", {})
+		var deadline := int(cond.get("max_day", -1))
+		if deadline < 0 or day < deadline:
+			continue
+		# Счётчик once не отменяет веху: карточка должна выйти, пока флаг сюжета не стоит.
+		if _eligible(ev, true) and _weight_of(ev) > 0:
+			owed.append(ev)
+	return owed
+
+
+func _eligible(ev: Dictionary, ignore_once: bool = false) -> bool:
 	var event_id := str(ev.get("id", ""))
 	var times := int(seen.get(event_id, 0))
 	var cap := 1 if bool(ev.get("once", true)) else int(ev.get("max_times", 3))
-	if times >= cap:
+	if not ignore_once and times >= cap:
 		return false
 	if _chapter_of(ev) != chapter:
 		return false
@@ -711,6 +746,9 @@ func _eligible(ev: Dictionary) -> bool:
 				break
 		if not ok:
 			return false
+	var clauses: Array = cond.get("flags_or", [])
+	if not clauses.is_empty() and not _flags_or(clauses):
+		return false
 	for prior_id in cond.get("seen_all", []):
 		if int(seen.get(str(prior_id), 0)) <= 0:
 			return false
@@ -742,6 +780,10 @@ func _materialize(ev: Dictionary) -> Dictionary:
 		var ok := true
 		for flag in req:
 			if not flags.get(str(flag), false):
+				ok = false
+				break
+		for flag in item.get("requires_none", []):
+			if flags.get(str(flag), false):
 				ok = false
 				break
 		if ok:
@@ -792,8 +834,59 @@ func _resolve_branch(raw: Dictionary) -> Dictionary:
 					continue
 				acc += maxi(1, int(entry.get("w", 1)))
 				if roll <= acc:
-					return entry
+					return _roll_with_parent(entry, raw)
 	return raw
+
+
+func _roll_with_parent(entry: Dictionary, raw: Dictionary) -> Dictionary:
+	var picked := entry.duplicate(true)
+	if not picked.has("battle") and typeof(raw.get("battle", null)) == TYPE_DICTIONARY:
+		picked["battle"] = raw["battle"]
+		if raw.has("lead") and not picked.has("lead"):
+			picked["lead"] = raw["lead"]
+	if not picked.has("effects_if") and raw.has("effects_if"):
+		picked["effects_if"] = raw["effects_if"]
+	return picked
+
+
+func _flags_or(clauses: Array) -> bool:
+	for clause in clauses:
+		if typeof(clause) != TYPE_DICTIONARY:
+			continue
+		var row: Dictionary = clause
+		var ok := true
+		for flag in row.get("flags_all", []):
+			if not flags.get(str(flag), false):
+				ok = false
+				break
+		if not ok:
+			continue
+		for flag in row.get("flags_none", []):
+			if flags.get(str(flag), false):
+				ok = false
+				break
+		if ok:
+			return true
+	return false
+
+
+func _conditional_effects(branch: Dictionary) -> Dictionary:
+	var extra := {}
+	var rules: Variant = branch.get("effects_if", [])
+	if typeof(rules) != TYPE_ARRAY:
+		return extra
+	for rule in rules:
+		if typeof(rule) != TYPE_DICTIONARY:
+			continue
+		var row: Dictionary = rule
+		if not _flags_or([row]):
+			continue
+		var fx: Variant = row.get("effects", {})
+		if typeof(fx) != TYPE_DICTIONARY:
+			continue
+		for key in (fx as Dictionary).keys():
+			extra[str(key)] = int(extra.get(str(key), 0)) + int((fx as Dictionary)[key])
+	return extra
 
 
 func _apply_effects(effects: Variant) -> Dictionary:
@@ -897,7 +990,116 @@ func _fill(text: String) -> String:
 	filled = filled.replace("{chapter}", str(chapter))
 	for id in STAT_ORDER:
 		filled = filled.replace("{%s}" % id, str(int(stats.get(id, 0))))
-	return filled
+	return _cut_ifs(filled).strip_edges()
+
+
+func _cut_ifs(text: String) -> String:
+	var out := ""
+	var i := 0
+	while i < text.length():
+		var neg := text.substr(i, 7) == "{ifnot:"
+		var opener := text.substr(i, 4) == "{if:" or neg
+		if not opener:
+			out += text.substr(i, 1)
+			i += 1
+			continue
+		var head := 7 if neg else 4
+		var brace := text.find("}", i + head)
+		var end := text.find("{/if}", i + head)
+		if brace < 0 or end < 0 or brace > end:
+			out += text.substr(i, 1)
+			i += 1
+			continue
+		var spec := text.substr(i + head, brace - (i + head))
+		var depth := 1
+		var j := brace + 1
+		while j < text.length() and depth > 0:
+			if text.substr(j, 4) == "{if:" or text.substr(j, 7) == "{ifnot:":
+				depth += 1
+				j += 1
+				continue
+			if text.substr(j, 5) == "{/if}":
+				depth -= 1
+				if depth == 0:
+					break
+				j += 5
+				continue
+			j += 1
+		if depth != 0:
+			out += text.substr(i, 1)
+			i += 1
+			continue
+		var body := text.substr(brace + 1, j - (brace + 1))
+		if _if_holds(spec, neg):
+			out += _cut_ifs(body)
+		i = j + 5
+	while out.find("\n\n\n") >= 0:
+		out = out.replace("\n\n\n", "\n\n")
+	return out
+
+
+func _if_holds(spec: String, neg: bool) -> bool:
+	var ok := true
+	var any := false
+	for part in spec.split(","):
+		var flag := part.strip_edges()
+		if flag == "":
+			continue
+		any = true
+		if not flags.get(flag, false):
+			ok = false
+	if not any:
+		return false
+	return not ok if neg else ok
+
+
+func path_step() -> int:
+	var step := 0
+	if flags.get("p1_rules", false):
+		step = 1
+	if flags.get("p2_lock", false):
+		step = 2
+	if flags.get("p3_route", false):
+		step = 3
+	if flags.get("p4_ready", false):
+		step = 4
+	return step
+
+
+func water_rank() -> int:
+	if chapter != 1:
+		return -1
+	var rank := 0
+	if day >= 8:
+		rank = 1
+	if day >= 18:
+		rank = 2
+	if day >= 26 or day >= chapter_days:
+		rank = 3
+	if flags.get("water_1", false):
+		rank = maxi(rank, 1)
+	if flags.get("water_2", false):
+		rank = maxi(rank, 2)
+	if flags.get("water_3", false):
+		rank = maxi(rank, 3)
+	return rank
+
+
+func progress_line() -> String:
+	if chapter != 1:
+		return ""
+	var water := ""
+	match water_rank():
+		0:
+			water = "Water: basement" if lang == "en" else "Вода: подвал"
+		1:
+			water = "Water: floor 1" if lang == "en" else "Вода: 1-й этаж"
+		2:
+			water = "Water: floor 2" if lang == "en" else "Вода: 2-й этаж"
+		_:
+			water = "Water: your floor" if lang == "en" else "Вода: ваш этаж"
+	var path := "Way up: %d/4" if lang == "en" else "Путь наверх: %d/4"
+	return "%s · %s" % [path % path_step(), water]
 
 
 func _chapter_count() -> int:
@@ -957,12 +1159,21 @@ func _weight_of(ev: Dictionary) -> int:
 
 
 func _finale_event() -> Dictionary:
-	var finale_id := str(_chapter_info(chapter).get("finale", ""))
-	if finale_id == "" or not by_id.has(finale_id):
-		return {}
-	var ev: Dictionary = by_id[finale_id]
-	if _eligible(ev):
-		return ev
+	var info := _chapter_info(chapter)
+	var ids: Array = []
+	var listed: Variant = info.get("finales", [])
+	if typeof(listed) == TYPE_ARRAY and not (listed as Array).is_empty():
+		ids = listed
+	else:
+		var one := str(info.get("finale", ""))
+		if one != "":
+			ids.append(one)
+	for finale_id in ids:
+		var key := str(finale_id)
+		if by_id.has(key) and _eligible(by_id[key]):
+			return by_id[key]
+	if chapter == 1 and by_id.has("new_lower_floors"):
+		return by_id["new_lower_floors"]
 	return {}
 
 
@@ -1073,6 +1284,7 @@ func load_checkpoint() -> bool:
 	won = false
 	ending_title = ""
 	ending_line = ""
+	ending_peaceful = false
 	last_reveal = {}
 	stats.clear()
 	var saved_stats: Dictionary = parsed.get("stats", {})
@@ -1566,6 +1778,7 @@ const UI_RU := {
 	"the_end": "Это конец", "result": "Итог", "chapter_done": "Глава пройдена",
 	"again": "Ещё раз", "retry": "Главу заново", "fresh": "С начала", "same_seed": "То же зерно",
 	"home": "На титр", "series_closed": "СЕРИЯ ЗАКРЫТА", "series_cut": "СЕРИЯ ОБОРВАЛАСЬ",
+	"ending_kicker": "КОНЦОВКА",
 	"seed_line": "зерно %d  ·  глава %d  ·  день %d  ·  всего %d",
 	"missing": "нет", "not_now": "не сейчас",
 	"victory": "Победа:", "victory_plain": "Победа: вы ещё дышите.",
@@ -1616,6 +1829,7 @@ const UI_EN := {
 	"the_end": "This is the end", "result": "The tally", "chapter_done": "Chapter clear",
 	"again": "Once more", "retry": "Retry chapter", "fresh": "From the start", "same_seed": "Same seed",
 	"home": "Title", "series_closed": "SERIES CLOSED", "series_cut": "SERIES CUT SHORT",
+	"ending_kicker": "ENDING",
 	"seed_line": "seed %d  ·  chapter %d  ·  day %d  ·  total %d",
 	"missing": "need", "not_now": "not now",
 	"victory": "Victory:", "victory_plain": "Victory: you are still breathing.",

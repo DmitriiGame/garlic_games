@@ -51,8 +51,10 @@ var reveal_art: Panel
 var day_stamp: Label
 var reveal_stamp: Label
 var day_title: Label
+var day_path: Label
+var reveal_path: Label
 var day_text: RichTextLabel
-var day_hint: Label
+var path_shown := -1
 var choice_a: Button
 var choice_b: Button
 var reveal_text: RichTextLabel
@@ -722,11 +724,11 @@ func _build_day() -> Control:
 	var box := _column(screen)
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 12)
-	day_title = _label("Глава 1 · Квартира · День 01", 26, INK, display, HORIZONTAL_ALIGNMENT_LEFT)
+	day_title = _label("Глава 1 · Пока дом дышит · День 01", 26, INK, display, HORIZONTAL_ALIGNMENT_LEFT)
 	day_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	day_title.autowrap_mode = TextServer.AUTOWRAP_OFF
-	day_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	day_title.clip_text = true
+	day_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	day_title.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	day_title.clip_text = false
 	top.add_child(day_title)
 	var help := _button("?", false, 56)
 	help.custom_minimum_size = Vector2(64, 56)
@@ -741,10 +743,10 @@ func _build_day() -> Control:
 	mute_buttons.append(mute)
 	top.add_child(mute)
 	box.add_child(top)
+	day_path = _label("", 20, MUTED, body, HORIZONTAL_ALIGNMENT_LEFT)
+	day_path.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(day_path)
 	box.add_child(_stat_row())
-	day_hint = _label("", 22, INK, body, HORIZONTAL_ALIGNMENT_LEFT)
-	day_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(day_hint)
 	var art := _art_host(420)
 	art.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	art.size_flags_stretch_ratio = 1.35
@@ -778,6 +780,9 @@ func _build_reveal() -> Control:
 	var box := _column(screen)
 	and_then = _label(Game.L("and_then"), 28, BLOOD, display, HORIZONTAL_ALIGNMENT_LEFT)
 	box.add_child(and_then)
+	reveal_path = _label("", 20, MUTED, body, HORIZONTAL_ALIGNMENT_LEFT)
+	reveal_path.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(reveal_path)
 	var art := _art_host(360)
 	art.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	reveal_art = art
@@ -858,7 +863,7 @@ func _build_chapter() -> Control:
 	box.add_child(chapter_kicker)
 	chapter_number = _label("1", 96, BLOOD, display, HORIZONTAL_ALIGNMENT_CENTER)
 	box.add_child(chapter_number)
-	chapter_name = _label("Квартира", 48, INK, display, HORIZONTAL_ALIGNMENT_CENTER)
+	chapter_name = _label("Пока дом дышит", 48, INK, display, HORIZONTAL_ALIGNMENT_CENTER)
 	chapter_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(chapter_name)
 	var rule := ColorRect.new()
@@ -1200,21 +1205,43 @@ func _show_screen(screen: Control) -> void:
 	var previous := current
 	transition_token += 1
 	var token := transition_token
-	screen.visible = true
-	screen.modulate.a = 0.0
 	_lock_input()
-	var tween := create_tween()
-	screen_tween = tween
-	tween.set_parallel(true)
-	tween.tween_property(screen, "modulate:a", 1.0, 0.22)
-	if previous != null and previous != screen:
-		tween.tween_property(previous, "modulate:a", 0.0, 0.16)
-	tween.chain().tween_callback(func() -> void:
+	if previous == null or not is_instance_valid(previous):
+		screen.visible = true
+		screen.modulate.a = 0.0
+		current = screen
+		var fade_in := create_tween()
+		screen_tween = fade_in
+		fade_in.tween_property(screen, "modulate:a", 1.0, 0.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		fade_in.tween_callback(func() -> void:
+			if token != transition_token:
+				return
+			_finish_transition(screen, null)
+		)
+		if screen == screens.title:
+			_refresh_title()
+		return
+	var fade_out := create_tween()
+	screen_tween = fade_out
+	fade_out.tween_property(previous, "modulate:a", 0.0, 0.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	fade_out.tween_callback(func() -> void:
 		if token != transition_token:
 			return
-		_finish_transition(screen, previous)
+		if is_instance_valid(previous):
+			previous.visible = false
+			previous.modulate.a = 1.0
+		screen.visible = true
+		screen.modulate.a = 0.0
+		current = screen
+		var fade_in := create_tween()
+		screen_tween = fade_in
+		fade_in.tween_property(screen, "modulate:a", 1.0, 0.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		fade_in.tween_callback(func() -> void:
+			if token != transition_token:
+				return
+			_finish_transition(screen, previous)
+		)
 	)
-	current = screen
 	if screen == screens.title:
 		_refresh_title()
 
@@ -1266,8 +1293,15 @@ func _restore_visible_screen() -> void:
 		node.modulate.a = 1.0
 
 
+func _layout_speech(text: String) -> String:
+	var rx := RegEx.new()
+	if rx.compile("([.!?…:])[ \\t]+(—)") != OK:
+		return text
+	return rx.sub(text, "$1\n$2", true)
+
+
 func _type_into(label: RichTextLabel, text: String) -> void:
-	label.text = text
+	label.text = _layout_speech(text)
 	var count := label.get_total_character_count()
 	if count <= 0:
 		count = text.length()
@@ -1349,10 +1383,26 @@ func _open_editor() -> void:
 	_show_screen(screens.editor)
 
 
+func _refresh_progress() -> void:
+	var line := Game.progress_line()
+	var step := Game.path_step()
+	for label in [day_path, reveal_path]:
+		if label == null:
+			continue
+		label.visible = line != ""
+		label.text = line
+	if day_path != null and line != "" and step > path_shown and path_shown >= 0:
+		day_path.modulate = Color(1.2, 0.82, 0.45)
+		var blink := create_tween()
+		blink.tween_property(day_path, "modulate", Color.WHITE, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if line != "":
+		path_shown = step
+
+
 func _show_day() -> void:
 	Sfx.set_duck(false)
 	day_title.text = Game.header_text()
-	day_hint.text = Game.night_hint()
+	_refresh_progress()
 	_refresh_stats(false)
 	_refresh_mute()
 	var highlight := Game.is_highlight()
@@ -1490,6 +1540,7 @@ func _show_reveal(reveal: Dictionary) -> void:
 		Sfx.play("ui/good", -2.0)
 	if next_button:
 		next_button.disabled = false
+	_refresh_progress()
 	_show_screen(screens.reveal)
 
 
@@ -1528,9 +1579,13 @@ func _show_chapter() -> void:
 	Sfx.set_duck(false)
 	var report: Dictionary = Game.chapter_report
 	var number := int(report.get("number", Game.chapter))
-	chapter_kicker.text = Game.L("chapter_done")
+	var roof := number == 1
+	chapter_kicker.text = Game.L("ending_kicker") if roof else Game.L("chapter_done")
+	chapter_kicker.add_theme_color_override("font_color", INK if roof else BLOOD)
 	chapter_number.text = "%02d" % number
+	chapter_number.visible = not roof
 	chapter_name.text = str(report.get("name", Game.chapter_title(number)))
+	chapter_name.add_theme_font_size_override("font_size", 64 if roof else 48)
 	chapter_line.text = str(report.get("line", ""))
 	chapter_next.text = str(report.get("next", "Дальше"))
 	for child in chapter_bits.get_children():
@@ -1568,15 +1623,19 @@ func _on_chapter_next() -> void:
 func _show_end() -> void:
 	Sfx.set_duck(true)
 	var won := Game.won
-	end_kicker.text = Game.L("series_closed") if won else Game.L("series_cut")
-	end_kicker.add_theme_color_override("font_color", INK if won else BLOOD)
+	var peaceful := Game.ending_peaceful and not won
+	var calm := won or peaceful
+	end_kicker.text = Game.L("series_closed") if won else (Game.L("ending_kicker") if peaceful else Game.L("series_cut"))
+	end_kicker.add_theme_color_override("font_color", INK if calm else BLOOD)
 	end_day.text = "%02d" % Game.day
-	end_day.add_theme_color_override("font_color", INK if won else BLOOD)
+	end_day.add_theme_font_size_override("font_size", 36 if peaceful else 92)
+	end_day.add_theme_color_override("font_color", INK if calm else BLOOD)
 	end_title.text = Game.ending_title
-	end_title.add_theme_color_override("font_color", INK if won else BLOOD)
+	end_title.add_theme_font_size_override("font_size", 64 if peaceful else 46)
+	end_title.add_theme_color_override("font_color", INK if calm else BLOOD)
 	end_line.text = Game.ending_line
 	if end_rule:
-		end_rule.color = INK if won else BLOOD
+		end_rule.color = INK if calm else BLOOD
 	for child in end_bits.get_children():
 		child.queue_free()
 	for bit in Game.epitaphs(4):
@@ -1588,26 +1647,35 @@ func _show_end() -> void:
 		end_stats.add_child(_label("%s %d" % [Game.stat_label(id), value], 28, BLOOD if (id == "health" and value <= 8) or (id != "health" and value <= 1) else INK, display, HORIZONTAL_ALIGNMENT_CENTER))
 	end_seed.text = Game.L("seed_line") % [Game.seed_value, Game.chapter, Game.day, Game.total_day()]
 	if end_again:
-		end_again.text = Game.L("again") if won else Game.L("retry")
+		end_again.text = Game.L("again") if calm else Game.L("retry")
 	if end_fresh:
 		end_fresh.visible = not won
+		end_fresh.text = Game.L("fresh")
 	var photo := "res://art/hero.webp" if won else str(Game.last_reveal.get("image", "res://art/hero.webp"))
 	_present_photo(end_photo, photo, true)
 	if end_mark:
+		end_mark.visible = not peaceful
 		end_mark.text = "V" if won else "X"
-		end_mark.add_theme_color_override("font_color", BLOOD if not won else INK)
+		end_mark.add_theme_color_override("font_color", BLOOD if not calm else INK)
 		end_mark.modulate.a = 0.0
-		var ink := create_tween()
-		ink.tween_property(end_mark, "modulate:a", 0.55, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	_soft_reaction(not won, end_photo)
+		if not peaceful:
+			var ink := create_tween()
+			ink.tween_property(end_mark, "modulate:a", 0.55, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_soft_reaction(not calm, end_photo)
 	if won:
 		Sfx.play("ui/win", -2.0)
+	elif peaceful:
+		Sfx.play("ui/good", -2.0)
 	else:
 		Sfx.play("ui/death", -2.0)
 	_show_screen(screens["end"])
 
 
 func _run_shots() -> void:
+	if OS.get_environment("DOOR_SHOT") == "ch1":
+		await _shot_ch1()
+		get_tree().quit()
+		return
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_fit_column()
@@ -1874,6 +1942,37 @@ func _maybe_web_card() -> void:
 	Game.stats = {"food": 0, "health": 0, "sanity": 2, "ammo": 1} if not won else {"food": 4, "health": 3, "sanity": 2, "ammo": 1}
 	Game.last_reveal = {"image": "res://art/scenes/door.webp"}
 	_show_end()
+
+
+func _shot_ch1() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_fit_column()
+	Game.start_run(7)
+	Game.lang = "ru"
+	Game._apply_lang_meta()
+	Game.tutorial_story = true
+	Game.tutorial_match3 = true
+	Game.loadout_done = true
+	Game.offer_id = ""
+	Game.chapter = 1
+	Game.day = 11
+	Game.flags = {"p1_rules": true, "p2_lock": true, "water_1": true}
+	Game.flag_order = ["p1_rules", "p2_lock", "water_1"]
+	Game.pending = Game.by_id["knock_soft"]
+	_show_day()
+	_skip_type()
+	await get_tree().create_timer(0.85).timeout
+	await _shot("ch1-speech")
+	Game.pending = Game.by_id["new_bunker_door"]
+	Game.day = 27
+	Game.stats["health"] = 40
+	Game.stats["sanity"] = 6
+	Game.stats["food"] = 4
+	Game.choose("a")
+	_show_end()
+	await get_tree().create_timer(0.85).timeout
+	await _shot("ch1-ending")
 
 
 func _shot(shot_name: String) -> void:

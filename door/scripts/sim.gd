@@ -68,8 +68,8 @@ func _check_data(game: Node, errors: Array[String]) -> void:
 
 func _check_chains(game: Node, errors: Array[String]) -> void:
 	game.start_run(1)
-	if str(game.pending.get("id", "")) != "knock_soft":
-		errors.append("ход 1 не открывается стуком, а %s" % game.pending.get("id", ""))
+	if str(game.pending.get("id", "")) != "new_intro":
+		errors.append("ход 1 не открывается прологом, а %s" % game.pending.get("id", ""))
 	var chains := [
 		{"flags": ["let_neighbor"], "day": 8, "id": "neighbor_later"},
 		{"flags": ["refused_neighbor"], "day": 8, "id": "neighbor_note"},
@@ -284,6 +284,14 @@ func _touches_ammo(branch: Variant) -> bool:
 
 
 func _pick_choice(game: Node, policy: String) -> String:
+	var event_id := str(game.pending.get("id", ""))
+	if policy == "careful":
+		if event_id == "new_last_night":
+			return "a"
+		if event_id == "new_bunker_door" or event_id == "new_gazon_returns":
+			return "b"
+		if event_id == "cult_due":
+			return "a"
 	if policy == "random":
 		return "a" if game.rng.randi() % 2 == 0 else "b"
 	var score_a := _score(game, "a", policy)
@@ -375,5 +383,5 @@ func _scripted_death(game: Node, errors: Array[String]) -> void:
 	var reveal: Dictionary = game.choose("b")
 	if not bool(reveal.get("dead", false)) or game.won:
 		errors.append("хор не убивает согласившегося")
-	if game.ending_title != "Вступил в хор":
+	if game.ending_title != "Общий голос":
 		errors.append("неверная карточка смерти: %s" % game.ending_title)
