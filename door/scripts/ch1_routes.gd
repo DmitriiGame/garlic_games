@@ -18,6 +18,7 @@ func _initialize() -> void:
 	_check_finales(game, errors)
 	_check_routes(game, errors)
 	_check_rolls(game, errors)
+	_check_milestones(game, errors)
 	_walk(game, errors)
 	_finish(errors)
 
@@ -125,6 +126,8 @@ func _check_routes(game: Node, errors: Array[String]) -> void:
 				continue
 			if not game.flags.get(str(row.roof), false):
 				errors.append("%s не ставит %s" % [row.id, row.roof])
+			if game.ending_peaceful:
+				errors.append("%s открывает экран смерти" % row.id)
 	_arm(game, ["zina_bunker"])
 	game.day = 27
 	game.pending = game.by_id["new_bunker_door"]
@@ -132,6 +135,8 @@ func _check_routes(game: Node, errors: Array[String]) -> void:
 	var bunker: Dictionary = game.choose("a")
 	if not bool(bunker.get("dead", false)) or game.ending_title != "Бункер без номера":
 		errors.append("бункер: %s" % game.ending_title)
+	elif not game.ending_peaceful:
+		errors.append("бункер выглядит как смерть")
 	_arm(game, ["believed_soldier", "evac_lie"])
 	game.day = 27
 	game.pending = game.by_id["new_gazon_returns"]
@@ -148,6 +153,18 @@ func _check_routes(game: Node, errors: Array[String]) -> void:
 		errors.append("нижние этажи: %s" % game.ending_title)
 	if int(game.stats.get("health", 0)) <= 0:
 		errors.append("нижние этажи списали здоровье")
+	elif not game.ending_peaceful:
+		errors.append("нижние этажи выглядят как смерть")
+	game.start_run(9)
+	game.lang = "ru"
+	game._apply_lang_meta()
+	if game.chapter_title(1) != "Пока дом дышит":
+		errors.append("глава называется %s" % game.chapter_title(1))
+	game.stats["health"] = 40
+	game.stats["sanity"] = 6
+	game._conclude({"kill": true, "text": "Зеркало не врало.", "death_title": "Зеркало не врёт", "death_line": "Ты открыл назло себе."}, {}, "mirror_day", "b")
+	if game.ending_peaceful or game.ending_title != "Зеркало не врёт":
+		errors.append("именная смерть стала концовкой")
 
 
 func _check_rolls(game: Node, errors: Array[String]) -> void:
@@ -174,6 +191,42 @@ func _check_rolls(game: Node, errors: Array[String]) -> void:
 	cost = game._conditional_effects(game.by_id["new_finale_fire"]["a"])
 	if int(cost.get("health", 0)) != 0:
 		errors.append("доска не отменяет цену края")
+
+
+func _check_milestones(game: Node, errors: Array[String]) -> void:
+	_arm(game, [])
+	game.day = 10
+	game.seen["new_p1_rules"] = 4
+	var card: Dictionary = game._pick("")
+	if str(card.get("id", "")) != "new_p1_rules":
+		errors.append("ход 10 не держит правила: %s" % card.get("id", ""))
+	game.flags["p1_rules"] = true
+	card = game._pick("")
+	if str(card.get("id", "")) != "new_p2_lock":
+		errors.append("после правил не замок: %s" % card.get("id", ""))
+	game.day = 15
+	game.seen["new_p2_lock"] = 3
+	card = game._pick("")
+	if str(card.get("id", "")) != "new_p2_lock":
+		errors.append("ход 15 не держит замок: %s" % card.get("id", ""))
+	game.flags["p2_lock"] = true
+	game.day = 24
+	game.seen["new_scout_stairs"] = 2
+	card = game._pick("")
+	if str(card.get("id", "")) != "new_scout_stairs":
+		errors.append("ход 24 не держит путь: %s" % card.get("id", ""))
+	game.flags["route_chosen"] = true
+	game.flags["route_stairs"] = true
+	game.flags["p3_route"] = true
+	game.day = 28
+	game.seen["new_p4_ready_stairs"] = 2
+	card = game._pick("")
+	if str(card.get("id", "")) != "new_p4_ready_stairs":
+		errors.append("ход 28 не держит сборы: %s" % card.get("id", ""))
+	game.flags["p4_ready"] = true
+	card = game._pick("")
+	if str(card.get("id", "")).begins_with("new_p4"):
+		errors.append("веха 4 повторяется")
 
 
 func _walk(game: Node, errors: Array[String]) -> void:
