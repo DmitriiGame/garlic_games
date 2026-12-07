@@ -1940,9 +1940,11 @@ func _shot_ch1() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_fit_column()
+	Game.start_run(7)
+	Game.lang = "ru"
+	Game._apply_lang_meta()
 	Game.tutorial_story = true
 	Game.tutorial_match3 = true
-	Game.start_run(7)
 	Game.loadout_done = true
 	Game.offer_id = ""
 	Game.chapter = 1
