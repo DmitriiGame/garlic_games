@@ -18,6 +18,7 @@ boot_splash/show_image=false
 
 buses/default_bus_layout="res://default_bus_layout.tres"
 general/default_playback_type=1
+driver/output_latency.web=150
 
 [autoload]
 
