@@ -5,6 +5,8 @@ extends Control
 
 signal changed
 signal flash_requested
+signal room_requested(room_id: String)
+signal clock_shift(delta: int)
 
 const SETTINGS_PATH := "user://settings.cfg"
 const SECTION := "debug"
@@ -186,6 +188,15 @@ func _defaults() -> void:
 	both_duration = 0.95
 	both_delay = 0.30
 	glitch_mul = 0.75
+	World.set_cost("move", 15)
+	World.set_cost("look_first", 30)
+	World.set_cost("look_again", 10)
+	World.set_cost("take", 15)
+	World.set_cost("search", 30)
+	World.set_cost("fix", 60)
+	World.set_cost("battle", 30)
+	World.set_cost("sleep", 240)
+	World.armed = false
 	idle = 0.24
 	interval_min = 2.80
 	interval_max = 6.40
@@ -338,6 +349,35 @@ func _build_ui() -> void:
 	_add_slider(box, "cards_mul", "Сила на карточках", 0.0, 2.0, 0.05, false)
 	_add_check(box, "battle", "В бою")
 	_add_slider(box, "battle_mul", "Сила в бою", 0.0, 2.0, 0.05, false)
+	box.add_child(_rule())
+	box.add_child(_caption("Мир", 16))
+	_add_check(box, "world", "Режим мира")
+	_add_slider(box, "w_move", "Переход", 0.0, 240.0, 5.0, false)
+	_add_slider(box, "w_look1", "Осмотр", 0.0, 240.0, 5.0, false)
+	_add_slider(box, "w_look2", "Осмотр снова", 0.0, 240.0, 5.0, false)
+	_add_slider(box, "w_take", "Взять", 0.0, 240.0, 5.0, false)
+	_add_slider(box, "w_search", "Поиск", 0.0, 240.0, 5.0, false)
+	_add_slider(box, "w_fix", "Починить", 0.0, 240.0, 5.0, false)
+	_add_slider(box, "w_battle", "Бой", 0.0, 240.0, 5.0, false)
+	_add_slider(box, "w_sleep", "Сон", 0.0, 480.0, 15.0, false)
+	var rooms := HBoxContainer.new()
+	rooms.add_theme_constant_override("separation", 6)
+	for pair in [["hall", "Зал"], ["corridor", "Коридор"], ["kitchen", "Кухня"]]:
+		var jump := _action(pair[1])
+		var dest := str(pair[0])
+		jump.pressed.connect(func() -> void: room_requested.emit(dest))
+		jump.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rooms.add_child(jump)
+	box.add_child(rooms)
+	var clock := HBoxContainer.new()
+	clock.add_theme_constant_override("separation", 6)
+	for step in [[15, "+15"], [60, "+60"], [-60, "−60"]]:
+		var shift := _action(str(step[1]))
+		var delta := int(step[0])
+		shift.pressed.connect(func() -> void: clock_shift.emit(delta))
+		shift.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		clock.add_child(shift)
+	box.add_child(clock)
 
 	var flash := _action("Вспышка")
 	flash.pressed.connect(func() -> void: flash_requested.emit())
@@ -461,6 +501,8 @@ func _on_slider(id: String, v: float) -> void:
 			cards_mul = v
 		"battle_mul":
 			battle_mul = v
+		"w_move", "w_look1", "w_look2", "w_take", "w_search", "w_fix", "w_battle", "w_sleep":
+			World.set_cost(_world_key(id), int(round(v)))
 	if id.ends_with("chance"):
 		_show_value("fade_chance")
 		_show_value("glitch_chance")
@@ -483,6 +525,8 @@ func _on_check(id: String, on: bool) -> void:
 			cards_on = on
 		"battle":
 			battle_on = on
+		"world":
+			World.armed = on
 	_store()
 
 
@@ -518,6 +562,15 @@ func _push_ui() -> void:
 	_set_check("menu", menu_on)
 	_set_check("cards", cards_on)
 	_set_check("battle", battle_on)
+	_set_check("world", World.armed)
+	_set_slider("w_move", float(World.cost_of("move")))
+	_set_slider("w_look1", float(World.cost_of("look_first")))
+	_set_slider("w_look2", float(World.cost_of("look_again")))
+	_set_slider("w_take", float(World.cost_of("take")))
+	_set_slider("w_search", float(World.cost_of("search")))
+	_set_slider("w_fix", float(World.cost_of("fix")))
+	_set_slider("w_battle", float(World.cost_of("battle")))
+	_set_slider("w_sleep", float(World.cost_of("sleep")))
 	_show_value("fade_chance")
 	_show_value("glitch_chance")
 	_show_value("both_chance")
@@ -535,6 +588,9 @@ func _show_value(id: String) -> void:
 		return
 	if id.ends_with("chance"):
 		(_values[id] as Label).text = _chance_text(id)
+		return
+	if id.begins_with("w_"):
+		(_values[id] as Label).text = "%d мин" % int(round((_sliders[id] as HSlider).value))
 		return
 	if not _sliders.has(id):
 		return
@@ -567,7 +623,16 @@ func _refresh_readout() -> void:
 		text += "\nвсе шансы 0: будет фейд"
 	if Game.reduce_motion:
 		text += "\nтихо: помехи приглушены"
+	if World.running:
+		text += "\n%s · ход %d" % [World.clock_text(), World.turns]
+		text += "\nарки вход %d · интервал %d" % [World.arcs_due("enter").size(), World.arcs_due("interval").size()]
+	elif World.armed:
+		text += "\nрежим мира включён"
 	_readout.text = text
+
+
+func touch() -> void:
+	_refresh_readout()
 
 
 func _copy() -> void:
@@ -595,6 +660,8 @@ func _load() -> void:
 	cards_mul = _clampf(cfg, "cards_mul", cards_mul, 0.0, 2.0)
 	battle_on = bool(cfg.get_value(SECTION, "battle", battle_on))
 	battle_mul = _clampf(cfg, "battle_mul", battle_mul, 0.0, 2.0)
+	World.armed = bool(cfg.get_value(SECTION, "world_armed", World.armed))
+	_load_world_costs(cfg)
 	if cfg.has_section_key(SECTION, "fade_chance"):
 		_load_modes(cfg)
 	else:
@@ -678,11 +745,54 @@ func _save() -> void:
 	cfg.set_value(SECTION, "cards_mul", cards_mul)
 	cfg.set_value(SECTION, "battle", battle_on)
 	cfg.set_value(SECTION, "battle_mul", battle_mul)
+	cfg.set_value(SECTION, "world_armed", World.armed)
+	for key in ["move", "look_first", "look_again", "take", "search", "fix", "battle", "sleep"]:
+		cfg.set_value(SECTION, "world_" + key, World.cost_of(key))
 	if cfg.has_section_key(SECTION, "card_delay"):
 		cfg.erase_section_key(SECTION, "card_delay")
 	if cfg.has_section_key(SECTION, "transition"):
 		cfg.erase_section_key(SECTION, "transition")
 	cfg.save(SETTINGS_PATH)
+
+
+func _world_key(id: String) -> String:
+	match id:
+		"w_move":
+			return "move"
+		"w_look1":
+			return "look_first"
+		"w_look2":
+			return "look_again"
+		"w_take":
+			return "take"
+		"w_search":
+			return "search"
+		"w_fix":
+			return "fix"
+		"w_battle":
+			return "battle"
+		"w_sleep":
+			return "sleep"
+		_:
+			return ""
+
+
+func _load_world_costs(cfg: ConfigFile) -> void:
+	var caps := {
+		"move": 240.0,
+		"look_first": 240.0,
+		"look_again": 240.0,
+		"take": 240.0,
+		"search": 240.0,
+		"fix": 240.0,
+		"battle": 240.0,
+		"sleep": 480.0,
+	}
+	for key in caps.keys():
+		var saved := "world_" + str(key)
+		if not cfg.has_section_key(SECTION, saved):
+			continue
+		World.set_cost(str(key), int(round(clampf(float(cfg.get_value(SECTION, saved, World.cost_of(str(key)))), 0.0, float(caps[key])))))
 
 
 func _clampf(cfg: ConfigFile, key: String, fallback: float, lo: float, hi: float) -> float:

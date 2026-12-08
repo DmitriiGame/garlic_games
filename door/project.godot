@@ -23,6 +23,7 @@ driver/output_latency.web=150
 [autoload]
 
 Game="*res://scripts/game.gd"
+World="*res://scripts/world.gd"
 Sfx="*res://scripts/sfx.gd"
 
 [display]

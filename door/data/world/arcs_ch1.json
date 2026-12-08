@@ -1,0 +1,23 @@
+{
+	"version": 1,
+	"gap_turns": 8,
+	"arcs": [
+		{
+			"id": "_sample_on_enter",
+			"enabled": false,
+			"gap_turns": 8,
+			"weight": 1,
+			"priority": 1,
+			"trigger": {
+				"on_enter": "hall",
+				"min_hour": 0,
+				"max_hour": 999,
+				"flags_none": []
+			},
+			"place": "hall",
+			"heard": {},
+			"steps": [],
+			"echo": {}
+		}
+	]
+}

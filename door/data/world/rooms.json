@@ -1,0 +1,142 @@
+{
+	"version": 1,
+	"start": "hall",
+	"rooms": [
+		{
+			"id": "hall",
+			"name": "Зал",
+			"flat": "15",
+			"scene": "open",
+			"playable": true,
+			"desc": "В зале темно. Диван продавленный, телевизор молчит. На стене висит ковёр.",
+			"exits": [
+				{"to": "corridor", "label": "Коридор"}
+			],
+			"actions": []
+		},
+		{
+			"id": "corridor",
+			"name": "Коридор",
+			"flat": "15",
+			"scene": "door",
+			"playable": true,
+			"desc": "Узкий коридор, в нём темно. Под ногами скрипит старый линолеум, из ванной капает вода.",
+			"exits": [
+				{"to": "entry", "label": "Прихожая"},
+				{"to": "kitchen", "label": "Кухня"},
+				{"to": "hall", "label": "Зал"},
+				{"to": "bath", "label": "Ванна"}
+			],
+			"actions": []
+		},
+		{
+			"id": "kitchen",
+			"name": "Кухня",
+			"flat": "15",
+			"scene": "food",
+			"playable": true,
+			"desc": "На кухне пахнет газом и сыростью. В раковине стоит немытая посуда, за окном темно.",
+			"exits": [
+				{"to": "corridor", "label": "Коридор"},
+				{"to": "balcony", "label": "Балкон"}
+			],
+			"actions": [
+				{
+					"id": "table",
+					"label": "Стол",
+					"sub": "Взять нож",
+					"icon": "table",
+					"cost": "take",
+					"min": 15,
+					"once": true,
+					"when": {},
+					"effects": {"give_item": "knife", "set_flags": ["has_knife"]},
+					"result": "Нож лежит под салфеткой. Лезвие целое."
+				},
+				{
+					"id": "stove",
+					"label": "Плита",
+					"icon": "stove",
+					"cost": "take",
+					"min": 15,
+					"once": true,
+					"effects": {"set_flags": ["gas_known"]},
+					"result": "Конфорки холодные. Под плитой тянет газом."
+				},
+				{
+					"id": "gas_on",
+					"label": "Включить газ",
+					"icon": "stove",
+					"cost": "take",
+					"min": 15,
+					"once": true,
+					"start_hidden": true,
+					"when": {"flags_all": ["gas_known"]},
+					"effects": {"set_flags": ["gas_on"], "sanity": -1},
+					"result": "Конфорка щёлкает и тухнет. Газ пахнет сильнее."
+				},
+				{
+					"id": "cupboard",
+					"label": "Шкаф",
+					"sub": "2 банки еды",
+					"icon": "cupboard",
+					"cost": "search",
+					"min": 30,
+					"once": true,
+					"effects": {"food": 2},
+					"result": "Две банки сайры. Срок на крышке ещё читается."
+				}
+			]
+		},
+		{
+			"id": "entry",
+			"name": "Прихожая",
+			"flat": "15",
+			"scene": "door",
+			"playable": false,
+			"desc": "",
+			"exits": [],
+			"actions": []
+		},
+		{
+			"id": "bath",
+			"name": "Ванна",
+			"flat": "15",
+			"scene": "mirror",
+			"playable": false,
+			"desc": "",
+			"exits": [],
+			"actions": []
+		},
+		{
+			"id": "balcony",
+			"name": "Балкон",
+			"flat": "15",
+			"scene": "window",
+			"playable": false,
+			"desc": "",
+			"exits": [],
+			"actions": []
+		},
+		{
+			"id": "toilet",
+			"name": "Туалет",
+			"flat": "15",
+			"scene": "quiet",
+			"playable": false,
+			"desc": "",
+			"exits": [],
+			"actions": []
+		},
+		{
+			"id": "closet",
+			"name": "Чулан",
+			"flat": "15",
+			"scene": "basement",
+			"playable": false,
+			"desc": "",
+			"exits": [],
+			"actions": []
+		}
+	]
+}
