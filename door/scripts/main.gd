@@ -3,6 +3,7 @@ extends Control
 
 const Palette := preload("res://scripts/door_theme.gd")
 const GlitchOverlay := preload("res://scripts/glitch.gd")
+const DebugPanel := preload("res://scripts/debug_panel.gd")
 const DESK := Palette.DESK
 const INK := Palette.INK
 const PAPER := Palette.PAPER_ON_INK
@@ -99,15 +100,30 @@ var transition_token := 0
 var input_locked := false
 var input_shield: Control
 var _glitch
+var _debug
+var _pressing_title := false
+var _press_left := 0.0
 
 
 func _ready() -> void:
+	var debug_shot := OS.get_environment("DOOR_DEBUG_SHOT")
+	if debug_shot != "":
+		Game.lang = "ru"
+		Game._apply_lang_meta()
 	shot_mode = OS.get_environment("DOOR_SHOT") != ""
 	var unbounded := load("res://fonts/Unbounded.ttf") as Font
 	display = unbounded if unbounded != null else _font("res://fonts/Caveat.ttf", 700)
 	body = load("res://fonts/Neucha.ttf")
 	_build()
+	if OS.has_feature("web") and _web_href().find("debug=1") >= 0 and _debug != null:
+		_debug.unlock(true)
 	_show_screen(screens.title)
+	if debug_shot != "":
+		_capture_debug(debug_shot)
+		return
+	if OS.get_environment("DOOR_DEBUG_CHECK") == "1":
+		_debug_self_check()
+		return
 	if OS.get_environment("DOOR_GLITCH_SHOT") != "":
 		_capture_glitch(OS.get_environment("DOOR_GLITCH_SHOT"))
 		return
@@ -132,6 +148,12 @@ func _process(delta: float) -> void:
 		type_left = maxi(0, type_left - step)
 		var total := maxi(type_label.get_total_character_count(), type_label.text.length())
 		type_label.visible_characters = maxi(0, total - type_left)
+	if _pressing_title:
+		_press_left -= delta
+		if _press_left <= 0.0:
+			_pressing_title = false
+			if _debug != null:
+				_debug.open_panel()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -221,6 +243,13 @@ func _build() -> void:
 	_glitch.name = "Glitch"
 	_glitch.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(_glitch)
+	_debug = DebugPanel.new()
+	_debug.name = "DebugPanel"
+	_debug.setup(_glitch, body)
+	_debug.changed.connect(_sync_glitch_screen)
+	_debug.flash_requested.connect(_on_debug_flash)
+	_glitch.overlay_settled.connect(_sync_glitch_screen)
+	column.add_child(_debug)
 	screens.editor = editor
 	for key in ["title", "day", "reveal", "chapter", "end", "battle", "intro"]:
 		screens[key].visible = false
@@ -702,6 +731,8 @@ func _build_title() -> Control:
 	title_b = _label(Game.L("title_b"), 96, BLOOD, display, HORIZONTAL_ALIGNMENT_CENTER)
 	box.add_child(title_a)
 	box.add_child(title_b)
+	_bind_title_hold(title_a)
+	_bind_title_hold(title_b)
 	title_tag = _label(str(Game.meta.get("tagline", "")), 28, MUTED, body, HORIZONTAL_ALIGNMENT_CENTER)
 	title_tag.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(title_tag)
@@ -1211,8 +1242,6 @@ func _pop(node: Control) -> void:
 func _show_screen(screen: Control) -> void:
 	if screen == null:
 		return
-	if screen != screens.title:
-		_sync_glitch(false)
 	if current == screen:
 		_interrupt_transition()
 		_finish_transition(screen, null)
@@ -1221,45 +1250,43 @@ func _show_screen(screen: Control) -> void:
 	var previous := current
 	transition_token += 1
 	var token := transition_token
+	var delay := 0.0
+	var out_t := 0.3
+	var in_t := 0.3
+	var mode := 0
+	if _debug != null:
+		delay = clampf(_debug.card_delay, 0.0, 2.0)
+		out_t = clampf(_debug.fade_out, 0.0, 1.5)
+		in_t = clampf(_debug.fade_in, 0.0, 1.5)
+		mode = clampi(_debug.transition, 0, 2)
 	_lock_input()
-	if previous == null or not is_instance_valid(previous):
+	if screen == screens.title:
+		_refresh_title()
+	var boot := previous == null or not is_instance_valid(previous)
+	if boot:
 		screen.visible = true
-		screen.modulate.a = 0.0
 		current = screen
-		var fade_in := create_tween()
-		screen_tween = fade_in
-		fade_in.tween_property(screen, "modulate:a", 1.0, 0.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		fade_in.tween_callback(func() -> void:
+		if in_t <= 0.001:
+			screen.modulate.a = 1.0
+			_finish_transition(screen, null)
+			return
+		screen.modulate.a = 0.0
+		var boot_in := create_tween()
+		screen_tween = boot_in
+		boot_in.tween_property(screen, "modulate:a", 1.0, in_t).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		boot_in.tween_callback(func() -> void:
 			if token != transition_token:
 				return
 			_finish_transition(screen, null)
 		)
-		if screen == screens.title:
-			_refresh_title()
 		return
-	var fade_out := create_tween()
-	screen_tween = fade_out
-	fade_out.tween_property(previous, "modulate:a", 0.0, 0.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	fade_out.tween_callback(func() -> void:
-		if token != transition_token:
-			return
-		if is_instance_valid(previous):
-			previous.visible = false
-			previous.modulate.a = 1.0
-		screen.visible = true
-		screen.modulate.a = 0.0
-		current = screen
-		var fade_in := create_tween()
-		screen_tween = fade_in
-		fade_in.tween_property(screen, "modulate:a", 1.0, 0.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		fade_in.tween_callback(func() -> void:
-			if token != transition_token:
-				return
-			_finish_transition(screen, previous)
-		)
+	var tween := create_tween()
+	screen_tween = tween
+	if delay > 0.001:
+		tween.tween_interval(delay)
+	tween.tween_callback(func() -> void:
+		_begin_leave(screen, previous, token, mode, out_t, in_t)
 	)
-	if screen == screens.title:
-		_refresh_title()
 
 
 func _lock_input() -> void:
@@ -1286,6 +1313,68 @@ func _interrupt_transition() -> void:
 	_restore_visible_screen()
 
 
+func _begin_leave(screen: Control, previous: Control, token: int, mode: int, out_t: float, in_t: float) -> void:
+	if token != transition_token or not is_inside_tree():
+		return
+	var fade_alpha := mode != 1
+	var span := out_t + in_t
+	if mode != 0 and span >= 0.02 and _glitch != null:
+		var mul := 1.0
+		if _debug != null:
+			mul = float(_debug.glitch_mul)
+		if not _glitch.play_transition(span, mul):
+			fade_alpha = true
+	elif mode == 1:
+		fade_alpha = true
+	if fade_alpha and out_t > 0.001 and is_instance_valid(previous):
+		var fade_out := create_tween()
+		screen_tween = fade_out
+		fade_out.tween_property(previous, "modulate:a", 0.0, out_t).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		fade_out.tween_callback(func() -> void: _swap_in(screen, previous, token, fade_alpha, in_t))
+		return
+	if out_t > 0.001 and is_instance_valid(previous):
+		var hold := create_tween()
+		screen_tween = hold
+		hold.tween_interval(out_t)
+		hold.tween_callback(func() -> void: _swap_in(screen, previous, token, fade_alpha, in_t))
+		return
+	_swap_in(screen, previous, token, fade_alpha, in_t)
+
+
+func _swap_in(screen: Control, previous: Control, token: int, fade_alpha: bool, in_t: float) -> void:
+	if token != transition_token or not is_inside_tree():
+		return
+	if is_instance_valid(previous) and previous != screen:
+		previous.visible = false
+		previous.modulate.a = 1.0
+	screen.visible = true
+	current = screen
+	_sync_glitch_screen()
+	if fade_alpha and in_t > 0.001:
+		screen.modulate.a = 0.0
+		var fade_in := create_tween()
+		screen_tween = fade_in
+		fade_in.tween_property(screen, "modulate:a", 1.0, in_t).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		fade_in.tween_callback(func() -> void:
+			if token != transition_token:
+				return
+			_finish_transition(screen, previous)
+		)
+		return
+	screen.modulate.a = 1.0
+	if in_t > 0.001:
+		var hold := create_tween()
+		screen_tween = hold
+		hold.tween_interval(in_t)
+		hold.tween_callback(func() -> void:
+			if token != transition_token:
+				return
+			_finish_transition(screen, previous)
+		)
+		return
+	_finish_transition(screen, previous)
+
+
 func _finish_transition(screen: Control, previous: Control) -> void:
 	screen_tween = null
 	if previous != null and previous != screen and is_instance_valid(previous):
@@ -1294,13 +1383,60 @@ func _finish_transition(screen: Control, previous: Control) -> void:
 	current = screen
 	_restore_visible_screen()
 	_unlock_input()
-	_sync_glitch(current == screens.title)
+	_sync_glitch_screen()
 
 
-func _sync_glitch(on: bool) -> void:
-	if _glitch == null:
+func _sync_glitch_screen() -> void:
+	if _glitch == null or _debug == null:
 		return
-	_glitch.set_live(on)
+	var kind := _screen_kind(current)
+	_debug.tune_for(kind)
+	if _glitch.in_transition():
+		return
+	_glitch.set_live(_debug.wants(kind))
+
+
+func _screen_kind(screen: Control) -> String:
+	if screen == screens.title:
+		return "menu"
+	if screen == screens.day or screen == screens.reveal:
+		return "cards"
+	if screen == screens.battle:
+		return "battle"
+	return ""
+
+
+func _on_debug_flash() -> void:
+	if _glitch == null or _debug == null:
+		return
+	_debug.tune_for(_screen_kind(current))
+	_glitch.preview()
+
+
+func _bind_title_hold(node: Control) -> void:
+	node.mouse_filter = Control.MOUSE_FILTER_STOP
+	node.gui_input.connect(_on_title_gui)
+
+
+func _on_title_gui(event: InputEvent) -> void:
+	if event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		_set_title_hold((event as InputEventMouseButton).pressed)
+	elif event is InputEventScreenTouch:
+		_set_title_hold((event as InputEventScreenTouch).pressed)
+
+
+func _set_title_hold(down: bool) -> void:
+	if down:
+		_pressing_title = true
+		_press_left = 1.5
+	else:
+		_pressing_title = false
+
+
+func _web_href() -> String:
+	if not OS.has_feature("web"):
+		return ""
+	return str(JavaScriptBridge.eval("String(window.location.href)", true))
 
 
 func _poke_glitch() -> void:
@@ -1332,6 +1468,240 @@ func _capture_glitch(profile: String) -> void:
 	var err := image.save_png(path)
 	print("GLITCH_SHOT ", profile, " ", path, " ", err, " ", image.get_size())
 	get_tree().quit(0 if err == OK else 1)
+
+
+func _capture_debug(which: String) -> void:
+	DisplayServer.window_set_size(Vector2i(720, 1280))
+	var guard := 0
+	while input_locked and guard < 180:
+		await get_tree().process_frame
+		guard += 1
+	await get_tree().process_frame
+	_fit_column()
+	if _debug == null or _glitch == null:
+		get_tree().quit(1)
+		return
+	_debug.unlock(false)
+	match which:
+		"panel":
+			_debug.reset()
+			_debug.open_panel()
+		"cards":
+			_debug.reset()
+			_debug.cards_on = true
+			_debug.commit()
+			Game.reduce_motion = false
+			Game.start_run(7)
+			Game.lang = "ru"
+			Game._apply_lang_meta()
+			_show_day()
+			_skip_type()
+		"battle":
+			_debug.reset()
+			_debug.battle_on = true
+			_debug.commit()
+			Game.reduce_motion = false
+			Game.tutorial_story = true
+			Game.tutorial_match3 = true
+			Game.start_run(4)
+			Game.lang = "ru"
+			Game._apply_lang_meta()
+			Game.chapter = 1
+			Game.battle = preload("res://scripts/battle.gd").new()
+			Game.battle.start(Game, {"enemy": "pigeon", "subtype": "a"})
+			screens.battle.call("refresh")
+			_show_screen(screens.battle)
+		_:
+			get_tree().quit(1)
+			return
+	guard = 0
+	while input_locked and guard < 240:
+		await get_tree().process_frame
+		guard += 1
+	await get_tree().create_timer(0.15).timeout
+	_fit_column()
+	if which == "cards":
+		_glitch.debug_hold("wave")
+	elif which == "battle":
+		_glitch.max_intensity = 0.42
+		_glitch.debug_hold("wave")
+	await RenderingServer.frame_post_draw
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var image := get_viewport().get_texture().get_image()
+	var path := OS.get_environment("DOOR_GLITCH_OUT")
+	if path == "":
+		path = "user://debug.png"
+	var err := image.save_png(path)
+	print("DEBUG_SHOT ", which, " ", path, " ", err, " ", image.get_size(), " filter ", _glitch.mouse_filter)
+	get_tree().quit(0 if err == OK else 1)
+
+
+func _debug_self_check() -> void:
+	var guard := 0
+	while input_locked and guard < 180:
+		await get_tree().process_frame
+		guard += 1
+	if _debug == null or _glitch == null:
+		_check_fail("no panel")
+		return
+	Game.reduce_motion = false
+	_debug.unlock(false)
+	if _glitch.mouse_filter != Control.MOUSE_FILTER_IGNORE:
+		_check_fail("mouse filter")
+		return
+	var cfg := ConfigFile.new()
+	cfg.load("user://settings.cfg")
+	cfg.set_value("audio", "probe", 1)
+	cfg.save("user://settings.cfg")
+	_debug.card_delay = 0.12
+	_debug.fade_out = 0.25
+	_debug.fade_in = 0.12
+	_debug.transition = 1
+	_debug.cards_on = true
+	_debug.battle_on = false
+	_debug.commit()
+	_show_screen(screens.day)
+	await get_tree().create_timer(0.05).timeout
+	if not input_locked:
+		_check_fail("delay did not lock")
+		return
+	await get_tree().create_timer(0.16).timeout
+	if not _glitch.in_transition():
+		_check_fail("glitch transition did not start")
+		return
+	if not input_locked:
+		_check_fail("unlocked during burst")
+		return
+	await get_tree().create_timer(0.55).timeout
+	if input_locked:
+		_check_fail("stuck locked")
+		return
+	var opaque := _opaque_problem("after glitch card")
+	if opaque != "":
+		_check_fail(opaque)
+		return
+	if not _glitch.live:
+		_check_fail("cards glitch off")
+		return
+	if not _glitch.in_transition() and _glitch.mouse_filter != Control.MOUSE_FILTER_IGNORE:
+		_check_fail("cards filter")
+		return
+	cfg = ConfigFile.new()
+	if cfg.load("user://settings.cfg") != OK:
+		_check_fail("settings missing")
+		return
+	if int(cfg.get_value("audio", "probe", 0)) != 1:
+		_check_fail("audio section lost")
+		return
+	if not is_equal_approx(float(cfg.get_value("debug", "card_delay", -1)), 0.12):
+		_check_fail("delay not saved")
+		return
+	_debug.fade_out = 0.0
+	_debug.fade_in = 0.0
+	_debug.card_delay = 0.0
+	_debug.transition = 1
+	_debug.battle_on = true
+	_debug.commit()
+	_show_screen(screens.battle)
+	await get_tree().create_timer(0.15).timeout
+	if input_locked:
+		_check_fail("zero duration locked")
+		return
+	opaque = _opaque_problem("zero duration")
+	if opaque != "":
+		_check_fail(opaque)
+		return
+	if _glitch.mouse_filter != Control.MOUSE_FILTER_IGNORE or not _glitch.live:
+		_check_fail("battle filter")
+		return
+	_debug.fade_out = 1.2
+	_debug.fade_in = 1.2
+	_debug.card_delay = 0.3
+	_debug.transition = 0
+	_debug.commit()
+	_show_screen(screens.title)
+	await get_tree().create_timer(0.08).timeout
+	_debug.fade_out = 0.06
+	_debug.fade_in = 0.06
+	_debug.card_delay = 0.0
+	_debug.commit()
+	_show_screen(screens.day)
+	var mid := _black_problem("interrupt")
+	if mid != "":
+		_check_fail(mid)
+		return
+	await get_tree().create_timer(0.35).timeout
+	if input_locked:
+		_check_fail("interrupt stuck")
+		return
+	opaque = _opaque_problem("after interrupt")
+	if opaque != "":
+		_check_fail(opaque)
+		return
+	Game.reduce_motion = true
+	_debug.card_delay = 0.0
+	_debug.fade_out = 0.15
+	_debug.fade_in = 0.15
+	_debug.transition = 1
+	_debug.commit()
+	_show_screen(screens.reveal)
+	await get_tree().create_timer(0.05).timeout
+	if _glitch.in_transition():
+		_check_fail("reduce_motion lost")
+		return
+	await get_tree().create_timer(0.5).timeout
+	opaque = _opaque_problem("reduce motion")
+	if opaque != "":
+		_check_fail(opaque)
+		return
+	Game.reduce_motion = false
+	_debug.reset()
+	if not is_equal_approx(_debug.card_delay, 0.0) or _debug.transition != 0 or _debug.cards_on or _debug.battle_on:
+		_check_fail("reset values")
+		return
+	if not _debug.unlocked or not _debug.menu_on:
+		_check_fail("reset unlock")
+		return
+	if not is_equal_approx(_debug.battle_mul, 0.45) or not is_equal_approx(_debug.fade_out, 0.3):
+		_check_fail("reset defaults")
+		return
+	print("DEBUG_CHECK ok")
+	get_tree().quit(0)
+
+
+func _black_problem(tag: String) -> String:
+	var visible_count := 0
+	for key in screens.keys():
+		var node: Control = screens[key]
+		if node == null or not is_instance_valid(node):
+			continue
+		if node.modulate.a < 0.02:
+			return tag + " black " + str(key)
+		if node.visible:
+			visible_count += 1
+	if visible_count != 1:
+		return tag + " visible " + str(visible_count)
+	return ""
+
+
+func _opaque_problem(tag: String) -> String:
+	if current == null or not current.visible or current.modulate.a < 0.99:
+		return tag + " current"
+	for key in screens.keys():
+		var node: Control = screens[key]
+		if node == null or not is_instance_valid(node):
+			continue
+		if node.modulate.a < 0.99:
+			return tag + " alpha " + str(key)
+		if node != current and node.visible:
+			return tag + " extra " + str(key)
+	return ""
+
+
+func _check_fail(reason: String) -> void:
+	print("DEBUG_CHECK fail ", reason)
+	get_tree().quit(1)
 
 
 func _restore_visible_screen() -> void:

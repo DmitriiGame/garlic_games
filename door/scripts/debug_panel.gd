@@ -1,0 +1,534 @@
+extends Control
+## Плавающая панель отладки. Игрокам не видна, пока её не откроют.
+## Значения живут в user://settings.cfg, секция debug. Секция audio не трогается.
+
+signal changed
+signal flash_requested
+
+const SETTINGS_PATH := "user://settings.cfg"
+const SECTION := "debug"
+
+var unlocked := false
+var card_delay := 0.0
+var fade_out := 0.3
+var fade_in := 0.3
+var transition := 0
+var glitch_mul := 1.0
+var idle := 0.22
+var interval_min := 1.5
+var interval_max := 7.0
+var max_intensity := 0.72
+var menu_on := true
+var menu_mul := 1.0
+var cards_on := false
+var cards_mul := 1.0
+var battle_on := false
+var battle_mul := 0.45
+
+var _glitch
+var _font: Font
+var _loading := false
+var _dbg: Button
+var _sheet: PanelContainer
+var _readout: Label
+var _hint: Label
+var _sliders: Dictionary = {}
+var _values: Dictionary = {}
+var _checks: Dictionary = {}
+var _modes: Array[Button] = []
+
+
+func setup(glitch, font: Font) -> void:
+	_glitch = glitch
+	_font = font
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_build_ui()
+	_load()
+	_refresh_readout()
+	if _glitch != null:
+		tune_for("menu")
+
+
+func unlock(show_panel: bool) -> void:
+	unlocked = true
+	if _dbg != null:
+		_dbg.visible = true
+	if show_panel and _sheet != null:
+		_sheet.visible = true
+	_save()
+	_refresh_readout()
+
+
+func open_panel() -> void:
+	unlock(true)
+
+
+func reset() -> void:
+	var keep := unlocked
+	_defaults()
+	unlocked = keep
+	if _dbg != null:
+		_dbg.visible = unlocked
+	if _sheet != null and not unlocked:
+		_sheet.visible = false
+	commit()
+
+
+func commit() -> void:
+	_loading = true
+	_push_ui()
+	_loading = false
+	_save()
+	_refresh_readout()
+	changed.emit()
+
+
+func wants(kind: String) -> bool:
+	match kind:
+		"menu":
+			return menu_on
+		"cards":
+			return cards_on
+		"battle":
+			return battle_on
+		_:
+			return false
+
+
+func tune_for(kind: String) -> void:
+	if _glitch == null:
+		return
+	var mul := glitch_mul
+	match kind:
+		"menu":
+			mul *= menu_mul
+		"cards":
+			mul *= cards_mul
+		"battle":
+			mul *= battle_mul
+	_glitch.tune(idle, interval_min, interval_max, max_intensity, mul)
+
+
+func values_text() -> String:
+	return "\n".join([
+		"задержка %.2f с" % card_delay,
+		"погасание %.2f с" % fade_out,
+		"появление %.2f с" % fade_in,
+		"переход %s" % _mode_name(transition),
+		"общая сила %.2f" % glitch_mul,
+		"покой %.2f" % idle,
+		"интервал %.2f–%.2f с" % [interval_min, interval_max],
+		"потолок %.2f" % max_intensity,
+		"меню %s ×%.2f" % [_on_off(menu_on), menu_mul],
+		"карточки %s ×%.2f" % [_on_off(cards_on), cards_mul],
+		"бой %s ×%.2f" % [_on_off(battle_on), battle_mul],
+	])
+
+
+func _defaults() -> void:
+	card_delay = 0.0
+	fade_out = 0.3
+	fade_in = 0.3
+	transition = 0
+	glitch_mul = 1.0
+	idle = 0.22
+	interval_min = 1.5
+	interval_max = 7.0
+	max_intensity = 0.72
+	menu_on = true
+	menu_mul = 1.0
+	cards_on = false
+	cards_mul = 1.0
+	battle_on = false
+	battle_mul = 0.45
+
+
+func _build_ui() -> void:
+	_dbg = Button.new()
+	_dbg.text = "DBG"
+	_dbg.focus_mode = Control.FOCUS_NONE
+	_dbg.visible = false
+	_dbg.mouse_filter = Control.MOUSE_FILTER_STOP
+	_dbg.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_dbg.offset_left = 12
+	_dbg.offset_top = 108
+	_dbg.offset_right = 84
+	_dbg.offset_bottom = 148
+	_paint(_dbg, Color(0.12, 0.09, 0.08, 0.92), Color(0.95, 0.9, 0.82))
+	_dbg.add_theme_font_size_override("font_size", 16)
+	_dbg.pressed.connect(_on_dbg)
+	add_child(_dbg)
+
+	_sheet = PanelContainer.new()
+	_sheet.visible = false
+	_sheet.mouse_filter = Control.MOUSE_FILTER_STOP
+	_sheet.anchor_left = 1.0
+	_sheet.anchor_top = 0.0
+	_sheet.anchor_right = 1.0
+	_sheet.anchor_bottom = 1.0
+	_sheet.offset_left = -344.0
+	_sheet.offset_top = 8.0
+	_sheet.offset_right = -8.0
+	_sheet.offset_bottom = -8.0
+	_sheet.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = Color(0.05, 0.04, 0.03, 0.86)
+	plate.border_color = Color(0.72, 0.55, 0.38, 0.45)
+	plate.set_border_width_all(1)
+	plate.set_corner_radius_all(8)
+	plate.content_margin_left = 10
+	plate.content_margin_right = 10
+	plate.content_margin_top = 8
+	plate.content_margin_bottom = 8
+	_sheet.add_theme_stylebox_override("panel", plate)
+	add_child(_sheet)
+
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.mouse_filter = Control.MOUSE_FILTER_STOP
+	_sheet.add_child(scroll)
+
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.custom_minimum_size = Vector2(300, 0)
+	box.add_theme_constant_override("separation", 6)
+	scroll.add_child(box)
+
+	box.add_child(_caption("Отладка", 20))
+	box.add_child(_caption("Смена карточки", 16))
+	_add_slider(box, "delay", "Задержка", 0.0, 2.0, 0.05)
+	_add_slider(box, "out", "Погасание", 0.0, 1.5, 0.05)
+	_add_slider(box, "in", "Появление", 0.0, 1.5, 0.05)
+	box.add_child(_caption("Переход", 16))
+	for i in 3:
+		var mode := Button.new()
+		mode.text = _mode_name(i)
+		mode.focus_mode = Control.FOCUS_NONE
+		mode.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		mode.custom_minimum_size = Vector2(0, 36)
+		mode.add_theme_font_size_override("font_size", 16)
+		var index := i
+		mode.pressed.connect(func() -> void: _set_mode(index))
+		_modes.append(mode)
+		box.add_child(mode)
+	box.add_child(_caption("Помехи", 16))
+	_add_slider(box, "mul", "Общая сила", 0.0, 2.0, 0.05)
+	_add_slider(box, "idle", "Покой", 0.0, 1.0, 0.01)
+	_add_slider(box, "imin", "Интервал от", 0.2, 12.0, 0.1)
+	_add_slider(box, "imax", "Интервал до", 0.2, 20.0, 0.1)
+	_add_slider(box, "peak", "Потолок вспышки", 0.0, 1.0, 0.01)
+	_add_check(box, "menu", "В меню")
+	_add_slider(box, "menu_mul", "Сила в меню", 0.0, 2.0, 0.05)
+	_add_check(box, "cards", "На карточках")
+	_add_slider(box, "cards_mul", "Сила на карточках", 0.0, 2.0, 0.05)
+	_add_check(box, "battle", "В бою")
+	_add_slider(box, "battle_mul", "Сила в бою", 0.0, 2.0, 0.05)
+
+	var flash := _action("Вспышка")
+	flash.pressed.connect(func() -> void: flash_requested.emit())
+	box.add_child(flash)
+	var reset_button := _action("Сбросить")
+	reset_button.pressed.connect(reset)
+	box.add_child(reset_button)
+	var copy_button := _action("Скопировать")
+	copy_button.pressed.connect(_copy)
+	box.add_child(copy_button)
+	_hint = _caption("", 14)
+	box.add_child(_hint)
+	_readout = _caption("", 14)
+	_readout.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(_readout)
+	_loading = true
+	_push_ui()
+	_loading = false
+
+
+func _on_dbg() -> void:
+	if _sheet == null:
+		return
+	_sheet.visible = not _sheet.visible
+	if _sheet.visible:
+		_refresh_readout()
+
+
+func _set_mode(index: int) -> void:
+	if _loading:
+		return
+	transition = clampi(index, 0, 2)
+	_paint_modes()
+	_store()
+
+
+func _add_slider(box: VBoxContainer, id: String, title: String, lo: float, hi: float, step: float) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	var name := _caption(title, 15)
+	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(name)
+	var value := _caption("0", 15)
+	value.custom_minimum_size = Vector2(58, 0)
+	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	row.add_child(value)
+	box.add_child(row)
+	var slider := HSlider.new()
+	slider.min_value = lo
+	slider.max_value = hi
+	slider.step = step
+	slider.focus_mode = Control.FOCUS_NONE
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.custom_minimum_size = Vector2(0, 28)
+	slider.value_changed.connect(func(v: float) -> void: _on_slider(id, v))
+	box.add_child(slider)
+	_sliders[id] = slider
+	_values[id] = value
+
+
+func _add_check(box: VBoxContainer, id: String, title: String) -> void:
+	var check := CheckButton.new()
+	check.text = title
+	check.focus_mode = Control.FOCUS_NONE
+	check.add_theme_font_size_override("font_size", 16)
+	check.add_theme_color_override("font_color", Color(0.95, 0.91, 0.84))
+	if _font != null:
+		check.add_theme_font_override("font", _font)
+	check.toggled.connect(func(on: bool) -> void: _on_check(id, on))
+	box.add_child(check)
+	_checks[id] = check
+
+
+func _on_slider(id: String, v: float) -> void:
+	if _loading:
+		return
+	match id:
+		"delay":
+			card_delay = v
+		"out":
+			fade_out = v
+		"in":
+			fade_in = v
+		"mul":
+			glitch_mul = v
+		"idle":
+			idle = v
+		"imin":
+			interval_min = v
+			if interval_min > interval_max:
+				interval_max = interval_min
+				_loading = true
+				(_sliders["imax"] as HSlider).value = interval_max
+				_loading = false
+		"imax":
+			interval_max = v
+			if interval_max < interval_min:
+				interval_min = interval_max
+				_loading = true
+				(_sliders["imin"] as HSlider).value = interval_min
+				_loading = false
+		"peak":
+			max_intensity = v
+		"menu_mul":
+			menu_mul = v
+		"cards_mul":
+			cards_mul = v
+		"battle_mul":
+			battle_mul = v
+	_show_value(id)
+	if id == "imin" or id == "imax":
+		_show_value("imin")
+		_show_value("imax")
+	_store()
+
+
+func _on_check(id: String, on: bool) -> void:
+	if _loading:
+		return
+	match id:
+		"menu":
+			menu_on = on
+		"cards":
+			cards_on = on
+		"battle":
+			battle_on = on
+	_store()
+
+
+func _store() -> void:
+	_save()
+	_refresh_readout()
+	changed.emit()
+
+
+func _push_ui() -> void:
+	_set_slider("delay", card_delay)
+	_set_slider("out", fade_out)
+	_set_slider("in", fade_in)
+	_set_slider("mul", glitch_mul)
+	_set_slider("idle", idle)
+	_set_slider("imin", interval_min)
+	_set_slider("imax", interval_max)
+	_set_slider("peak", max_intensity)
+	_set_slider("menu_mul", menu_mul)
+	_set_slider("cards_mul", cards_mul)
+	_set_slider("battle_mul", battle_mul)
+	_set_check("menu", menu_on)
+	_set_check("cards", cards_on)
+	_set_check("battle", battle_on)
+	_paint_modes()
+
+
+func _set_slider(id: String, v: float) -> void:
+	if not _sliders.has(id):
+		return
+	(_sliders[id] as HSlider).value = v
+	_show_value(id)
+
+
+func _show_value(id: String) -> void:
+	if not _values.has(id) or not _sliders.has(id):
+		return
+	(_values[id] as Label).text = "%.2f" % (_sliders[id] as HSlider).value
+
+
+func _set_check(id: String, on: bool) -> void:
+	if _checks.has(id):
+		(_checks[id] as CheckButton).button_pressed = on
+
+
+func _paint_modes() -> void:
+	for i in _modes.size():
+		var on := i == transition
+		_paint(_modes[i], Color(0.45, 0.16, 0.12, 0.95) if on else Color(0.16, 0.14, 0.12, 0.92), Color(0.96, 0.91, 0.84))
+
+
+func _refresh_readout() -> void:
+	if _readout == null:
+		return
+	var text := values_text()
+	if Game.reduce_motion:
+		text += "\nтихо: помехи приглушены"
+	_readout.text = text
+
+
+func _copy() -> void:
+	var text := values_text()
+	DisplayServer.clipboard_set(text)
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("navigator.clipboard.writeText(%s)" % JSON.stringify(text), true)
+	if _hint != null:
+		_hint.text = "Скопировано"
+
+
+func _load() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(SETTINGS_PATH) != OK or not cfg.has_section(SECTION):
+		return
+	unlocked = bool(cfg.get_value(SECTION, "unlocked", false))
+	card_delay = _clampf(cfg, "card_delay", card_delay, 0.0, 2.0)
+	fade_out = _clampf(cfg, "fade_out", fade_out, 0.0, 1.5)
+	fade_in = _clampf(cfg, "fade_in", fade_in, 0.0, 1.5)
+	transition = clampi(int(cfg.get_value(SECTION, "transition", transition)), 0, 2)
+	glitch_mul = _clampf(cfg, "glitch_mul", glitch_mul, 0.0, 2.0)
+	idle = _clampf(cfg, "idle", idle, 0.0, 1.0)
+	interval_min = _clampf(cfg, "interval_min", interval_min, 0.2, 12.0)
+	interval_max = _clampf(cfg, "interval_max", interval_max, 0.2, 20.0)
+	max_intensity = _clampf(cfg, "max_intensity", max_intensity, 0.0, 1.0)
+	menu_on = bool(cfg.get_value(SECTION, "menu", menu_on))
+	menu_mul = _clampf(cfg, "menu_mul", menu_mul, 0.0, 2.0)
+	cards_on = bool(cfg.get_value(SECTION, "cards", cards_on))
+	cards_mul = _clampf(cfg, "cards_mul", cards_mul, 0.0, 2.0)
+	battle_on = bool(cfg.get_value(SECTION, "battle", battle_on))
+	battle_mul = _clampf(cfg, "battle_mul", battle_mul, 0.0, 2.0)
+	if interval_max < interval_min:
+		interval_max = interval_min
+	_loading = true
+	_push_ui()
+	_loading = false
+	if _dbg != null:
+		_dbg.visible = unlocked
+
+
+func _save() -> void:
+	if not unlocked:
+		return
+	var cfg := ConfigFile.new()
+	cfg.load(SETTINGS_PATH)
+	cfg.set_value(SECTION, "unlocked", true)
+	cfg.set_value(SECTION, "card_delay", card_delay)
+	cfg.set_value(SECTION, "fade_out", fade_out)
+	cfg.set_value(SECTION, "fade_in", fade_in)
+	cfg.set_value(SECTION, "transition", transition)
+	cfg.set_value(SECTION, "glitch_mul", glitch_mul)
+	cfg.set_value(SECTION, "idle", idle)
+	cfg.set_value(SECTION, "interval_min", interval_min)
+	cfg.set_value(SECTION, "interval_max", interval_max)
+	cfg.set_value(SECTION, "max_intensity", max_intensity)
+	cfg.set_value(SECTION, "menu", menu_on)
+	cfg.set_value(SECTION, "menu_mul", menu_mul)
+	cfg.set_value(SECTION, "cards", cards_on)
+	cfg.set_value(SECTION, "cards_mul", cards_mul)
+	cfg.set_value(SECTION, "battle", battle_on)
+	cfg.set_value(SECTION, "battle_mul", battle_mul)
+	cfg.save(SETTINGS_PATH)
+
+
+func _clampf(cfg: ConfigFile, key: String, fallback: float, lo: float, hi: float) -> float:
+	return clampf(float(cfg.get_value(SECTION, key, fallback)), lo, hi)
+
+
+func _caption(text: String, size: int) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.add_theme_font_size_override("font_size", size)
+	label.add_theme_color_override("font_color", Color(0.95, 0.91, 0.84))
+	label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0))
+	if _font != null:
+		label.add_theme_font_override("font", _font)
+	return label
+
+
+func _action(text: String) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.focus_mode = Control.FOCUS_NONE
+	button.custom_minimum_size = Vector2(0, 40)
+	button.add_theme_font_size_override("font_size", 16)
+	_paint(button, Color(0.2, 0.16, 0.13, 0.95), Color(0.96, 0.91, 0.84))
+	return button
+
+
+func _paint(button: Button, bg: Color, ink: Color) -> void:
+	var box := StyleBoxFlat.new()
+	box.bg_color = bg
+	box.set_corner_radius_all(5)
+	box.content_margin_left = 8
+	box.content_margin_right = 8
+	box.content_margin_top = 4
+	box.content_margin_bottom = 4
+	for state in ["normal", "hover", "pressed", "focus"]:
+		button.add_theme_stylebox_override(state, box)
+	button.add_theme_color_override("font_color", ink)
+	button.add_theme_color_override("font_hover_color", ink)
+	button.add_theme_color_override("font_pressed_color", ink)
+	if _font != null:
+		button.add_theme_font_override("font", _font)
+
+
+func _mode_name(index: int) -> String:
+	match index:
+		1:
+			return "Помехи"
+		2:
+			return "Фейд + помехи"
+		_:
+			return "Фейд"
+
+
+func _on_off(on: bool) -> String:
+	return "вкл" if on else "выкл"

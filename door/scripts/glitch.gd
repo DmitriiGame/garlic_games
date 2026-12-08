@@ -6,7 +6,10 @@ extends ColorRect
 ## Доступность. ACCESSIBILITY_SCALE — код по умолчанию (1 — как задумано, 0 — тишина).
 ## Ключ access/glitch в user://settings.cfg (0…1) перекрывает масштаб.
 ## Game.reduce_motion («тихо» в бою) оставляет только слабое зерно: без волны и вспышек.
+## strength_mul — множитель панели отладки. «Тихо» и масштаб доступности его перекрывают.
 ## Ниже 0.5 короткий провал сигнала не включается.
+
+signal overlay_settled
 
 const SHADER := preload("res://shaders/glitch.gdshader")
 const ACCESSIBILITY_SCALE := 1.0
@@ -25,6 +28,7 @@ const SETTINGS_PATH := "user://settings.cfg"
 @export_range(0.0, 1.0, 0.01) var glow: float = 0.32
 
 var live: bool = false
+var strength_mul: float = 1.0
 
 var _mat: ShaderMaterial
 var _rng := RandomNumberGenerator.new()
@@ -53,6 +57,9 @@ var _frozen := false
 var _hold := false
 var _burst_t := 0.0
 var _roll_phase := 0.28
+var _trans := false
+var _trans_mul := 1.0
+var _notify_settle := false
 
 
 func _ready() -> void:
@@ -75,6 +82,8 @@ func _ready() -> void:
 func set_live(on: bool) -> void:
 	live = on
 	if not on:
+		_trans = false
+		_notify_settle = false
 		_end_burst()
 		_frozen = false
 		_hold = false
@@ -94,7 +103,7 @@ func set_live(on: bool) -> void:
 
 
 func poke() -> void:
-	if not _running() or not press_burst or _frozen or _calm():
+	if _trans or not _running() or not press_burst or _frozen or _calm():
 		return
 	_clear_layers()
 	_seed = _rng.randf_range(1.0, 999.0)
@@ -117,6 +126,72 @@ func burst() -> void:
 	if not _running() or _frozen or _calm():
 		return
 	_begin_burst()
+
+
+func tune(idle_value: float, imin: float, imax: float, intensity: float, mul: float) -> void:
+	idle_strength = clampf(idle_value, 0.0, 1.0)
+	burst_interval_min = maxf(0.2, imin)
+	burst_interval_max = maxf(burst_interval_min, imax)
+	max_intensity = clampf(intensity, 0.0, 1.0)
+	strength_mul = clampf(mul, 0.0, 4.0)
+	if _burst_left <= 0.0 and not _frozen:
+		_wait = minf(_wait, maxf(burst_interval_min, burst_interval_max))
+		if live:
+			_apply(0.0)
+
+
+func in_transition() -> bool:
+	return _trans and _burst_left > 0.0
+
+
+## Смена карточки: сильный срыв синхронизации на время out+in. false — «тихо» или нулевой масштаб.
+func play_transition(duration: float, mul: float) -> bool:
+	if _calm() or _scale <= 0.001 or not enabled or duration < 0.02:
+		return false
+	_frozen = false
+	_hold = false
+	set_live(true)
+	if not _running():
+		return false
+	_trans = true
+	_trans_mul = clampf(mul, 0.0, 4.0)
+	_notify_settle = true
+	_clear_layers()
+	_seed = _rng.randf_range(1.0, 999.0)
+	_intensity = max_intensity
+	_wave = 1.0
+	_sync = 1.0
+	_roll = 1.0
+	_grain_boost = 1.0
+	_scan = 0.65
+	_snow = 1.0
+	_rgb = 0.4
+	_ghost = 0.3
+	_slip = 0.35
+	_burst_len = duration
+	_burst_left = duration
+	_burst_t = 0.0
+	_flash_kind = 0
+	_flash_frames = 0
+	_fade_left = 0.0
+	_flash_pending = false
+	_flicker = 0.0
+	visible = true
+	set_process(true)
+	_apply(1.0)
+	return true
+
+
+func preview() -> void:
+	if _calm() or _scale <= 0.001 or not enabled or _frozen:
+		return
+	_trans = false
+	_notify_settle = true
+	set_live(true)
+	burst()
+	if _burst_left <= 0.0:
+		_notify_settle = false
+		overlay_settled.emit()
 
 
 ## Удерживает кадр для снимка: "idle", "wave", "roll" или "ghost". Таймер не идёт.
@@ -174,9 +249,10 @@ func _process(delta: float) -> void:
 	if not _calm():
 		_roll_phase = fmod(_roll_phase + delta * 0.11, 1.0)
 	if _calm():
-		if _burst_left > 0.0:
-			_end_burst()
-		_apply(0.0)
+		if _burst_left > 0.0 or _trans:
+			_finish_burst()
+		else:
+			_apply(0.0)
 		return
 	if _burst_left > 0.0:
 		_burst_left = maxf(0.0, _burst_left - delta)
@@ -190,9 +266,7 @@ func _process(delta: float) -> void:
 		_tick_flash(done, delta)
 		_apply(env)
 		if _burst_left <= 0.0:
-			_end_burst()
-			_apply(0.0)
-			_wait = _interval()
+			_finish_burst()
 		return
 	_wait -= delta
 	_apply(0.0)
@@ -273,6 +347,17 @@ func _tick_flash(done: float, delta: float) -> void:
 		_snow = 1.0
 
 
+func _finish_burst() -> void:
+	var notify := _notify_settle
+	_end_burst()
+	_trans = false
+	_notify_settle = false
+	_apply(0.0)
+	_wait = _interval()
+	if notify:
+		overlay_settled.emit()
+
+
 func _end_burst() -> void:
 	_burst_left = 0.0
 	_burst_t = 0.0
@@ -308,7 +393,8 @@ func _apply(env: float) -> void:
 	if _mat == null:
 		return
 	var calm := _calm()
-	var gain := _scale * (0.35 if calm else 1.0)
+	var mul := _trans_mul if _trans else strength_mul
+	var gain := _scale * (0.35 if calm else mul)
 	var drive := _intensity * gain
 	var kick := clampf(env, 0.0, 1.0) * drive
 	var grain := idle_strength * gain + (0.0 if calm else _grain_boost * kick)
