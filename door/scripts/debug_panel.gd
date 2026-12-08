@@ -155,9 +155,9 @@ func _build_ui() -> void:
 	_dbg.mouse_filter = Control.MOUSE_FILTER_STOP
 	_dbg.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_dbg.offset_left = 12
-	_dbg.offset_top = 108
+	_dbg.offset_top = 200
 	_dbg.offset_right = 84
-	_dbg.offset_bottom = 148
+	_dbg.offset_bottom = 240
 	_paint(_dbg, Color(0.12, 0.09, 0.08, 0.92), Color(0.95, 0.9, 0.82))
 	_dbg.add_theme_font_size_override("font_size", 16)
 	_dbg.pressed.connect(_on_dbg)

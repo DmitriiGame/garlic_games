@@ -1523,7 +1523,7 @@ func _capture_debug(which: String) -> void:
 	if which == "cards":
 		_glitch.debug_hold("wave")
 	elif which == "battle":
-		_glitch.max_intensity = 0.42
+		_glitch.max_intensity = 1.0
 		_glitch.debug_hold("wave")
 	await RenderingServer.frame_post_draw
 	await get_tree().process_frame
