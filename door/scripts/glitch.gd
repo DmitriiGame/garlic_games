@@ -1,12 +1,12 @@
 extends ColorRect
-## Помехи поверх интерфейса. Слой для титра, карточки, боя или аномалии.
+## Кинескоп поверх интерфейса. Слой для титра, карточки, боя или аномалии.
 ## Шейдер — res://shaders/glitch.gdshader, копия экрана без своего вьюпорта.
 ## Узел не ловит мышь: mouse_filter = IGNORE.
 ##
 ## Доступность. ACCESSIBILITY_SCALE — код по умолчанию (1 — как задумано, 0 — тишина).
 ## Ключ access/glitch в user://settings.cfg (0…1) перекрывает масштаб.
-## Game.reduce_motion («тихо» в бою) оставляет только слабое зерно: без вспышек и провалов.
-## Ниже 0.5 провалы кадра не включаются.
+## Game.reduce_motion («тихо» в бою) оставляет только слабое зерно: без волны и вспышек.
+## Ниже 0.5 короткий провал сигнала не включается.
 
 const SHADER := preload("res://shaders/glitch.gdshader")
 const ACCESSIBILITY_SCALE := 1.0
@@ -21,6 +21,8 @@ const SETTINGS_PATH := "user://settings.cfg"
 @export_range(0.0, 1.0, 0.01) var max_intensity: float = 0.72
 @export var press_burst: bool = true
 @export_range(0.0, 1.0, 0.05) var accessibility_scale: float = ACCESSIBILITY_SCALE
+@export_range(0.0, 1.0, 0.01) var barrel: float = 0.4
+@export_range(0.0, 1.0, 0.01) var glow: float = 0.32
 
 var live: bool = false
 
@@ -30,22 +32,27 @@ var _wait := 1.0
 var _burst_left := 0.0
 var _burst_len := 1.0
 var _intensity := 0.0
-var _line := 0.0
+var _wave := 0.0
+var _sync := 0.0
 var _rgb := 0.0
+var _ghost := 0.0
 var _grain_boost := 0.0
 var _scan := 0.0
 var _roll := 0.0
-var _block := 0.0
-var _dim := 0.0
+var _slip := 0.0
+var _flicker := 0.0
+var _snow := 0.0
 var _seed := 1.0
 var _scale := 1.0
-var _dropout_kind := 0
-var _dropout_frames := 0
-var _dropout_pending := false
-var _dropout_at := 0.0
+var _flash_kind := 0
+var _flash_frames := 0
+var _fade_left := 0.0
+var _flash_pending := false
+var _flash_at := 0.0
 var _frozen := false
 var _hold := false
 var _burst_t := 0.0
+var _roll_phase := 0.28
 
 
 func _ready() -> void:
@@ -58,6 +65,7 @@ func _ready() -> void:
 	_rng.randomize()
 	_scale = _resolved_scale()
 	_seed = _rng.randf_range(1.0, 50.0)
+	_roll_phase = _rng.randf()
 	_wait = _interval()
 	_apply(0.0)
 	visible = false
@@ -89,19 +97,15 @@ func poke() -> void:
 	if not _running() or not press_burst or _frozen or _calm():
 		return
 	_clear_layers()
-	_block = 0.0
-	_dim = 0.0
-	_dropout_kind = 0
-	_dropout_frames = 0
-	_dropout_pending = false
 	_seed = _rng.randf_range(1.0, 999.0)
-	_scan = 0.35
-	_grain_boost = 0.45
-	if _rng.randf() < 0.55:
-		_line = _rng.randf_range(0.4, 0.8)
+	_scan = 0.3
+	_grain_boost = 0.4
+	_wave = _rng.randf_range(0.35, 0.7)
+	if _rng.randf() < 0.5:
+		_sync = _rng.randf_range(0.25, 0.6)
 	else:
-		_rgb = _rng.randf_range(0.45, 0.85)
-		_line = _rng.randf_range(0.1, 0.35)
+		_ghost = _rng.randf_range(0.3, 0.65)
+		_rgb = _rng.randf_range(0.2, 0.5)
 	_intensity = _rng.randf_range(0.25, 0.45) * max_intensity
 	var cap := maxf(burst_duration_max, 0.016)
 	_burst_len = clampf(_rng.randf_range(0.06, 0.13), 0.016, cap)
@@ -115,7 +119,7 @@ func burst() -> void:
 	_begin_burst()
 
 
-## Удерживает кадр для снимка: "idle", "lines" или "rgb". Таймер не идёт.
+## Удерживает кадр для снимка: "idle", "wave", "roll" или "ghost". Таймер не идёт.
 func debug_hold(profile: String) -> void:
 	enabled = true
 	_scale = 1.0
@@ -125,29 +129,40 @@ func debug_hold(profile: String) -> void:
 	visible = true
 	set_process(false)
 	_clear_layers()
-	_block = 0.0
-	_dim = 0.0
-	_burst_t = 0.42
+	_burst_t = 0.4
 	_intensity = max_intensity
 	match profile:
-		"lines":
-			_seed = 4.2
-			_line = 1.0
-			_scan = 0.55
+		"wave", "lines":
+			_seed = 2.25
+			_wave = 1.0
+			_sync = 0.9
+			_scan = 0.45
 			_grain_boost = 0.55
-			_roll = 0.12
+			_roll_phase = 0.72
 			_apply(1.0)
-		"rgb":
-			_seed = 11.7
-			_rgb = 1.0
-			_line = 0.08
-			_roll = 0.85
+		"roll":
+			_seed = 5.5
+			_roll = 1.0
+			_slip = 0.85
+			_wave = 0.28
 			_scan = 0.4
 			_grain_boost = 0.35
+			_burst_t = 0.05
+			_roll_phase = 0.62
+			_apply(1.0)
+		"ghost", "rgb":
+			_seed = 8.4
+			_ghost = 1.0
+			_rgb = 0.7
+			_wave = 0.22
+			_scan = 0.35
+			_grain_boost = 0.3
+			_roll_phase = 0.84
 			_apply(1.0)
 		_:
 			_seed = 3.0
 			_intensity = 0.0
+			_roll_phase = 0.22
 			_apply(0.0)
 
 
@@ -156,6 +171,8 @@ func _process(delta: float) -> void:
 		visible = false
 		set_process(false)
 		return
+	if not _calm():
+		_roll_phase = fmod(_roll_phase + delta * 0.11, 1.0)
 	if _calm():
 		if _burst_left > 0.0:
 			_end_burst()
@@ -170,7 +187,7 @@ func _process(delta: float) -> void:
 			env = done / 0.12
 		elif done > 0.75:
 			env = clampf((1.0 - done) / 0.25, 0.0, 1.0)
-		_tick_dropout(done)
+		_tick_flash(done, delta)
 		_apply(env)
 		if _burst_left <= 0.0:
 			_end_burst()
@@ -185,93 +202,132 @@ func _process(delta: float) -> void:
 
 func _begin_burst() -> void:
 	_clear_layers()
-	_block = 0.0
-	_dim = 0.0
 	_seed = _rng.randf_range(1.0, 999.0)
 	_intensity = _rng.randf_range(0.35, 1.0) * max_intensity
 	_burst_len = _duration()
 	_burst_left = _burst_len
 	_burst_t = 0.0
 	var spatial := false
+	if _rng.randf() < 0.84:
+		_wave = _rng.randf_range(0.45, 1.0)
+		spatial = true
+	if _rng.randf() < 0.46:
+		_sync = _rng.randf_range(0.4, 1.0)
+		spatial = true
+	if _rng.randf() < 0.4:
+		_rgb = _rng.randf_range(0.35, 0.9)
+		spatial = true
+	if _rng.randf() < 0.42:
+		_ghost = _rng.randf_range(0.4, 1.0)
+		spatial = true
 	if _rng.randf() < 0.72:
-		_line = _rng.randf_range(0.45, 1.0)
-		spatial = true
-	if _rng.randf() < 0.48:
-		_rgb = _rng.randf_range(0.4, 1.0)
-		spatial = true
-	if _rng.randf() < 0.78:
-		_scan = _rng.randf_range(0.35, 1.0)
+		_scan = _rng.randf_range(0.3, 0.85)
 		_grain_boost = _rng.randf_range(0.35, 1.0)
 	if _rng.randf() < 0.36:
 		_roll = _rng.randf_range(0.45, 1.0)
+		if _rng.randf() < 0.45:
+			_roll = -_roll
+		spatial = true
+	if _rng.randf() < 0.28:
+		_slip = _rng.randf_range(0.45, 1.0)
 		spatial = true
 	if not spatial:
-		match _rng.randi() % 3:
-			0:
-				_line = _rng.randf_range(0.7, 1.0)
-			1:
-				_rgb = _rng.randf_range(0.7, 1.0)
-			_:
-				_roll = _rng.randf_range(0.7, 1.0)
-				_line = _rng.randf_range(0.2, 0.5)
-	_dropout_kind = 0
-	_dropout_frames = 0
-	_dropout_pending = false
-	if not _calm() and _scale >= 0.5 and _rng.randf() < 0.18:
-		_dropout_kind = 1 if _rng.randf() < 0.5 else 2
-		_dropout_pending = true
-		_dropout_at = _rng.randf_range(0.08, 0.62)
+		_wave = _rng.randf_range(0.65, 1.0)
+		if _rng.randf() < 0.5:
+			_sync = _rng.randf_range(0.4, 0.8)
+	_flash_kind = 0
+	_flash_frames = 0
+	_fade_left = 0.0
+	_flash_pending = false
+	_flicker = 0.0
+	_snow = 0.0
+	if not _calm() and _scale >= 0.5 and _rng.randf() < 0.16:
+		_flash_kind = 1 + _rng.randi() % 3
+		_flash_pending = true
+		_flash_at = _rng.randf_range(0.08, 0.55)
 
 
-func _tick_dropout(done: float) -> void:
-	if _dropout_frames > 0:
-		_dropout_frames -= 1
-		if _dropout_frames == 0:
-			_block = 0.0
-			_dim = 0.0
+func _tick_flash(done: float, delta: float) -> void:
+	if _fade_left > 0.0:
+		_fade_left = maxf(0.0, _fade_left - delta)
+		_flicker = clampf(_fade_left / 0.09, 0.0, 1.0)
+		if _fade_left <= 0.0:
+			_flicker = 0.0
+	elif _flash_frames > 0:
+		_flash_frames -= 1
+		if _flash_frames == 0:
+			_flicker = 0.0
+			_snow = 0.0
 			return
-	if _dropout_pending and done >= _dropout_at:
-		_dropout_pending = false
-		_dropout_frames = _rng.randi_range(1, 2)
-		if _dropout_kind == 1:
-			_block = 1.0
-		else:
-			_dim = 1.0
+	if not _flash_pending or done < _flash_at:
+		return
+	_flash_pending = false
+	if _flash_kind == 1:
+		_fade_left = 0.09
+		_flicker = 1.0
+	elif _flash_kind == 2:
+		_flash_frames = _rng.randi_range(1, 2)
+		_flicker = 1.0
+	else:
+		_flash_frames = _rng.randi_range(1, 2)
+		_snow = 1.0
 
 
 func _end_burst() -> void:
 	_burst_left = 0.0
 	_burst_t = 0.0
 	_clear_layers()
-	_block = 0.0
-	_dim = 0.0
-	_dropout_kind = 0
-	_dropout_frames = 0
-	_dropout_pending = false
+	_flash_kind = 0
+	_flash_frames = 0
+	_fade_left = 0.0
+	_flash_pending = false
+	_flicker = 0.0
+	_snow = 0.0
 
 
 func _clear_layers() -> void:
-	_line = 0.0
+	_wave = 0.0
+	_sync = 0.0
 	_rgb = 0.0
+	_ghost = 0.0
 	_grain_boost = 0.0
 	_scan = 0.0
 	_roll = 0.0
+	_slip = 0.0
 	_intensity = 0.0
+
+
+func _slip_now() -> float:
+	if _slip <= 0.0:
+		return 0.0
+	var decay := exp(-3.3 * _burst_t)
+	return _slip * decay * cos(_burst_t * TAU * 1.15)
 
 
 func _apply(env: float) -> void:
 	if _mat == null:
 		return
-	var gain := _scale * (0.35 if _calm() else 1.0)
-	var kick := clampf(env, 0.0, 1.0) * _intensity * gain
-	var grain := (idle_strength + _grain_boost * kick) * gain
-	_mat.set_shader_parameter("line_amt", _line * kick)
-	_mat.set_shader_parameter("rgb_amt", _rgb * kick)
+	var calm := _calm()
+	var gain := _scale * (0.35 if calm else 1.0)
+	var drive := _intensity * gain
+	var kick := clampf(env, 0.0, 1.0) * drive
+	var grain := idle_strength * gain + (0.0 if calm else _grain_boost * kick)
+	var wave := 0.0 if calm else idle_strength * 0.55 * gain + _wave * kick
+	var scan := idle_strength * 0.45 * gain + (0.0 if calm else _scan * kick)
+	var roll := 0.0 if calm else idle_strength * 0.16 * gain + _roll * kick
+	_mat.set_shader_parameter("wave_amt", wave)
+	_mat.set_shader_parameter("sync_amt", 0.0 if calm else _sync * kick)
+	_mat.set_shader_parameter("rgb_amt", 0.0 if calm else _rgb * kick)
+	_mat.set_shader_parameter("ghost_amt", 0.0 if calm else _ghost * kick)
 	_mat.set_shader_parameter("grain_amt", grain)
-	_mat.set_shader_parameter("scan_amt", _scan * kick)
-	_mat.set_shader_parameter("roll_amt", _roll * kick)
-	_mat.set_shader_parameter("block_amt", _block * gain)
-	_mat.set_shader_parameter("dim_amt", _dim * gain)
+	_mat.set_shader_parameter("scan_amt", scan)
+	_mat.set_shader_parameter("roll_amt", roll)
+	_mat.set_shader_parameter("roll_phase", _roll_phase)
+	_mat.set_shader_parameter("hold_amt", 0.0 if calm else _slip_now() * drive)
+	_mat.set_shader_parameter("flicker_amt", 0.0 if calm else _flicker * gain)
+	_mat.set_shader_parameter("snow_amt", 0.0 if calm else _snow * gain)
+	_mat.set_shader_parameter("barrel_amt", barrel * gain)
+	_mat.set_shader_parameter("bloom_amt", glow * gain)
 	_mat.set_shader_parameter("burst_seed", _seed)
 	_mat.set_shader_parameter("burst_t", _burst_t)
 
