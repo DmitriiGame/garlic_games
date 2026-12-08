@@ -1,14 +1,15 @@
 extends Node
 ## Эффекты на шине SFX, музыка на шине Music. Ползунки — user://settings.cfg.
-## На вебе потоки идут через AudioServer (playback Stream): sample-граф
-## молчит, если шины появились после старта драйвера. AudioContext на Android
-## будит html/head_include, из touchend и pointerup.
+## Веб без потоков: музыка и эффекты идут как sample, их играет сам браузер.
+## Шины SFX и Music лежат в default_bus_layout, поэтому sample-граф есть
+## с первого кадра. AudioContext на Android будит html/head_include.
 
 const MUSIC_PATH := "res://audio/music/main.ogg"
 const MUSIC_TRIM_DB := -10.0
 const CROSSFADE := 3.2
 const FADE_IN := 1.8
 const PLAYBACK_STREAM := 1
+const PLAYBACK_SAMPLE := 2
 
 var muted: bool = false
 var volume: float = 0.4
@@ -21,6 +22,8 @@ var _voices: Array[AudioStreamPlayer] = []
 var _music: Array[AudioStreamPlayer] = []
 var _music_lead := 0
 var _music_on := false
+var _music_pos := 0.0
+var _lead_heard := false
 var _cross := false
 var _cross_t := 0.0
 var _fade := 0.0
@@ -31,7 +34,9 @@ func _ready() -> void:
 	_load_settings()
 	_ensure_buses()
 	_apply_bus()
-	if not OS.has_feature("web"):
+	if OS.has_feature("web"):
+		call_deferred("_warm_music")
+	else:
 		_ensure_music()
 
 
@@ -43,17 +48,17 @@ func _process(delta: float) -> void:
 	_duck = move_toward(_duck, duck_goal, delta / 0.55)
 	var lead := _music[_music_lead]
 	var other := _music[1 - _music_lead]
-	if not lead.playing:
-		if _cross and other.playing:
-			lead.volume_db = _mix_db(0.0)
-			other.volume_db = _mix_db(1.0)
-			_music_lead = 1 - _music_lead
-			_cross = false
-			return
+	# Позицию ведём сами. На вебе get_playback_position и флаг playing
+	# дёргаются, и прежняя проверка перезапускала трек с нуля.
+	_music_pos += delta
+	if lead.playing:
+		_lead_heard = true
+	elif not _lead_heard and _music_pos > 0.35:
 		_start_player(lead)
+		_music_pos = 0.0
 		_cross = false
-	var remain := _music_length() - lead.get_playback_position()
-	if not _cross and remain <= CROSSFADE:
+	var length := _music_length()
+	if not _cross and _music_pos >= length - CROSSFADE:
 		_start_player(other)
 		_cross = true
 		_cross_t = 0.0
@@ -68,8 +73,10 @@ func _process(delta: float) -> void:
 			lead.stop()
 			_music_lead = 1 - _music_lead
 			_cross = false
-	lead.volume_db = _mix_db(lead_amt)
-	other.volume_db = _mix_db(other_amt)
+			_music_pos = CROSSFADE
+			_lead_heard = true
+	_set_db(lead, _mix_db(lead_amt))
+	_set_db(other, _mix_db(other_amt))
 
 
 func note_input() -> void:
@@ -101,6 +108,7 @@ func _play_stream(stream: AudioStream, gain_db: float, pitch: float) -> void:
 		return
 	var player := _voice()
 	player.stream = stream
+	_register_sample(stream)
 	player.pitch_scale = pitch
 	player.volume_db = gain_db
 	player.play()
@@ -121,7 +129,7 @@ func _voice() -> AudioStreamPlayer:
 			return player
 	if _voices.size() < 6:
 		var player := AudioStreamPlayer.new()
-		player.playback_type = PLAYBACK_STREAM
+		player.playback_type = _playback_type()
 		player.bus = "SFX"
 		add_child(player)
 		_voices.append(player)
@@ -224,7 +232,7 @@ func _apply_bus() -> void:
 func _make_player(stream: AudioStream, bus_name: String) -> AudioStreamPlayer:
 	var player := AudioStreamPlayer.new()
 	player.stream = stream
-	player.playback_type = PLAYBACK_STREAM
+	player.playback_type = _playback_type()
 	player.bus = bus_name
 	add_child(player)
 	return player
@@ -256,6 +264,7 @@ func _ensure_music() -> void:
 		return
 	if stream is AudioStreamOggVorbis:
 		(stream as AudioStreamOggVorbis).loop = false
+	_register_sample(stream)
 	_ensure_buses()
 	_apply_bus()
 	for _i in 2:
@@ -263,11 +272,44 @@ func _ensure_music() -> void:
 		player.volume_db = -80.0
 		_music.append(player)
 	_music_lead = 0
+	_music_pos = 0.0
+	_lead_heard = false
 	_fade = 0.0
 	_duck = 1.0
 	_cross = false
 	_start_player(_music[0])
 	_music_on = true
+
+
+func _warm_music() -> void:
+	if not ResourceLoader.exists(MUSIC_PATH) and not FileAccess.file_exists(MUSIC_PATH):
+		return
+	var stream: AudioStream = load(MUSIC_PATH)
+	if stream == null:
+		return
+	if stream is AudioStreamOggVorbis:
+		(stream as AudioStreamOggVorbis).loop = false
+	_register_sample(stream)
+
+
+func _playback_type() -> int:
+	if OS.has_feature("web"):
+		return PLAYBACK_SAMPLE
+	return PLAYBACK_STREAM
+
+
+func _register_sample(stream: AudioStream) -> void:
+	if stream == null or not OS.has_feature("web"):
+		return
+	if AudioServer.is_stream_registered_as_sample(stream):
+		return
+	AudioServer.register_stream_as_sample(stream)
+
+
+func _set_db(player: AudioStreamPlayer, db: float) -> void:
+	if absf(player.volume_db - db) < 0.04:
+		return
+	player.volume_db = db
 
 
 func _start_player(player: AudioStreamPlayer) -> void:
