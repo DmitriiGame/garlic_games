@@ -86,6 +86,7 @@ var reduce_motion: bool = false
 var loadout_done: bool = false
 var flat_medal: bool = false
 var bonus_max_hp: int = 0
+var items: Array[String] = []
 
 
 func _ready() -> void:
@@ -193,6 +194,7 @@ func start_run(fixed_seed: int = -1) -> void:
 	flags.clear()
 	flag_order.clear()
 	seen.clear()
+	items.clear()
 	span_turns = 0
 	span_food_gain = false
 	span_sanity_drop = false
@@ -506,6 +508,33 @@ func scene_id() -> String:
 
 func is_highlight() -> bool:
 	return bool(pending.get("highlight", false))
+
+
+func chapter_mode(number: int = -1) -> String:
+	var info := _chapter_info(chapter if number < 0 else number)
+	var mode := str(info.get("mode", "cards")).strip_edges()
+	return mode if mode != "" else "cards"
+
+
+func has_item(id: String) -> bool:
+	return id != "" and items.has(id)
+
+
+func give_item(id: String) -> void:
+	if id == "" or items.has(id):
+		return
+	items.append(id)
+
+
+func take_item(id: String) -> void:
+	items.erase(id)
+
+
+func item_strike_bonus() -> int:
+	var bonus := 0
+	for id in items:
+		bonus += int(World.item_spec(id).get("battle_damage", 0))
+	return bonus
 
 
 func chapter_title(number: int = -1) -> String:

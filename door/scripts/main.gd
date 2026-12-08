@@ -88,6 +88,7 @@ var chapter_next: Button
 var mute_buttons: Array[Button] = []
 var stat_captions: Array[Label] = []
 var stat_numbers: Dictionary = {}
+var stat_labels: Array = []
 var type_label: RichTextLabel
 var type_left: int = 0
 var wash: ColorRect
@@ -97,6 +98,9 @@ var editor: Control
 var shot_mode: bool = false
 var screen_tween: Tween
 var transition_token := 0
+var transition_force := false
+var transition_mid := Callable()
+var _pending_mid := Callable()
 var input_locked := false
 var input_shield: Control
 var _glitch
@@ -126,6 +130,13 @@ func _ready() -> void:
 		return
 	if OS.get_environment("DOOR_GLITCH_SHOT") != "":
 		_capture_glitch(OS.get_environment("DOOR_GLITCH_SHOT"))
+		return
+	if OS.get_environment("DOOR_WORLD_SHOT") == "1":
+		_capture_world()
+		return
+	if _world_requested():
+		World.armed = true
+		_enter_world("hall", true)
 		return
 	if shot_mode:
 		_run_shots()
@@ -248,10 +259,23 @@ func _build() -> void:
 	_debug.setup(_glitch, body)
 	_debug.changed.connect(_sync_glitch_screen)
 	_debug.flash_requested.connect(_on_debug_flash)
+	_debug.room_requested.connect(_on_debug_room)
+	_debug.clock_shift.connect(_on_debug_clock)
 	_glitch.overlay_settled.connect(_sync_glitch_screen)
 	column.add_child(_debug)
+	var room := preload("res://scripts/room_view.gd").new()
+	room.name = "Room"
+	room.setup(display, body, _stat_row())
+	room.visible = false
+	room.moved.connect(_on_room_move)
+	room.looked.connect(_on_room_look)
+	room.closed_look.connect(_on_room_back)
+	room.acted.connect(_on_room_act)
+	room.help_pressed.connect(func() -> void: _show_tutorial("story", Callable()))
+	page_host.add_child(room)
+	screens.room = room
 	screens.editor = editor
-	for key in ["title", "day", "reveal", "chapter", "end", "battle", "intro"]:
+	for key in ["title", "day", "reveal", "chapter", "end", "battle", "intro", "room"]:
 		screens[key].visible = false
 
 
@@ -1122,6 +1146,7 @@ func _stat_row() -> HBoxContainer:
 		stack.alignment = BoxContainer.ALIGNMENT_CENTER
 		var number := _label("0", 32, INK, display, HORIZONTAL_ALIGNMENT_LEFT)
 		stat_numbers[id] = number
+		stat_labels.append({"id": id, "label": number})
 		stack.add_child(number)
 		var name := _label(Game.stat_label(id), 16, MUTED, body, HORIZONTAL_ALIGNMENT_LEFT)
 		name.set_meta("stat_id", id)
@@ -1186,29 +1211,37 @@ func _tint_stat(number: Label, id: String, value: int) -> void:
 
 
 func _refresh_stats(animate: bool = false) -> void:
-	for id in Game.STAT_ORDER:
+	for entry in stat_labels:
+		var id := str(entry.get("id", ""))
+		var number: Label = entry.get("label")
+		if number == null or not is_instance_valid(number):
+			continue
 		var value := int(Game.stats.get(id, 0))
-		var number: Label = stat_numbers[id]
-		var previous := int(stat_shown.get(id, value))
+		var previous := int(number.get_meta("shown", value))
+		number.set_meta("shown", value)
 		stat_shown[id] = value
-		if stat_tweens.has(id) and stat_tweens[id] != null:
-			(stat_tweens[id] as Tween).kill()
+		var tween_key := str(number.get_instance_id())
+		if stat_tweens.has(tween_key) and stat_tweens[tween_key] != null:
+			(stat_tweens[tween_key] as Tween).kill()
 		if not animate or previous == value:
 			number.text = _stat_text(id, value)
 			_tint_stat(number, id, value)
 			continue
 		var tween := create_tween()
-		stat_tweens[id] = tween
+		stat_tweens[tween_key] = tween
 		var stat_id := id
+		var label := number
 		tween.tween_method(func(shown: float) -> void:
-			var current := int(round(shown))
-			number.text = _stat_text(stat_id, current)
-			_tint_stat(number, stat_id, current)
+			if not is_instance_valid(label):
+				return
+			var shown_now := int(round(shown))
+			label.text = _stat_text(stat_id, shown_now)
+			_tint_stat(label, stat_id, shown_now)
 		, float(previous), float(value), 0.32).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		number.pivot_offset = number.size * 0.5
+		label.pivot_offset = label.size * 0.5
 		var settle := create_tween()
-		settle.tween_property(number, "scale", Vector2(1.06, 1.06), 0.14).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		settle.tween_property(number, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		settle.tween_property(label, "scale", Vector2(1.06, 1.06), 0.14).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		settle.tween_property(label, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 func _soft_reaction(bad: bool, leaf: TextureRect = null) -> void:
@@ -1242,11 +1275,16 @@ func _pop(node: Control) -> void:
 func _show_screen(screen: Control) -> void:
 	if screen == null:
 		return
-	if current == screen:
+	var force := transition_force
+	var mid := transition_mid
+	transition_force = false
+	transition_mid = Callable()
+	if current == screen and not force:
 		_interrupt_transition()
 		_finish_transition(screen, null)
 		return
 	_interrupt_transition()
+	_pending_mid = mid if force else Callable()
 	var previous := current
 	transition_token += 1
 	var token := transition_token
@@ -1352,6 +1390,10 @@ func _begin_leave(screen: Control, previous: Control, token: int, mode: int, out
 func _swap_in(screen: Control, previous: Control, token: int, fade_alpha: bool, in_t: float, tail: float) -> void:
 	if token != transition_token or not is_inside_tree():
 		return
+	if _pending_mid.is_valid():
+		var mid := _pending_mid
+		_pending_mid = Callable()
+		mid.call()
 	if is_instance_valid(previous) and previous != screen:
 		previous.visible = false
 		previous.modulate.a = 1.0
@@ -1423,7 +1465,7 @@ func _sync_glitch_screen() -> void:
 func _screen_kind(screen: Control) -> String:
 	if screen == screens.title:
 		return "menu"
-	if screen == screens.day or screen == screens.reveal:
+	if screen == screens.day or screen == screens.reveal or screen == screens.get("room"):
 		return "cards"
 	if screen == screens.battle:
 		return "battle"
@@ -1890,9 +1932,191 @@ func _refresh_mute() -> void:
 func _on_start() -> void:
 	Sfx.note_input()
 	Sfx.play("ui/tap", -6.0)
+	if World.armed and Game.chapter_mode(1) == "world":
+		_enter_world("hall", true)
+		return
 	Game.start_run()
 	intro_index = 0
 	_show_intro()
+
+
+func _world_requested() -> bool:
+	if OS.get_environment("DOOR_WORLD") == "1":
+		return true
+	return _web_href().find("world=1") >= 0
+
+
+func _enter_world(at: String, reset: bool) -> void:
+	World.armed = true
+	if reset or not World.running:
+		Game.start_run()
+		World.start(at if at != "" else "hall")
+		_present_world(false)
+		return
+	if at != "":
+		var before := str(World.room_id)
+		World.teleport(at)
+		_present_world(current == screens.room and before != str(World.room_id))
+		return
+	_present_world(false)
+
+
+func _present_world(travel: bool) -> void:
+	var room := screens.get("room") as Control
+	if room == null:
+		return
+	if travel and current == room:
+		transition_force = true
+		transition_mid = func() -> void:
+			room.call("refresh")
+			_refresh_stats(false)
+			_play_room_sound()
+			if _debug != null:
+				_debug.touch()
+		_show_screen(room)
+		return
+	room.call("refresh")
+	_refresh_stats(false)
+	_play_room_sound()
+	_show_screen(room)
+	if _debug != null:
+		_debug.touch()
+
+
+func _play_room_sound() -> void:
+	var here: Dictionary = World.room()
+	Sfx.play("ui/page", -10.0)
+	Sfx.play(Game.sound_key({"scene": str(here.get("scene", "quiet")), "sound": str(here.get("sound", ""))}), -4.0)
+
+
+func _room() -> Control:
+	return screens.get("room") as Control
+
+
+func _on_room_move(to_id: String) -> void:
+	if input_locked or current != _room():
+		return
+	if not World.try_move(to_id):
+		return
+	Sfx.note_input()
+	Sfx.play("ui/tap", -6.0)
+	_present_world(true)
+
+
+func _on_room_look() -> void:
+	if input_locked or current != _room():
+		return
+	Sfx.note_input()
+	Sfx.play("ui/tap", -6.0)
+	World.open_look()
+	_room().call("refresh")
+	_refresh_stats(false)
+	if _debug != null:
+		_debug.touch()
+
+
+func _on_room_back() -> void:
+	if input_locked or current != _room():
+		return
+	Sfx.note_input()
+	Sfx.play("ui/tap", -6.0)
+	World.close_look()
+	_room().call("refresh")
+
+
+func _on_room_act(action_id: String) -> void:
+	if input_locked or current != _room():
+		return
+	var before := str(World.room_id)
+	var result: Dictionary = World.perform(action_id)
+	if result.is_empty():
+		return
+	Sfx.note_input()
+	Sfx.play("ui/pen", -4.0)
+	_refresh_stats(true)
+	if bool(result.get("moved", false)) or str(World.room_id) != before:
+		_present_world(true)
+		return
+	_room().call("refresh")
+	if _debug != null:
+		_debug.touch()
+
+
+func _on_debug_room(room_id: String) -> void:
+	if not World.running or current != _room():
+		_enter_world(room_id, true)
+		return
+	var before := str(World.room_id)
+	World.teleport(room_id)
+	_present_world(before != str(World.room_id))
+
+
+func _on_debug_clock(delta: int) -> void:
+	if not World.running:
+		_enter_world("hall", true)
+	World.shift_minutes(delta)
+	if current == _room():
+		_room().call("refresh")
+	if _debug != null:
+		_debug.touch()
+
+
+func _capture_world() -> void:
+	DisplayServer.window_set_size(Vector2i(720, 1280))
+	var guard := 0
+	while input_locked and guard < 180:
+		await get_tree().process_frame
+		guard += 1
+	if _debug != null:
+		_debug.fade_chance = 100.0
+		_debug.fade_out = 0.0
+		_debug.fade_in = 0.0
+		_debug.fade_delay = 0.0
+		_debug.glitch_chance = 0.0
+		_debug.both_chance = 0.0
+		_debug.cards_on = false
+		_debug.commit()
+	var out := OS.get_environment("DOOR_WORLD_OUT")
+	if out == "":
+		out = "user://"
+	_enter_world("corridor", true)
+	Game.lang = "ru"
+	Game._apply_lang_meta()
+	_apply_chrome()
+	_room().call("refresh")
+	_refresh_stats(false)
+	await _settle_shot()
+	var err1 := _save_shot(out.path_join("corridor.png"))
+	World.teleport("kitchen")
+	_room().call("refresh")
+	_refresh_stats(false)
+	await _settle_shot()
+	var err2 := _save_shot(out.path_join("kitchen.png"))
+	World.open_look()
+	_room().call("refresh")
+	await _settle_shot()
+	var err3 := _save_shot(out.path_join("kitchen_look.png"))
+	print("WORLD_SHOT ", err1, " ", err2, " ", err3)
+	get_tree().quit(0 if err1 == OK and err2 == OK and err3 == OK else 1)
+
+
+func _settle_shot() -> void:
+	var guard := 0
+	while input_locked and guard < 180:
+		await get_tree().process_frame
+		guard += 1
+	await get_tree().process_frame
+	_fit_column()
+	await RenderingServer.frame_post_draw
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+
+
+func _save_shot(path: String) -> Error:
+	var image := get_viewport().get_texture().get_image()
+	var err := image.save_png(path)
+	print("SHOT ", path, " ", err, " ", image.get_size())
+	return err
 
 
 func _on_continue() -> void:

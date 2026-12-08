@@ -295,6 +295,7 @@ func _apply_strike(tier: int, bonus: int) -> int:
 	var dmg := _weapon_damage(tier) + lure + bonus
 	if game.has_gear("pepper") or game.artifacts.has("raisa_pepper"):
 		dmg += 3
+	dmg += game.item_strike_bonus()
 	if int(game.run_effects.get("fury", 0)) > 0:
 		dmg += 3
 	if int(game.run_effects.get("weak", 0)) > 0:
@@ -314,6 +315,7 @@ func strike_preview() -> int:
 	dmg += lure
 	if game.has_gear("pepper") or game.artifacts.has("raisa_pepper"):
 		dmg += 3
+	dmg += game.item_strike_bonus()
 	if int(game.run_effects.get("fury", 0)) > 0:
 		dmg += 3
 	if int(game.run_effects.get("weak", 0)) > 0:
