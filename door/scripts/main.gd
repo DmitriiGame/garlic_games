@@ -1774,20 +1774,30 @@ func _debug_self_check() -> void:
 		return
 	Game.reduce_motion = false
 	_debug.reset()
-	if not is_equal_approx(_debug.fade_chance, 100.0) or not is_equal_approx(_debug.glitch_chance, 0.0) or not is_equal_approx(_debug.both_chance, 0.0):
+	if not is_equal_approx(_debug.fade_chance, 57.0) or not is_equal_approx(_debug.glitch_chance, 12.0) or not is_equal_approx(_debug.both_chance, 25.0):
 		_check_fail("reset chances")
 		return
-	if _debug.cards_on or _debug.battle_on or not is_equal_approx(_debug.fade_delay, 0.0):
+	if not _debug.cards_on or not _debug.battle_on or not is_equal_approx(_debug.fade_delay, 0.30):
 		_check_fail("reset values")
 		return
 	if not _debug.unlocked or not _debug.menu_on:
 		_check_fail("reset unlock")
 		return
-	if not is_equal_approx(_debug.battle_mul, 0.45) or not is_equal_approx(_debug.fade_out, 0.3) or not is_equal_approx(_debug.fade_in, 0.3):
+	if not is_equal_approx(_debug.battle_mul, 0.15) or not is_equal_approx(_debug.fade_out, 0.45) or not is_equal_approx(_debug.fade_in, 0.70):
 		_check_fail("reset defaults")
 		return
-	if not is_equal_approx(_debug.glitch_duration, 0.6) or not is_equal_approx(_debug.both_duration, 0.6):
+	if not is_equal_approx(_debug.glitch_duration, 1.15) or not is_equal_approx(_debug.both_duration, 0.95):
 		_check_fail("reset duration")
+		return
+	if not is_equal_approx(_debug.glitch_strength, 1.05) or not is_equal_approx(_debug.glitch_delay, 0.30) or not is_equal_approx(_debug.both_out, 0.45) or not is_equal_approx(_debug.both_in, 0.70) or not is_equal_approx(_debug.both_strength, 0.30) or not is_equal_approx(_debug.both_delay, 0.30):
+		_check_fail("reset mode params")
+		return
+	if not is_equal_approx(_debug.glitch_mul, 0.75) or not is_equal_approx(_debug.idle, 0.24) or not is_equal_approx(_debug.interval_min, 2.80) or not is_equal_approx(_debug.interval_max, 6.40) or not is_equal_approx(_debug.max_intensity, 0.92) or not is_equal_approx(_debug.menu_mul, 0.55) or not is_equal_approx(_debug.cards_mul, 0.25):
+		_check_fail("reset screen")
+		return
+	var fresh := DebugPanel.new()
+	if not is_equal_approx(fresh.fade_chance, _debug.fade_chance) or not is_equal_approx(fresh.glitch_chance, _debug.glitch_chance) or not is_equal_approx(fresh.both_chance, _debug.both_chance) or not is_equal_approx(fresh.fade_out, _debug.fade_out) or not is_equal_approx(fresh.fade_in, _debug.fade_in) or not is_equal_approx(fresh.glitch_mul, _debug.glitch_mul) or not is_equal_approx(fresh.idle, _debug.idle) or fresh.cards_on != _debug.cards_on or fresh.battle_on != _debug.battle_on or not is_equal_approx(fresh.battle_mul, _debug.battle_mul):
+		_check_fail("initializer drift")
 		return
 	print("DEBUG_CHECK ok")
 	get_tree().quit(0)
