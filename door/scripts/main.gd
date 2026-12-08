@@ -1254,15 +1254,22 @@ func _show_screen(screen: Control) -> void:
 	var out_t := 0.3
 	var in_t := 0.3
 	var mode := 0
-	if _debug != null:
-		delay = clampf(_debug.card_delay, 0.0, 2.0)
-		out_t = clampf(_debug.fade_out, 0.0, 1.5)
+	var glitch_t := 0.0
+	var strength := 1.0
+	var boot := previous == null or not is_instance_valid(previous)
+	if boot and _debug != null:
 		in_t = clampf(_debug.fade_in, 0.0, 1.5)
-		mode = clampi(_debug.transition, 0, 2)
+	elif _debug != null:
+		var spec: Dictionary = _debug.roll_transition()
+		delay = clampf(float(spec["delay"]), 0.0, 2.0)
+		out_t = clampf(float(spec["out"]), 0.0, 1.5)
+		in_t = clampf(float(spec["in"]), 0.0, 1.5)
+		mode = clampi(int(spec["mode"]), 0, 2)
+		glitch_t = clampf(float(spec["glitch"]), 0.0, 3.0)
+		strength = clampf(float(spec["strength"]), 0.0, 2.0)
 	_lock_input()
 	if screen == screens.title:
 		_refresh_title()
-	var boot := previous == null or not is_instance_valid(previous)
 	if boot:
 		screen.visible = true
 		current = screen
@@ -1285,7 +1292,7 @@ func _show_screen(screen: Control) -> void:
 	if delay > 0.001:
 		tween.tween_interval(delay)
 	tween.tween_callback(func() -> void:
-		_begin_leave(screen, previous, token, mode, out_t, in_t)
+		_begin_leave(screen, previous, token, mode, out_t, in_t, glitch_t, strength)
 	)
 
 
@@ -1313,35 +1320,36 @@ func _interrupt_transition() -> void:
 	_restore_visible_screen()
 
 
-func _begin_leave(screen: Control, previous: Control, token: int, mode: int, out_t: float, in_t: float) -> void:
+func _begin_leave(screen: Control, previous: Control, token: int, mode: int, out_t: float, in_t: float, glitch_t: float, strength: float) -> void:
 	if token != transition_token or not is_inside_tree():
 		return
 	var fade_alpha := mode != 1
-	var span := out_t + in_t
-	if mode != 0 and span >= 0.02 and _glitch != null:
-		var mul := 1.0
-		if _debug != null:
-			mul = float(_debug.glitch_mul)
-		if not _glitch.play_transition(span, mul):
+	var burst_on := false
+	if mode != 0 and glitch_t >= 0.02 and _glitch != null:
+		burst_on = _glitch.play_transition(glitch_t, strength)
+		if not burst_on:
 			fade_alpha = true
 	elif mode == 1:
 		fade_alpha = true
+	var tail := 0.0
+	if burst_on:
+		tail = maxf(0.0, glitch_t - out_t - in_t)
 	if fade_alpha and out_t > 0.001 and is_instance_valid(previous):
 		var fade_out := create_tween()
 		screen_tween = fade_out
 		fade_out.tween_property(previous, "modulate:a", 0.0, out_t).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		fade_out.tween_callback(func() -> void: _swap_in(screen, previous, token, fade_alpha, in_t))
+		fade_out.tween_callback(func() -> void: _swap_in(screen, previous, token, fade_alpha, in_t, tail))
 		return
 	if out_t > 0.001 and is_instance_valid(previous):
 		var hold := create_tween()
 		screen_tween = hold
 		hold.tween_interval(out_t)
-		hold.tween_callback(func() -> void: _swap_in(screen, previous, token, fade_alpha, in_t))
+		hold.tween_callback(func() -> void: _swap_in(screen, previous, token, fade_alpha, in_t, tail))
 		return
-	_swap_in(screen, previous, token, fade_alpha, in_t)
+	_swap_in(screen, previous, token, fade_alpha, in_t, tail)
 
 
-func _swap_in(screen: Control, previous: Control, token: int, fade_alpha: bool, in_t: float) -> void:
+func _swap_in(screen: Control, previous: Control, token: int, fade_alpha: bool, in_t: float, tail: float) -> void:
 	if token != transition_token or not is_inside_tree():
 		return
 	if is_instance_valid(previous) and previous != screen:
@@ -1358,7 +1366,7 @@ func _swap_in(screen: Control, previous: Control, token: int, fade_alpha: bool, 
 		fade_in.tween_callback(func() -> void:
 			if token != transition_token:
 				return
-			_finish_transition(screen, previous)
+			_after_visual(screen, previous, token, tail)
 		)
 		return
 	screen.modulate.a = 1.0
@@ -1366,6 +1374,22 @@ func _swap_in(screen: Control, previous: Control, token: int, fade_alpha: bool, 
 		var hold := create_tween()
 		screen_tween = hold
 		hold.tween_interval(in_t)
+		hold.tween_callback(func() -> void:
+			if token != transition_token:
+				return
+			_after_visual(screen, previous, token, tail)
+		)
+		return
+	_after_visual(screen, previous, token, tail)
+
+
+func _after_visual(screen: Control, previous: Control, token: int, tail: float) -> void:
+	if token != transition_token or not is_inside_tree():
+		return
+	if tail > 0.001:
+		var hold := create_tween()
+		screen_tween = hold
+		hold.tween_interval(tail)
 		hold.tween_callback(func() -> void:
 			if token != transition_token:
 				return
@@ -1483,7 +1507,7 @@ func _capture_debug(which: String) -> void:
 		return
 	_debug.unlock(false)
 	match which:
-		"panel":
+		"panel", "panel-mid", "panel-end":
 			_debug.reset()
 			_debug.open_panel()
 		"cards":
@@ -1520,6 +1544,11 @@ func _capture_debug(which: String) -> void:
 		guard += 1
 	await get_tree().create_timer(0.15).timeout
 	_fit_column()
+	if which == "panel-mid":
+		_debug.set_scroll(0.34)
+	elif which == "panel-end":
+		_debug.set_scroll(1.0)
+	await get_tree().process_frame
 	if which == "cards":
 		_glitch.debug_hold("wave")
 	elif which == "battle":
@@ -1535,6 +1564,81 @@ func _capture_debug(which: String) -> void:
 	var err := image.save_png(path)
 	print("DEBUG_SHOT ", which, " ", path, " ", err, " ", image.get_size(), " filter ", _glitch.mouse_filter)
 	get_tree().quit(0 if err == OK else 1)
+
+
+func _check_weights() -> bool:
+	_debug.fade_chance = 0.0
+	_debug.glitch_chance = 0.0
+	_debug.both_chance = 0.0
+	if int(_debug.roll_transition()["mode"]) != 0:
+		_check_fail("zero weights")
+		return false
+	_debug.both_chance = 100.0
+	var both_pack: Dictionary = _debug.roll_transition()
+	if int(both_pack["mode"]) != 2 or not is_equal_approx(float(both_pack["out"]), _debug.both_out):
+		_check_fail("both weight")
+		return false
+	_debug.fade_chance = 50.0
+	_debug.glitch_chance = 50.0
+	_debug.both_chance = 0.0
+	var saw_fade := false
+	var saw_glitch := false
+	for _i in 80:
+		var rolled := int(_debug.roll_transition()["mode"])
+		if rolled == 0:
+			saw_fade = true
+		elif rolled == 1:
+			saw_glitch = true
+		else:
+			_check_fail("weight leaked")
+			return false
+	if not saw_fade or not saw_glitch or not is_equal_approx(_debug._share(50.0), 50.0):
+		_check_fail("weights unbalanced")
+		return false
+	return true
+
+
+func _check_migration() -> bool:
+	var cfg := ConfigFile.new()
+	cfg.load("user://settings.cfg")
+	if cfg.has_section("debug"):
+		cfg.erase_section("debug")
+	cfg.set_value("debug", "unlocked", true)
+	cfg.set_value("debug", "transition", 1)
+	cfg.set_value("debug", "card_delay", 0.4)
+	cfg.set_value("debug", "fade_out", 0.2)
+	cfg.set_value("debug", "fade_in", 0.3)
+	cfg.set_value("debug", "glitch_mul", 1.4)
+	cfg.set_value("debug", "menu", true)
+	cfg.set_value("audio", "probe", 1)
+	cfg.save("user://settings.cfg")
+	_debug._load()
+	if not is_equal_approx(_debug.glitch_chance, 100.0) or not is_equal_approx(_debug.fade_chance, 0.0) or not is_equal_approx(_debug.both_chance, 0.0):
+		_check_fail("migrate glitch weight")
+		return false
+	if not is_equal_approx(_debug.glitch_delay, 0.4) or not is_equal_approx(_debug.glitch_duration, 0.5) or not is_equal_approx(_debug.glitch_strength, 1.4):
+		_check_fail("migrate glitch params")
+		return false
+	if not is_equal_approx(_debug.fade_out, 0.2) or not is_equal_approx(_debug.glitch_mul, 1.4) or not _debug.menu_on:
+		_check_fail("migrate kept fade and global")
+		return false
+	cfg.set_value("debug", "transition", 2)
+	if cfg.has_section_key("debug", "fade_chance"):
+		cfg.erase_section_key("debug", "fade_chance")
+	cfg.save("user://settings.cfg")
+	_debug._load()
+	if not is_equal_approx(_debug.both_chance, 100.0) or not is_equal_approx(_debug.both_out, 0.2) or not is_equal_approx(_debug.both_duration, 0.5):
+		_check_fail("migrate both")
+		return false
+	cfg.set_value("debug", "transition", 0)
+	if cfg.has_section_key("debug", "fade_chance"):
+		cfg.erase_section_key("debug", "fade_chance")
+	cfg.save("user://settings.cfg")
+	_debug._load()
+	if not is_equal_approx(_debug.fade_chance, 100.0) or not is_equal_approx(_debug.fade_delay, 0.4) or not is_equal_approx(_debug.glitch_chance, 0.0):
+		_check_fail("migrate fade")
+		return false
+	return true
 
 
 func _debug_self_check() -> void:
@@ -1554,10 +1658,16 @@ func _debug_self_check() -> void:
 	cfg.load("user://settings.cfg")
 	cfg.set_value("audio", "probe", 1)
 	cfg.save("user://settings.cfg")
-	_debug.card_delay = 0.12
-	_debug.fade_out = 0.25
-	_debug.fade_in = 0.12
-	_debug.transition = 1
+	if not _check_weights():
+		return
+	if not _check_migration():
+		return
+	_debug.fade_chance = 0.0
+	_debug.glitch_chance = 100.0
+	_debug.both_chance = 0.0
+	_debug.glitch_delay = 0.12
+	_debug.glitch_duration = 0.40
+	_debug.glitch_strength = 1.0
 	_debug.cards_on = true
 	_debug.battle_on = false
 	_debug.commit()
@@ -1594,13 +1704,17 @@ func _debug_self_check() -> void:
 	if int(cfg.get_value("audio", "probe", 0)) != 1:
 		_check_fail("audio section lost")
 		return
-	if not is_equal_approx(float(cfg.get_value("debug", "card_delay", -1)), 0.12):
+	if not is_equal_approx(float(cfg.get_value("debug", "glitch_delay", -1)), 0.12):
 		_check_fail("delay not saved")
 		return
-	_debug.fade_out = 0.0
-	_debug.fade_in = 0.0
-	_debug.card_delay = 0.0
-	_debug.transition = 1
+	if cfg.has_section_key("debug", "card_delay") or cfg.has_section_key("debug", "transition"):
+		_check_fail("old keys kept")
+		return
+	_debug.glitch_duration = 0.0
+	_debug.glitch_delay = 0.0
+	_debug.glitch_chance = 100.0
+	_debug.fade_chance = 0.0
+	_debug.both_chance = 0.0
 	_debug.battle_on = true
 	_debug.commit()
 	_show_screen(screens.battle)
@@ -1615,16 +1729,18 @@ func _debug_self_check() -> void:
 	if _glitch.mouse_filter != Control.MOUSE_FILTER_IGNORE or not _glitch.live:
 		_check_fail("battle filter")
 		return
+	_debug.fade_chance = 100.0
+	_debug.glitch_chance = 0.0
+	_debug.both_chance = 0.0
 	_debug.fade_out = 1.2
 	_debug.fade_in = 1.2
-	_debug.card_delay = 0.3
-	_debug.transition = 0
+	_debug.fade_delay = 0.3
 	_debug.commit()
 	_show_screen(screens.title)
 	await get_tree().create_timer(0.08).timeout
 	_debug.fade_out = 0.06
 	_debug.fade_in = 0.06
-	_debug.card_delay = 0.0
+	_debug.fade_delay = 0.0
 	_debug.commit()
 	_show_screen(screens.day)
 	var mid := _black_problem("interrupt")
@@ -1640,10 +1756,11 @@ func _debug_self_check() -> void:
 		_check_fail(opaque)
 		return
 	Game.reduce_motion = true
-	_debug.card_delay = 0.0
-	_debug.fade_out = 0.15
-	_debug.fade_in = 0.15
-	_debug.transition = 1
+	_debug.fade_chance = 0.0
+	_debug.glitch_chance = 100.0
+	_debug.both_chance = 0.0
+	_debug.glitch_delay = 0.0
+	_debug.glitch_duration = 0.30
 	_debug.commit()
 	_show_screen(screens.reveal)
 	await get_tree().create_timer(0.05).timeout
@@ -1657,14 +1774,20 @@ func _debug_self_check() -> void:
 		return
 	Game.reduce_motion = false
 	_debug.reset()
-	if not is_equal_approx(_debug.card_delay, 0.0) or _debug.transition != 0 or _debug.cards_on or _debug.battle_on:
+	if not is_equal_approx(_debug.fade_chance, 100.0) or not is_equal_approx(_debug.glitch_chance, 0.0) or not is_equal_approx(_debug.both_chance, 0.0):
+		_check_fail("reset chances")
+		return
+	if _debug.cards_on or _debug.battle_on or not is_equal_approx(_debug.fade_delay, 0.0):
 		_check_fail("reset values")
 		return
 	if not _debug.unlocked or not _debug.menu_on:
 		_check_fail("reset unlock")
 		return
-	if not is_equal_approx(_debug.battle_mul, 0.45) or not is_equal_approx(_debug.fade_out, 0.3):
+	if not is_equal_approx(_debug.battle_mul, 0.45) or not is_equal_approx(_debug.fade_out, 0.3) or not is_equal_approx(_debug.fade_in, 0.3):
 		_check_fail("reset defaults")
+		return
+	if not is_equal_approx(_debug.glitch_duration, 0.6) or not is_equal_approx(_debug.both_duration, 0.6):
+		_check_fail("reset duration")
 		return
 	print("DEBUG_CHECK ok")
 	get_tree().quit(0)

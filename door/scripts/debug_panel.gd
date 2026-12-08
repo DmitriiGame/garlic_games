@@ -1,6 +1,7 @@
 extends Control
 ## Плавающая панель отладки. Игрокам не видна, пока её не откроют.
 ## Значения живут в user://settings.cfg, секция debug. Секция audio не трогается.
+## Смена карточки: три режима со своими параметрами. Шанс — вес на каждый переход.
 
 signal changed
 signal flash_requested
@@ -9,10 +10,20 @@ const SETTINGS_PATH := "user://settings.cfg"
 const SECTION := "debug"
 
 var unlocked := false
-var card_delay := 0.0
+var fade_chance := 100.0
 var fade_out := 0.3
 var fade_in := 0.3
-var transition := 0
+var fade_delay := 0.0
+var glitch_chance := 0.0
+var glitch_strength := 1.0
+var glitch_duration := 0.6
+var glitch_delay := 0.0
+var both_chance := 0.0
+var both_out := 0.3
+var both_in := 0.3
+var both_strength := 1.0
+var both_duration := 0.6
+var both_delay := 0.0
 var glitch_mul := 1.0
 var idle := 0.22
 var interval_min := 1.5
@@ -24,18 +35,20 @@ var cards_on := false
 var cards_mul := 1.0
 var battle_on := false
 var battle_mul := 0.45
+var last_mode := 0
 
 var _glitch
 var _font: Font
 var _loading := false
 var _dbg: Button
 var _sheet: PanelContainer
+var _scroll: ScrollContainer
 var _readout: Label
 var _hint: Label
 var _sliders: Dictionary = {}
 var _values: Dictionary = {}
 var _checks: Dictionary = {}
-var _modes: Array[Button] = []
+var _rng := RandomNumberGenerator.new()
 
 
 func setup(glitch, font: Font) -> void:
@@ -44,6 +57,7 @@ func setup(glitch, font: Font) -> void:
 
 
 func _ready() -> void:
+	_rng.randomize()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build_ui()
@@ -65,6 +79,15 @@ func unlock(show_panel: bool) -> void:
 
 func open_panel() -> void:
 	unlock(true)
+
+
+func set_scroll(ratio: float) -> void:
+	if _scroll == null:
+		return
+	var bar := _scroll.get_v_scroll_bar()
+	if bar == null:
+		return
+	bar.value = lerpf(bar.min_value, bar.max_value, clampf(ratio, 0.0, 1.0))
 
 
 func reset() -> void:
@@ -113,12 +136,30 @@ func tune_for(kind: String) -> void:
 	_glitch.tune(idle, interval_min, interval_max, max_intensity, mul)
 
 
+## Случайный режим смены. Все нули — фейд.
+func roll_transition() -> Dictionary:
+	var mode := _roll_mode()
+	last_mode = mode
+	_refresh_readout()
+	return _pack_mode(mode)
+
+
 func values_text() -> String:
 	return "\n".join([
-		"задержка %.2f с" % card_delay,
-		"погасание %.2f с" % fade_out,
-		"появление %.2f с" % fade_in,
-		"переход %s" % _mode_name(transition),
+		"фейд шанс %d (%d%%)" % [int(round(fade_chance)), int(round(_share(fade_chance)))],
+		"фейд погасание %.2f с" % fade_out,
+		"фейд появление %.2f с" % fade_in,
+		"фейд задержка %.2f с" % fade_delay,
+		"помехи шанс %d (%d%%)" % [int(round(glitch_chance)), int(round(_share(glitch_chance)))],
+		"помехи сила %.2f" % glitch_strength,
+		"помехи длительность %.2f с" % glitch_duration,
+		"помехи задержка %.2f с" % glitch_delay,
+		"фейд+помехи шанс %d (%d%%)" % [int(round(both_chance)), int(round(_share(both_chance)))],
+		"фейд+помехи погасание %.2f с" % both_out,
+		"фейд+помехи появление %.2f с" % both_in,
+		"фейд+помехи сила %.2f" % both_strength,
+		"фейд+помехи длительность %.2f с" % both_duration,
+		"фейд+помехи задержка %.2f с" % both_delay,
 		"общая сила %.2f" % glitch_mul,
 		"покой %.2f" % idle,
 		"интервал %.2f–%.2f с" % [interval_min, interval_max],
@@ -130,10 +171,20 @@ func values_text() -> String:
 
 
 func _defaults() -> void:
-	card_delay = 0.0
+	fade_chance = 100.0
 	fade_out = 0.3
 	fade_in = 0.3
-	transition = 0
+	fade_delay = 0.0
+	glitch_chance = 0.0
+	glitch_strength = 1.0
+	glitch_duration = 0.6
+	glitch_delay = 0.0
+	both_chance = 0.0
+	both_out = 0.3
+	both_in = 0.3
+	both_strength = 1.0
+	both_duration = 0.6
+	both_delay = 0.0
 	glitch_mul = 1.0
 	idle = 0.22
 	interval_min = 1.5
@@ -145,6 +196,58 @@ func _defaults() -> void:
 	cards_mul = 1.0
 	battle_on = false
 	battle_mul = 0.45
+	last_mode = 0
+
+
+func _roll_mode() -> int:
+	var total := fade_chance + glitch_chance + both_chance
+	if total <= 0.001:
+		return 0
+	var roll := _rng.randf() * total
+	if roll < fade_chance:
+		return 0
+	if roll < fade_chance + glitch_chance:
+		return 1
+	return 2
+
+
+func _pack_mode(mode: int) -> Dictionary:
+	match mode:
+		1:
+			var half := glitch_duration * 0.5
+			return {
+				"mode": 1,
+				"delay": glitch_delay,
+				"out": half,
+				"in": glitch_duration - half,
+				"glitch": glitch_duration,
+				"strength": glitch_strength,
+			}
+		2:
+			return {
+				"mode": 2,
+				"delay": both_delay,
+				"out": both_out,
+				"in": both_in,
+				"glitch": both_duration,
+				"strength": both_strength,
+			}
+		_:
+			return {
+				"mode": 0,
+				"delay": fade_delay,
+				"out": fade_out,
+				"in": fade_in,
+				"glitch": 0.0,
+				"strength": 0.0,
+			}
+
+
+func _share(weight: float) -> float:
+	var total := fade_chance + glitch_chance + both_chance
+	if total <= 0.001:
+		return 0.0
+	return weight / total * 100.0
 
 
 func _build_ui() -> void:
@@ -187,48 +290,54 @@ func _build_ui() -> void:
 	_sheet.add_theme_stylebox_override("panel", plate)
 	add_child(_sheet)
 
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.mouse_filter = Control.MOUSE_FILTER_STOP
-	_sheet.add_child(scroll)
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.mouse_filter = Control.MOUSE_FILTER_STOP
+	_sheet.add_child(_scroll)
 
 	var box := VBoxContainer.new()
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.custom_minimum_size = Vector2(300, 0)
-	box.add_theme_constant_override("separation", 6)
-	scroll.add_child(box)
+	box.add_theme_constant_override("separation", 4)
+	_scroll.add_child(box)
 
 	box.add_child(_caption("Отладка", 20))
 	box.add_child(_caption("Смена карточки", 16))
-	_add_slider(box, "delay", "Задержка", 0.0, 2.0, 0.05)
-	_add_slider(box, "out", "Погасание", 0.0, 1.5, 0.05)
-	_add_slider(box, "in", "Появление", 0.0, 1.5, 0.05)
-	box.add_child(_caption("Переход", 16))
-	for i in 3:
-		var mode := Button.new()
-		mode.text = _mode_name(i)
-		mode.focus_mode = Control.FOCUS_NONE
-		mode.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		mode.custom_minimum_size = Vector2(0, 36)
-		mode.add_theme_font_size_override("font_size", 16)
-		var index := i
-		mode.pressed.connect(func() -> void: _set_mode(index))
-		_modes.append(mode)
-		box.add_child(mode)
-	box.add_child(_caption("Помехи", 16))
-	_add_slider(box, "mul", "Общая сила", 0.0, 2.0, 0.05)
-	_add_slider(box, "idle", "Покой", 0.0, 1.0, 0.01)
-	_add_slider(box, "imin", "Интервал от", 0.2, 12.0, 0.1)
-	_add_slider(box, "imax", "Интервал до", 0.2, 20.0, 0.1)
-	_add_slider(box, "peak", "Потолок вспышки", 0.0, 1.0, 0.01)
+	box.add_child(_rule())
+	box.add_child(_caption("Фейд", 17))
+	_add_slider(box, "fade_chance", "Шанс", 0.0, 100.0, 1.0, true)
+	_add_slider(box, "fade_out", "Погасание", 0.0, 1.5, 0.05, false)
+	_add_slider(box, "fade_in", "Появление", 0.0, 1.5, 0.05, false)
+	_add_slider(box, "fade_delay", "Задержка", 0.0, 2.0, 0.05, false)
+	box.add_child(_rule())
+	box.add_child(_caption("Помехи", 17))
+	_add_slider(box, "glitch_chance", "Шанс", 0.0, 100.0, 1.0, true)
+	_add_slider(box, "glitch_strength", "Сила", 0.0, 2.0, 0.05, false)
+	_add_slider(box, "glitch_duration", "Длительность", 0.0, 3.0, 0.05, false)
+	_add_slider(box, "glitch_delay", "Задержка", 0.0, 2.0, 0.05, false)
+	box.add_child(_rule())
+	box.add_child(_caption("Фейд + помехи", 17))
+	_add_slider(box, "both_chance", "Шанс", 0.0, 100.0, 1.0, true)
+	_add_slider(box, "both_out", "Погасание", 0.0, 1.5, 0.05, false)
+	_add_slider(box, "both_in", "Появление", 0.0, 1.5, 0.05, false)
+	_add_slider(box, "both_strength", "Сила помех", 0.0, 2.0, 0.05, false)
+	_add_slider(box, "both_duration", "Длительность", 0.0, 3.0, 0.05, false)
+	_add_slider(box, "both_delay", "Задержка", 0.0, 2.0, 0.05, false)
+	box.add_child(_rule())
+	box.add_child(_caption("Помехи экрана", 16))
+	_add_slider(box, "mul", "Общая сила", 0.0, 2.0, 0.05, false)
+	_add_slider(box, "idle", "Покой", 0.0, 1.0, 0.01, false)
+	_add_slider(box, "imin", "Интервал от", 0.2, 12.0, 0.1, false)
+	_add_slider(box, "imax", "Интервал до", 0.2, 20.0, 0.1, false)
+	_add_slider(box, "peak", "Потолок вспышки", 0.0, 1.0, 0.01, false)
 	_add_check(box, "menu", "В меню")
-	_add_slider(box, "menu_mul", "Сила в меню", 0.0, 2.0, 0.05)
+	_add_slider(box, "menu_mul", "Сила в меню", 0.0, 2.0, 0.05, false)
 	_add_check(box, "cards", "На карточках")
-	_add_slider(box, "cards_mul", "Сила на карточках", 0.0, 2.0, 0.05)
+	_add_slider(box, "cards_mul", "Сила на карточках", 0.0, 2.0, 0.05, false)
 	_add_check(box, "battle", "В бою")
-	_add_slider(box, "battle_mul", "Сила в бою", 0.0, 2.0, 0.05)
+	_add_slider(box, "battle_mul", "Сила в бою", 0.0, 2.0, 0.05, false)
 
 	var flash := _action("Вспышка")
 	flash.pressed.connect(func() -> void: flash_requested.emit())
@@ -257,22 +366,14 @@ func _on_dbg() -> void:
 		_refresh_readout()
 
 
-func _set_mode(index: int) -> void:
-	if _loading:
-		return
-	transition = clampi(index, 0, 2)
-	_paint_modes()
-	_store()
-
-
-func _add_slider(box: VBoxContainer, id: String, title: String, lo: float, hi: float, step: float) -> void:
+func _add_slider(box: VBoxContainer, id: String, title: String, lo: float, hi: float, step: float, wide: bool) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	var name := _caption(title, 15)
 	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(name)
 	var value := _caption("0", 15)
-	value.custom_minimum_size = Vector2(58, 0)
+	value.custom_minimum_size = Vector2(118 if wide else 58, 0)
 	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	row.add_child(value)
 	box.add_child(row)
@@ -282,7 +383,7 @@ func _add_slider(box: VBoxContainer, id: String, title: String, lo: float, hi: f
 	slider.step = step
 	slider.focus_mode = Control.FOCUS_NONE
 	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	slider.custom_minimum_size = Vector2(0, 28)
+	slider.custom_minimum_size = Vector2(0, 26)
 	slider.value_changed.connect(func(v: float) -> void: _on_slider(id, v))
 	box.add_child(slider)
 	_sliders[id] = slider
@@ -306,12 +407,34 @@ func _on_slider(id: String, v: float) -> void:
 	if _loading:
 		return
 	match id:
-		"delay":
-			card_delay = v
-		"out":
+		"fade_chance":
+			fade_chance = v
+		"fade_out":
 			fade_out = v
-		"in":
+		"fade_in":
 			fade_in = v
+		"fade_delay":
+			fade_delay = v
+		"glitch_chance":
+			glitch_chance = v
+		"glitch_strength":
+			glitch_strength = v
+		"glitch_duration":
+			glitch_duration = v
+		"glitch_delay":
+			glitch_delay = v
+		"both_chance":
+			both_chance = v
+		"both_out":
+			both_out = v
+		"both_in":
+			both_in = v
+		"both_strength":
+			both_strength = v
+		"both_duration":
+			both_duration = v
+		"both_delay":
+			both_delay = v
 		"mul":
 			glitch_mul = v
 		"idle":
@@ -338,10 +461,15 @@ func _on_slider(id: String, v: float) -> void:
 			cards_mul = v
 		"battle_mul":
 			battle_mul = v
-	_show_value(id)
-	if id == "imin" or id == "imax":
-		_show_value("imin")
-		_show_value("imax")
+	if id.ends_with("chance"):
+		_show_value("fade_chance")
+		_show_value("glitch_chance")
+		_show_value("both_chance")
+	else:
+		_show_value(id)
+		if id == "imin" or id == "imax":
+			_show_value("imin")
+			_show_value("imax")
 	_store()
 
 
@@ -365,9 +493,20 @@ func _store() -> void:
 
 
 func _push_ui() -> void:
-	_set_slider("delay", card_delay)
-	_set_slider("out", fade_out)
-	_set_slider("in", fade_in)
+	_set_slider("fade_chance", fade_chance)
+	_set_slider("fade_out", fade_out)
+	_set_slider("fade_in", fade_in)
+	_set_slider("fade_delay", fade_delay)
+	_set_slider("glitch_chance", glitch_chance)
+	_set_slider("glitch_strength", glitch_strength)
+	_set_slider("glitch_duration", glitch_duration)
+	_set_slider("glitch_delay", glitch_delay)
+	_set_slider("both_chance", both_chance)
+	_set_slider("both_out", both_out)
+	_set_slider("both_in", both_in)
+	_set_slider("both_strength", both_strength)
+	_set_slider("both_duration", both_duration)
+	_set_slider("both_delay", both_delay)
 	_set_slider("mul", glitch_mul)
 	_set_slider("idle", idle)
 	_set_slider("imin", interval_min)
@@ -379,7 +518,9 @@ func _push_ui() -> void:
 	_set_check("menu", menu_on)
 	_set_check("cards", cards_on)
 	_set_check("battle", battle_on)
-	_paint_modes()
+	_show_value("fade_chance")
+	_show_value("glitch_chance")
+	_show_value("both_chance")
 
 
 func _set_slider(id: String, v: float) -> void:
@@ -390,9 +531,26 @@ func _set_slider(id: String, v: float) -> void:
 
 
 func _show_value(id: String) -> void:
-	if not _values.has(id) or not _sliders.has(id):
+	if not _values.has(id):
+		return
+	if id.ends_with("chance"):
+		(_values[id] as Label).text = _chance_text(id)
+		return
+	if not _sliders.has(id):
 		return
 	(_values[id] as Label).text = "%.2f" % (_sliders[id] as HSlider).value
+
+
+func _chance_text(id: String) -> String:
+	var raw := 0.0
+	match id:
+		"fade_chance":
+			raw = fade_chance
+		"glitch_chance":
+			raw = glitch_chance
+		"both_chance":
+			raw = both_chance
+	return "%d · %d%%" % [int(round(raw)), int(round(_share(raw)))]
 
 
 func _set_check(id: String, on: bool) -> void:
@@ -400,16 +558,13 @@ func _set_check(id: String, on: bool) -> void:
 		(_checks[id] as CheckButton).button_pressed = on
 
 
-func _paint_modes() -> void:
-	for i in _modes.size():
-		var on := i == transition
-		_paint(_modes[i], Color(0.45, 0.16, 0.12, 0.95) if on else Color(0.16, 0.14, 0.12, 0.92), Color(0.96, 0.91, 0.84))
-
-
 func _refresh_readout() -> void:
 	if _readout == null:
 		return
 	var text := values_text()
+	text += "\nпоследний: %s" % _mode_name(last_mode)
+	if fade_chance + glitch_chance + both_chance <= 0.001:
+		text += "\nвсе шансы 0: будет фейд"
 	if Game.reduce_motion:
 		text += "\nтихо: помехи приглушены"
 	_readout.text = text
@@ -429,10 +584,6 @@ func _load() -> void:
 	if cfg.load(SETTINGS_PATH) != OK or not cfg.has_section(SECTION):
 		return
 	unlocked = bool(cfg.get_value(SECTION, "unlocked", false))
-	card_delay = _clampf(cfg, "card_delay", card_delay, 0.0, 2.0)
-	fade_out = _clampf(cfg, "fade_out", fade_out, 0.0, 1.5)
-	fade_in = _clampf(cfg, "fade_in", fade_in, 0.0, 1.5)
-	transition = clampi(int(cfg.get_value(SECTION, "transition", transition)), 0, 2)
 	glitch_mul = _clampf(cfg, "glitch_mul", glitch_mul, 0.0, 2.0)
 	idle = _clampf(cfg, "idle", idle, 0.0, 1.0)
 	interval_min = _clampf(cfg, "interval_min", interval_min, 0.2, 12.0)
@@ -444,6 +595,10 @@ func _load() -> void:
 	cards_mul = _clampf(cfg, "cards_mul", cards_mul, 0.0, 2.0)
 	battle_on = bool(cfg.get_value(SECTION, "battle", battle_on))
 	battle_mul = _clampf(cfg, "battle_mul", battle_mul, 0.0, 2.0)
+	if cfg.has_section_key(SECTION, "fade_chance"):
+		_load_modes(cfg)
+	else:
+		_migrate_modes(cfg)
 	if interval_max < interval_min:
 		interval_max = interval_min
 	_loading = true
@@ -453,16 +608,65 @@ func _load() -> void:
 		_dbg.visible = unlocked
 
 
+func _load_modes(cfg: ConfigFile) -> void:
+	fade_chance = _clampf(cfg, "fade_chance", fade_chance, 0.0, 100.0)
+	fade_out = _clampf(cfg, "fade_out", fade_out, 0.0, 1.5)
+	fade_in = _clampf(cfg, "fade_in", fade_in, 0.0, 1.5)
+	fade_delay = _clampf(cfg, "fade_delay", fade_delay, 0.0, 2.0)
+	glitch_chance = _clampf(cfg, "glitch_chance", glitch_chance, 0.0, 100.0)
+	glitch_strength = _clampf(cfg, "glitch_strength", glitch_strength, 0.0, 2.0)
+	glitch_duration = _clampf(cfg, "glitch_duration", glitch_duration, 0.0, 3.0)
+	glitch_delay = _clampf(cfg, "glitch_delay", glitch_delay, 0.0, 2.0)
+	both_chance = _clampf(cfg, "both_chance", both_chance, 0.0, 100.0)
+	both_out = _clampf(cfg, "both_out", both_out, 0.0, 1.5)
+	both_in = _clampf(cfg, "both_in", both_in, 0.0, 1.5)
+	both_strength = _clampf(cfg, "both_strength", both_strength, 0.0, 2.0)
+	both_duration = _clampf(cfg, "both_duration", both_duration, 0.0, 3.0)
+	both_delay = _clampf(cfg, "both_delay", both_delay, 0.0, 2.0)
+
+
+func _migrate_modes(cfg: ConfigFile) -> void:
+	var old_delay := _clampf(cfg, "card_delay", 0.0, 0.0, 2.0)
+	var old_out := _clampf(cfg, "fade_out", 0.3, 0.0, 1.5)
+	var old_in := _clampf(cfg, "fade_in", 0.3, 0.0, 1.5)
+	var old_mode := clampi(int(cfg.get_value(SECTION, "transition", 0)), 0, 2)
+	var span := clampf(old_out + old_in, 0.0, 3.0)
+	fade_out = old_out
+	fade_in = old_in
+	fade_delay = old_delay
+	fade_chance = 100.0 if old_mode == 0 else 0.0
+	glitch_delay = old_delay
+	glitch_strength = glitch_mul
+	glitch_duration = span
+	glitch_chance = 100.0 if old_mode == 1 else 0.0
+	both_out = old_out
+	both_in = old_in
+	both_delay = old_delay
+	both_strength = glitch_mul
+	both_duration = span
+	both_chance = 100.0 if old_mode == 2 else 0.0
+
+
 func _save() -> void:
 	if not unlocked:
 		return
 	var cfg := ConfigFile.new()
 	cfg.load(SETTINGS_PATH)
 	cfg.set_value(SECTION, "unlocked", true)
-	cfg.set_value(SECTION, "card_delay", card_delay)
+	cfg.set_value(SECTION, "fade_chance", fade_chance)
 	cfg.set_value(SECTION, "fade_out", fade_out)
 	cfg.set_value(SECTION, "fade_in", fade_in)
-	cfg.set_value(SECTION, "transition", transition)
+	cfg.set_value(SECTION, "fade_delay", fade_delay)
+	cfg.set_value(SECTION, "glitch_chance", glitch_chance)
+	cfg.set_value(SECTION, "glitch_strength", glitch_strength)
+	cfg.set_value(SECTION, "glitch_duration", glitch_duration)
+	cfg.set_value(SECTION, "glitch_delay", glitch_delay)
+	cfg.set_value(SECTION, "both_chance", both_chance)
+	cfg.set_value(SECTION, "both_out", both_out)
+	cfg.set_value(SECTION, "both_in", both_in)
+	cfg.set_value(SECTION, "both_strength", both_strength)
+	cfg.set_value(SECTION, "both_duration", both_duration)
+	cfg.set_value(SECTION, "both_delay", both_delay)
 	cfg.set_value(SECTION, "glitch_mul", glitch_mul)
 	cfg.set_value(SECTION, "idle", idle)
 	cfg.set_value(SECTION, "interval_min", interval_min)
@@ -474,6 +678,10 @@ func _save() -> void:
 	cfg.set_value(SECTION, "cards_mul", cards_mul)
 	cfg.set_value(SECTION, "battle", battle_on)
 	cfg.set_value(SECTION, "battle_mul", battle_mul)
+	if cfg.has_section_key(SECTION, "card_delay"):
+		cfg.erase_section_key(SECTION, "card_delay")
+	if cfg.has_section_key(SECTION, "transition"):
+		cfg.erase_section_key(SECTION, "transition")
 	cfg.save(SETTINGS_PATH)
 
 
@@ -491,6 +699,14 @@ func _caption(text: String, size: int) -> Label:
 	if _font != null:
 		label.add_theme_font_override("font", _font)
 	return label
+
+
+func _rule() -> ColorRect:
+	var rule := ColorRect.new()
+	rule.custom_minimum_size = Vector2(0, 1)
+	rule.color = Color(0.72, 0.55, 0.38, 0.35)
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return rule
 
 
 func _action(text: String) -> Button:
