@@ -2,6 +2,7 @@ extends Control
 ## Портретный интерфейс: титр, день, раскрытие, карточка конца, правка текстов.
 
 const Palette := preload("res://scripts/door_theme.gd")
+const GlitchOverlay := preload("res://scripts/glitch.gd")
 const DESK := Palette.DESK
 const INK := Palette.INK
 const PAPER := Palette.PAPER_ON_INK
@@ -97,6 +98,7 @@ var screen_tween: Tween
 var transition_token := 0
 var input_locked := false
 var input_shield: Control
+var _glitch
 
 
 func _ready() -> void:
@@ -106,6 +108,9 @@ func _ready() -> void:
 	body = load("res://fonts/Neucha.ttf")
 	_build()
 	_show_screen(screens.title)
+	if OS.get_environment("DOOR_GLITCH_SHOT") != "":
+		_capture_glitch(OS.get_environment("DOOR_GLITCH_SHOT"))
+		return
 	if shot_mode:
 		_run_shots()
 	elif OS.has_feature("web"):
@@ -212,6 +217,10 @@ func _build() -> void:
 	input_shield.mouse_filter = Control.MOUSE_FILTER_STOP
 	input_shield.visible = false
 	page_host.add_child(input_shield)
+	_glitch = GlitchOverlay.new()
+	_glitch.name = "Glitch"
+	_glitch.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(_glitch)
 	screens.editor = editor
 	for key in ["title", "day", "reveal", "chapter", "end", "battle", "intro"]:
 		screens[key].visible = false
@@ -699,19 +708,24 @@ func _build_title() -> Control:
 	start_button = _button(Game.L("start"), true, 78)
 	lang_button = _button("EN" if Game.lang == "ru" else "RU", false, 64)
 	lang_button.pressed.connect(_toggle_lang)
+	lang_button.pressed.connect(_poke_glitch)
 	start_button.pressed.connect(_on_start)
+	start_button.pressed.connect(_poke_glitch)
 	box.add_child(lang_button)
 	box.add_child(start_button)
 	continue_button = _button(Game.L("continue"), false, 72)
 	continue_button.pressed.connect(_on_continue)
+	continue_button.pressed.connect(_poke_glitch)
 	box.add_child(continue_button)
 	edit_button = _button(Game.L("edit"), false, 72)
 	var edit := edit_button
 	edit.pressed.connect(_open_editor)
+	edit.pressed.connect(_poke_glitch)
 	box.add_child(edit)
 	var mute := _button("", false)
 	mute.custom_minimum_size = Vector2(0, 64)
 	mute.pressed.connect(_on_mute)
+	mute.pressed.connect(_poke_glitch)
 	mute_buttons.append(mute)
 	box.add_child(mute)
 	box.add_child(_volume_row())
@@ -1197,6 +1211,8 @@ func _pop(node: Control) -> void:
 func _show_screen(screen: Control) -> void:
 	if screen == null:
 		return
+	if screen != screens.title:
+		_sync_glitch(false)
 	if current == screen:
 		_interrupt_transition()
 		_finish_transition(screen, null)
@@ -1278,6 +1294,44 @@ func _finish_transition(screen: Control, previous: Control) -> void:
 	current = screen
 	_restore_visible_screen()
 	_unlock_input()
+	_sync_glitch(current == screens.title)
+
+
+func _sync_glitch(on: bool) -> void:
+	if _glitch == null:
+		return
+	_glitch.set_live(on)
+
+
+func _poke_glitch() -> void:
+	if _glitch == null:
+		return
+	_glitch.poke()
+
+
+func _capture_glitch(profile: String) -> void:
+	DisplayServer.window_set_size(Vector2i(720, 1280))
+	var guard := 0
+	while input_locked and guard < 90:
+		await get_tree().process_frame
+		guard += 1
+	await get_tree().process_frame
+	_fit_column()
+	if _glitch == null:
+		get_tree().quit(1)
+		return
+	_glitch.set_live(true)
+	_glitch.debug_hold(profile)
+	await RenderingServer.frame_post_draw
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var image := get_viewport().get_texture().get_image()
+	var path := OS.get_environment("DOOR_GLITCH_OUT")
+	if path == "":
+		path = "user://glitch.png"
+	var err := image.save_png(path)
+	print("GLITCH_SHOT ", profile, " ", path, " ", err, " ", image.get_size())
+	get_tree().quit(0 if err == OK else 1)
 
 
 func _restore_visible_screen() -> void:
