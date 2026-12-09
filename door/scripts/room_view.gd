@@ -16,7 +16,11 @@ var body: Font
 var title_label: Label
 var clock_label: Label
 var path_label: Label
-var photo: TextureRect
+var art_host: Panel
+var night_photo: TextureRect
+var day_photo: TextureRect
+var light_tint: ColorRect
+var ink_mat: ShaderMaterial
 var name_label: Label
 var flat_label: Label
 var desc_label: Label
@@ -52,6 +56,10 @@ func setup(display_font: Font, body_font: Font, stats: Control) -> void:
 	box.add_child(stats)
 	box.add_child(_art())
 	box.add_child(_text_panel())
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(spacer)
 	exits_block = _exits_block()
 	look_block = _look_block()
 	box.add_child(exits_block)
@@ -74,10 +82,7 @@ func refresh() -> void:
 	var result := World.last_result if World.show_result else ""
 	result_label.text = result
 	result_label.visible = result != ""
-	_show_photo(Game.illustration_path({
-		"scene": str(here.get("scene", "quiet")),
-		"image": str(here.get("image", "")),
-	}))
+	_show_art(here)
 	_fill_exits()
 	_fill_actions()
 	var open := World.looking
@@ -125,24 +130,48 @@ func _clock() -> Control:
 
 
 func _art() -> Control:
-	var host := Panel.new()
-	host.custom_minimum_size = Vector2(0, 280)
-	host.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	host.size_flags_stretch_ratio = 1.35
-	host.clip_contents = true
-	host.add_theme_stylebox_override("panel", Chalk.panel(12))
-	photo = TextureRect.new()
-	photo.set_anchors_preset(Control.PRESET_FULL_RECT)
-	photo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	photo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	photo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://shaders/ink_photo.gdshader")
-	mat.set_shader_parameter("ink", Palette.INK)
-	mat.set_shader_parameter("marker", Palette.MARKER)
-	photo.material = mat
-	host.add_child(photo)
-	return host
+	art_host = Panel.new()
+	art_host.custom_minimum_size = Vector2(0, 280)
+	art_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	art_host.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	art_host.clip_contents = true
+	art_host.add_theme_stylebox_override("panel", Chalk.panel(12))
+	art_host.resized.connect(_fit_art)
+	ink_mat = ShaderMaterial.new()
+	ink_mat.shader = preload("res://shaders/ink_photo.gdshader")
+	ink_mat.set_shader_parameter("ink", Palette.INK)
+	ink_mat.set_shader_parameter("marker", Palette.MARKER)
+	night_photo = _scene_rect()
+	day_photo = _scene_rect()
+	light_tint = ColorRect.new()
+	light_tint.set_anchors_preset(Control.PRESET_FULL_RECT)
+	light_tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	light_tint.color = Color(0, 0, 0, 0)
+	art_host.add_child(night_photo)
+	art_host.add_child(day_photo)
+	art_host.add_child(light_tint)
+	return art_host
+
+
+func _scene_rect() -> TextureRect:
+	var rect := TextureRect.new()
+	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return rect
+
+
+func _fit_art() -> void:
+	if art_host == null:
+		return
+	var w := art_host.size.x
+	if w < 32.0:
+		return
+	var h := w * 720.0 / 1280.0
+	if absf(art_host.custom_minimum_size.y - h) < 1.0:
+		return
+	art_host.custom_minimum_size = Vector2(0, h)
 
 
 func _text_panel() -> Control:
@@ -340,13 +369,56 @@ func _dim(button: Button) -> void:
 			button.add_theme_stylebox_override(state, copy)
 
 
-func _show_photo(path: String) -> void:
-	if photo == null:
+func _show_art(here: Dictionary) -> void:
+	if night_photo == null:
 		return
-	var texture: Texture2D = null
-	if path != "" and (ResourceLoader.exists(path) or FileAccess.file_exists(path)):
-		texture = load(path)
-	photo.texture = texture
+	var art: Dictionary = World.room_art(str(here.get("id", "")))
+	var night := _load_tex(str(art.get("night", "")))
+	var day := _load_tex(str(art.get("day", "")))
+	if night == null:
+		night_photo.material = ink_mat
+		night_photo.texture = _load_tex(Game.illustration_path({
+			"scene": str(here.get("scene", "quiet")),
+			"image": str(here.get("image", "")),
+		}))
+		night_photo.modulate = Color.WHITE
+		day_photo.texture = null
+		day_photo.visible = false
+		light_tint.visible = false
+		return
+	night_photo.material = null
+	night_photo.texture = night
+	day_photo.texture = day
+	day_photo.visible = day != null
+	light_tint.visible = true
+	apply_light()
+
+
+func apply_light() -> void:
+	if night_photo == null or night_photo.material != null:
+		return
+	var light: Dictionary = World.daylight()
+	var amount := float(light.get("day", 0.0))
+	var has_day := day_photo.texture != null
+	day_photo.visible = has_day
+	if has_day:
+		day_photo.modulate = Color(1, 1, 1, amount)
+		night_photo.modulate = Color.WHITE
+	else:
+		var lift := float(light.get("lift", 1.0))
+		night_photo.modulate = Color(lift, lift, lift, 1.0)
+	var tint: Color = light.get("tint", Color(0, 0, 0, 0))
+	light_tint.color = tint
+	light_tint.visible = tint.a > 0.004
+
+
+func _load_tex(path: String) -> Texture2D:
+	if path == "":
+		return null
+	if not (ResourceLoader.exists(path) or FileAccess.file_exists(path)):
+		return null
+	var texture := load(path)
+	return texture as Texture2D
 
 
 func _label(text: String, size: int, color: Color, font: Font, align: HorizontalAlignment) -> Label:

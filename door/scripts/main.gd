@@ -1460,6 +1460,8 @@ func _sync_glitch_screen() -> void:
 	if _glitch.in_transition():
 		return
 	_glitch.set_live(_debug.wants(kind))
+	if current == screens.get("room") and current != null:
+		current.call("apply_light")
 
 
 func _screen_kind(screen: Control) -> String:
@@ -2079,23 +2081,26 @@ func _capture_world() -> void:
 	var out := OS.get_environment("DOOR_WORLD_OUT")
 	if out == "":
 		out = "user://"
-	_enter_world("corridor", true)
+	_enter_world("hall", true)
 	Game.lang = "ru"
 	Game._apply_lang_meta()
 	_apply_chrome()
+	World.follow_light()
+	World.minutes = 22 * 60 - (8 * 60 + 15)
 	_room().call("refresh")
 	_refresh_stats(false)
 	await _settle_shot()
-	var err1 := _save_shot(out.path_join("corridor.png"))
+	var err1 := _save_shot(out.path_join("hall_night.png"))
+	World.minutes = 20 * 60 - (8 * 60 + 15)
+	_room().call("refresh")
+	await _settle_shot()
+	var err2 := _save_shot(out.path_join("hall_dusk.png"))
+	World.minutes = 12 * 60 - (8 * 60 + 15)
 	World.teleport("kitchen")
 	_room().call("refresh")
 	_refresh_stats(false)
 	await _settle_shot()
-	var err2 := _save_shot(out.path_join("kitchen.png"))
-	World.open_look()
-	_room().call("refresh")
-	await _settle_shot()
-	var err3 := _save_shot(out.path_join("kitchen_look.png"))
+	var err3 := _save_shot(out.path_join("kitchen_day.png"))
 	print("WORLD_SHOT ", err1, " ", err2, " ", err3)
 	get_tree().quit(0 if err1 == OK and err2 == OK and err3 == OK else 1)
 

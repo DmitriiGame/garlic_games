@@ -122,6 +122,48 @@ func _initialize() -> void:
 		errors.append("повторный осмотр %s" % str(paid))
 	if int(world.turns) != back + 2:
 		errors.append("ходы после возврата %s" % str(world.turns))
+	var saved_minutes := int(world.minutes)
+	world.follow_light()
+	world.minutes = 0
+	var noon: Dictionary = world.daylight()
+	if str(noon.get("phase", "")) != "день" or absf(float(noon.get("day", 0.0)) - 1.0) > 0.001:
+		errors.append("полдень света %s" % str(noon))
+	world.minutes = 20 * 60 - (8 * 60 + 15)
+	var dusk: Dictionary = world.daylight()
+	if str(dusk.get("phase", "")) != "закат" or absf(float(dusk.get("day", 0.0)) - 0.5) > 0.02:
+		errors.append("закат %s" % str(dusk))
+	var dusk_tint: Color = dusk.get("tint", Color(0, 0, 0, 0))
+	if dusk_tint.a < 0.1 or dusk_tint.r < dusk_tint.b:
+		errors.append("закат без тёплого света")
+	world.minutes = 22 * 60 - (8 * 60 + 15)
+	var night: Dictionary = world.daylight()
+	if str(night.get("phase", "")) != "ночь" or float(night.get("day", 1.0)) > 0.001:
+		errors.append("ночь %s" % str(night))
+	world.minutes = 7 * 60 - (8 * 60 + 15)
+	var dawn: Dictionary = world.daylight()
+	if str(dawn.get("phase", "")) != "рассвет" or absf(float(dawn.get("day", 0.0)) - 0.5) > 0.02:
+		errors.append("рассвет %s" % str(dawn))
+	var dawn_tint: Color = dawn.get("tint", Color(0, 0, 0, 0))
+	if dawn_tint.a < 0.1 or dawn_tint.b < dawn_tint.r:
+		errors.append("рассвет без холодного света")
+	var clock_before := str(world.clock_text())
+	world.set_light_minute(22 * 60)
+	var forced: Dictionary = world.daylight()
+	if str(forced.get("phase", "")) != "ночь" or world.clock_text() != clock_before:
+		errors.append("ползунок света сдвинул часы")
+	world.follow_light()
+	world.minutes = saved_minutes
+	for room_id in ["hall", "corridor", "kitchen", "entry", "bath", "balcony", "toilet", "closet"]:
+		var art: Dictionary = world.room_art(room_id)
+		var night_path := str(art.get("night", ""))
+		if night_path == "" or not FileAccess.file_exists(night_path):
+			errors.append("нет ночного рисунка %s" % room_id)
+	var hall_art: Dictionary = world.room_art("hall")
+	var kitchen_art: Dictionary = world.room_art("kitchen")
+	if not FileAccess.file_exists(str(hall_art.get("day", ""))) or not FileAccess.file_exists(str(kitchen_art.get("day", ""))):
+		errors.append("нет дневного зала или кухни")
+	if str(world.room_art("corridor").get("day", "")) != "":
+		errors.append("у коридора появился день")
 	if errors.is_empty():
 		print("WORLD OK")
 		quit(0)
