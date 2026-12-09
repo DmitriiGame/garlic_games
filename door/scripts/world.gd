@@ -7,6 +7,12 @@ const ITEMS_PATH := "res://data/world/items.json"
 const ARCS_PATH := "res://data/world/arcs_ch1.json"
 const DAY_NAMES: PackedStringArray = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]
 const START_CLOCK := 8 * 60 + 15
+## Свет комнаты. Ночь 21:00–06:00, день 08:00–19:00, плавно на рассвете и закате.
+const DAWN_START := 6 * 60
+const DAY_START := 8 * 60
+const DUSK_START := 19 * 60
+const NIGHT_START := 21 * 60
+const DAY_LIFT := 0.12
 
 var armed := false
 var running := false
@@ -32,6 +38,8 @@ var arc_seen_turn: Dictionary = {}
 var last_result := ""
 var show_result := false
 var queued_battle: Dictionary = {}
+var light_follow := true
+var light_minute := START_CLOCK
 var costs := {
 	"move": 15,
 	"look_first": 30,
@@ -132,11 +140,65 @@ func hours_from_start() -> int:
 
 
 func hour_of_day() -> int:
+	return int(clock_minute() / 60)
+
+
+func clock_minute() -> int:
 	var total := START_CLOCK + minutes
 	var clock := total % (24 * 60)
 	if clock < 0:
 		clock += 24 * 60
-	return int(clock / 60)
+	return clock
+
+
+func minute_of_day() -> int:
+	if not light_follow:
+		return clampi(light_minute, 0, 24 * 60 - 1)
+	return clock_minute()
+
+
+func set_light_minute(minute: int) -> void:
+	light_follow = false
+	light_minute = clampi(minute, 0, 24 * 60 - 1)
+
+
+func follow_light() -> void:
+	light_follow = true
+
+
+## day — непрозрачность дневного слоя поверх ночи, 0…1.
+## Комната без дневного рисунка остаётся ночной, lift чуть поднимает яркость днём.
+func daylight() -> Dictionary:
+	var m := minute_of_day()
+	var day := 0.0
+	var phase := "ночь"
+	if m >= DAY_START and m < DUSK_START:
+		day = 1.0
+		phase = "день"
+	elif m >= DAWN_START and m < DAY_START:
+		day = float(m - DAWN_START) / float(DAY_START - DAWN_START)
+		phase = "рассвет"
+	elif m >= DUSK_START and m < NIGHT_START:
+		day = 1.0 - float(m - DUSK_START) / float(NIGHT_START - DUSK_START)
+		phase = "закат"
+	var edge := sin(clampf(day, 0.0, 1.0) * PI)
+	var tint := Color(0, 0, 0, 0)
+	if phase == "рассвет":
+		tint = Color(0.62, 0.74, 0.98, edge * 0.18)
+	elif phase == "закат":
+		tint = Color(1.0, 0.46, 0.22, edge * 0.16)
+	return {
+		"day": day,
+		"phase": phase,
+		"tint": tint,
+		"lift": lerpf(1.0, 1.0 + DAY_LIFT, day),
+	}
+
+
+func room_art(id: String = "") -> Dictionary:
+	var here: Dictionary = rooms.get(id if id != "" else room_id, {})
+	var art: Variant = here.get("art", {})
+	return art if typeof(art) == TYPE_DICTIONARY else {}
 
 
 func cost_of(kind: String) -> int:

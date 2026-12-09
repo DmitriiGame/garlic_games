@@ -197,6 +197,7 @@ func _defaults() -> void:
 	World.set_cost("battle", 30)
 	World.set_cost("sleep", 240)
 	World.armed = false
+	World.follow_light()
 	idle = 0.24
 	interval_min = 2.80
 	interval_max = 6.40
@@ -378,6 +379,8 @@ func _build_ui() -> void:
 		shift.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		clock.add_child(shift)
 	box.add_child(clock)
+	_add_check(box, "light_clock", "Свет по часам")
+	_add_slider(box, "light_min", "Время суток", 0.0, 1439.0, 5.0, true)
 
 	var flash := _action("Вспышка")
 	flash.pressed.connect(func() -> void: flash_requested.emit())
@@ -503,6 +506,11 @@ func _on_slider(id: String, v: float) -> void:
 			battle_mul = v
 		"w_move", "w_look1", "w_look2", "w_take", "w_search", "w_fix", "w_battle", "w_sleep":
 			World.set_cost(_world_key(id), int(round(v)))
+		"light_min":
+			World.set_light_minute(int(round(v)))
+			_loading = true
+			_set_check("light_clock", false)
+			_loading = false
 	if id.ends_with("chance"):
 		_show_value("fade_chance")
 		_show_value("glitch_chance")
@@ -527,6 +535,14 @@ func _on_check(id: String, on: bool) -> void:
 			battle_on = on
 		"world":
 			World.armed = on
+		"light_clock":
+			if on:
+				World.follow_light()
+				_loading = true
+				_set_slider("light_min", float(World.minute_of_day()))
+				_loading = false
+			elif World.light_follow:
+				World.set_light_minute(int(round((_sliders["light_min"] as HSlider).value)))
 	_store()
 
 
@@ -571,6 +587,8 @@ func _push_ui() -> void:
 	_set_slider("w_fix", float(World.cost_of("fix")))
 	_set_slider("w_battle", float(World.cost_of("battle")))
 	_set_slider("w_sleep", float(World.cost_of("sleep")))
+	_set_check("light_clock", World.light_follow)
+	_set_slider("light_min", float(World.minute_of_day() if World.light_follow else World.light_minute))
 	_show_value("fade_chance")
 	_show_value("glitch_chance")
 	_show_value("both_chance")
@@ -588,6 +606,10 @@ func _show_value(id: String) -> void:
 		return
 	if id.ends_with("chance"):
 		(_values[id] as Label).text = _chance_text(id)
+		return
+	if id == "light_min":
+		var mins := int(round((_sliders[id] as HSlider).value))
+		(_values[id] as Label).text = "%02d:%02d" % [int(mins / 60) % 24, mins % 60]
 		return
 	if id.begins_with("w_"):
 		(_values[id] as Label).text = "%d мин" % int(round((_sliders[id] as HSlider).value))
@@ -623,8 +645,15 @@ func _refresh_readout() -> void:
 		text += "\nвсе шансы 0: будет фейд"
 	if Game.reduce_motion:
 		text += "\nтихо: помехи приглушены"
+	if World.light_follow and _sliders.has("light_min") and not _loading:
+		_loading = true
+		_set_check("light_clock", true)
+		_set_slider("light_min", float(World.minute_of_day()))
+		_loading = false
 	if World.running:
+		var light: Dictionary = World.daylight()
 		text += "\n%s · ход %d" % [World.clock_text(), World.turns]
+		text += "\nсвет %s %.2f" % [str(light.get("phase", "")), float(light.get("day", 0.0))]
 		text += "\nарки вход %d · интервал %d" % [World.arcs_due("enter").size(), World.arcs_due("interval").size()]
 	elif World.armed:
 		text += "\nрежим мира включён"
@@ -661,6 +690,8 @@ func _load() -> void:
 	battle_on = bool(cfg.get_value(SECTION, "battle", battle_on))
 	battle_mul = _clampf(cfg, "battle_mul", battle_mul, 0.0, 2.0)
 	World.armed = bool(cfg.get_value(SECTION, "world_armed", World.armed))
+	World.light_follow = bool(cfg.get_value(SECTION, "light_follow", true))
+	World.light_minute = clampi(int(cfg.get_value(SECTION, "light_minute", World.clock_minute())), 0, 24 * 60 - 1)
 	_load_world_costs(cfg)
 	if cfg.has_section_key(SECTION, "fade_chance"):
 		_load_modes(cfg)
@@ -746,6 +777,8 @@ func _save() -> void:
 	cfg.set_value(SECTION, "battle", battle_on)
 	cfg.set_value(SECTION, "battle_mul", battle_mul)
 	cfg.set_value(SECTION, "world_armed", World.armed)
+	cfg.set_value(SECTION, "light_follow", World.light_follow)
+	cfg.set_value(SECTION, "light_minute", World.light_minute)
 	for key in ["move", "look_first", "look_again", "take", "search", "fix", "battle", "sleep"]:
 		cfg.set_value(SECTION, "world_" + key, World.cost_of(key))
 	if cfg.has_section_key(SECTION, "card_delay"):
