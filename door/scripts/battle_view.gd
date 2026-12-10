@@ -1037,7 +1037,10 @@ func _show_enemy_card(fight) -> void:
 	card_name.text = str(fight.enemy.get("name", ""))
 	photo.material = _figure_mat()
 	photo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	var sprite := _portrait("%s_%s" % [enemy_id, subtype])
+	var custom := str(fight.enemy.get("portrait", ""))
+	var sprite: Texture2D = load(custom) if custom != "" and ResourceLoader.exists(custom) else null
+	if sprite == null:
+		sprite = _portrait("%s_%s" % [enemy_id, subtype])
 	if sprite == null:
 		photo.material = ink_mat
 		photo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED

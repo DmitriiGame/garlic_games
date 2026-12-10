@@ -134,6 +134,9 @@ func _ready() -> void:
 	if OS.get_environment("DOOR_WORLD_SHOT") == "1":
 		_capture_world()
 		return
+	if OS.get_environment("DOOR_INSPECT_SHOT") == "1":
+		_capture_inspect()
+		return
 	if _world_requested():
 		World.armed = true
 		_enter_world("hall", true)
@@ -261,6 +264,8 @@ func _build() -> void:
 	_debug.flash_requested.connect(_on_debug_flash)
 	_debug.room_requested.connect(_on_debug_room)
 	_debug.clock_shift.connect(_on_debug_clock)
+	_debug.grid_toggled.connect(_on_debug_grid)
+	_debug.mitya_requested.connect(_on_debug_mitya)
 	_glitch.overlay_settled.connect(_sync_glitch_screen)
 	column.add_child(_debug)
 	var room := preload("res://scripts/room_view.gd").new()
@@ -271,6 +276,8 @@ func _build() -> void:
 	room.looked.connect(_on_room_look)
 	room.closed_look.connect(_on_room_back)
 	room.acted.connect(_on_room_act)
+	room.chosen.connect(_on_inspect_choice)
+	room.mitya_picked.connect(_on_mitya)
 	room.help_pressed.connect(func() -> void: _show_tutorial("story", Callable()))
 	page_host.add_child(room)
 	screens.room = room
@@ -1963,7 +1970,15 @@ func _enter_world(at: String, reset: bool) -> void:
 	_present_world(false)
 
 
+func _raise_mitya() -> void:
+	if not World.running or World.battle_from_world:
+		return
+	if World.mitya_ready():
+		World.raise_mitya()
+
+
 func _present_world(travel: bool) -> void:
+	_raise_mitya()
 	var room := screens.get("room") as Control
 	if room == null:
 		return
@@ -2011,6 +2026,7 @@ func _on_room_look() -> void:
 	Sfx.note_input()
 	Sfx.play("ui/tap", -6.0)
 	World.open_look()
+	_raise_mitya()
 	_room().call("refresh")
 	_refresh_stats(false)
 	if _debug != null:
@@ -2036,9 +2052,14 @@ func _on_room_act(action_id: String) -> void:
 	Sfx.note_input()
 	Sfx.play("ui/pen", -4.0)
 	_refresh_stats(true)
+	var fight: Dictionary = result.get("battle", {})
+	if not fight.is_empty():
+		_start_world_battle(fight)
+		return
 	if bool(result.get("moved", false)) or str(World.room_id) != before:
 		_present_world(true)
 		return
+	_raise_mitya()
 	_room().call("refresh")
 	if _debug != null:
 		_debug.touch()
@@ -2058,9 +2079,84 @@ func _on_debug_clock(delta: int) -> void:
 		_enter_world("hall", true)
 	World.shift_minutes(delta)
 	if current == _room():
+		_raise_mitya()
 		_room().call("refresh")
 	if _debug != null:
 		_debug.touch()
+
+
+func _on_debug_grid() -> void:
+	if current == _room():
+		_room().call("refresh")
+
+
+func _on_debug_mitya() -> void:
+	if not World.running or current != _room():
+		_enter_world("hall", true)
+	World.force_mitya()
+	if current == _room():
+		_room().call("refresh")
+
+
+func _on_inspect_choice(object_id: String, choice_id: String) -> void:
+	if input_locked or current != _room():
+		return
+	var before := str(World.room_id)
+	var result: Dictionary = World.choose_inspect(object_id, choice_id)
+	if result.is_empty():
+		return
+	Sfx.note_input()
+	Sfx.play("ui/pen", -4.0)
+	_refresh_stats(true)
+	var fight: Dictionary = result.get("battle", {})
+	if not fight.is_empty():
+		_start_world_battle(fight)
+		return
+	if bool(result.get("moved", false)) or str(World.room_id) != before:
+		_present_world(true)
+		return
+	_raise_mitya()
+	_room().call("refresh")
+	if _debug != null:
+		_debug.touch()
+
+
+func _on_mitya(which: String) -> void:
+	if input_locked or current != _room():
+		return
+	var result: Dictionary = World.mitya_pick(which)
+	Sfx.note_input()
+	Sfx.play("ui/tap", -6.0)
+	if which == "peek" or which == "back":
+		_room().call("refresh")
+		return
+	_refresh_stats(true)
+	var fight: Dictionary = result.get("battle", {})
+	if not fight.is_empty():
+		_start_world_battle(fight)
+		return
+	_raise_mitya()
+	_room().call("refresh")
+	if _debug != null:
+		_debug.touch()
+
+
+func _start_world_battle(spec: Dictionary) -> void:
+	World.battle_from_world = true
+	var reward: Variant = spec.get("reward", {})
+	if World.pending_reward.is_empty() and typeof(reward) == TYPE_DICTIONARY:
+		World.pending_reward = (reward as Dictionary).duplicate(true)
+	Game._battle_pack = {
+		"branch": {"text": str(spec.get("blurb", "")), "effects": {}},
+		"event": {"scene": str(World.room().get("scene", "quiet")), "id": "world"},
+		"event_id": "world",
+		"spec": spec,
+		"choice": "a",
+	}
+	Game.battle_gate = true
+	Game.awaiting_battle = false
+	Game.battle = null
+	_enter_battle()
 
 
 func _capture_world() -> void:
@@ -2102,6 +2198,55 @@ func _capture_world() -> void:
 	await _settle_shot()
 	var err3 := _save_shot(out.path_join("kitchen_day.png"))
 	print("WORLD_SHOT ", err1, " ", err2, " ", err3)
+	get_tree().quit(0 if err1 == OK and err2 == OK and err3 == OK else 1)
+
+
+func _capture_inspect() -> void:
+	DisplayServer.window_set_size(Vector2i(720, 1280))
+	var guard := 0
+	while input_locked and guard < 180:
+		await get_tree().process_frame
+		guard += 1
+	if _debug != null:
+		_debug.fade_chance = 100.0
+		_debug.fade_out = 0.0
+		_debug.fade_in = 0.0
+		_debug.fade_delay = 0.0
+		_debug.glitch_chance = 0.0
+		_debug.both_chance = 0.0
+		_debug.cards_on = false
+		_debug.commit()
+	var out := OS.get_environment("DOOR_INSPECT_OUT")
+	if out == "":
+		out = "user://"
+	_enter_world("kitchen", true)
+	Game.lang = "ru"
+	Game._apply_lang_meta()
+	_apply_chrome()
+	World.follow_light()
+	World.inspect_grid = true
+	World.done["kitchen.table"] = true
+	World.done["look.kitchen.pot"] = true
+	World.object_notes["look.kitchen.pot"] = "Суп был настоящий, куриный."
+	World.minutes = 23 * 60 + 40 - (8 * 60 + 15)
+	_room().call("refresh")
+	_refresh_stats(false)
+	await _settle_shot()
+	var err1 := _save_shot(out.path_join("kitchen_grid.png"))
+	_room().call("open_card", "fridge")
+	await _settle_shot()
+	var err2 := _save_shot(out.path_join("kitchen_card.png"))
+	World.teleport("corridor")
+	_room().call("refresh")
+	_refresh_stats(false)
+	await _settle_shot()
+	var err_hall := _save_shot(out.path_join("corridor.png"))
+	print("CORRIDOR_SHOT ", err_hall)
+	World.force_mitya()
+	_room().call("refresh")
+	await _settle_shot()
+	var err3 := _save_shot(out.path_join("mitya.png"))
+	print("INSPECT_SHOT ", err1, " ", err2, " ", err3)
 	get_tree().quit(0 if err1 == OK and err2 == OK and err3 == OK else 1)
 
 
@@ -2265,6 +2410,18 @@ func _on_choice(which: String) -> void:
 
 
 func _on_battle_done(won: bool) -> void:
+	if World.battle_from_world:
+		World.battle_from_world = false
+		if not won:
+			Game.finish_battle(false)
+			_show_end()
+			return
+		Game.awaiting_battle = false
+		Game.battle_gate = false
+		Game.battle = null
+		World.grant_pending_reward()
+		_present_world(false)
+		return
 	var reveal: Dictionary = Game.finish_battle(won)
 	if bool(reveal.get("dead", false)):
 		_show_end()

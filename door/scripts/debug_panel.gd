@@ -7,6 +7,8 @@ signal changed
 signal flash_requested
 signal room_requested(room_id: String)
 signal clock_shift(delta: int)
+signal grid_toggled
+signal mitya_requested
 
 const SETTINGS_PATH := "user://settings.cfg"
 const SECTION := "debug"
@@ -169,6 +171,7 @@ func values_text() -> String:
 		"меню %s ×%.2f" % [_on_off(menu_on), menu_mul],
 		"карточки %s ×%.2f" % [_on_off(cards_on), cards_mul],
 		"бой %s ×%.2f" % [_on_off(battle_on), battle_mul],
+		"плитки %s" % _on_off(World.inspect_grid),
 	])
 
 
@@ -197,6 +200,7 @@ func _defaults() -> void:
 	World.set_cost("battle", 30)
 	World.set_cost("sleep", 240)
 	World.armed = false
+	World.inspect_grid = true
 	World.follow_light()
 	idle = 0.24
 	interval_min = 2.80
@@ -353,6 +357,7 @@ func _build_ui() -> void:
 	box.add_child(_rule())
 	box.add_child(_caption("Мир", 16))
 	_add_check(box, "world", "Режим мира")
+	_add_check(box, "inspect_grid", "Плитки осмотра")
 	_add_slider(box, "w_move", "Переход", 0.0, 240.0, 5.0, false)
 	_add_slider(box, "w_look1", "Осмотр", 0.0, 240.0, 5.0, false)
 	_add_slider(box, "w_look2", "Осмотр снова", 0.0, 240.0, 5.0, false)
@@ -363,13 +368,25 @@ func _build_ui() -> void:
 	_add_slider(box, "w_sleep", "Сон", 0.0, 480.0, 15.0, false)
 	var rooms := HBoxContainer.new()
 	rooms.add_theme_constant_override("separation", 6)
-	for pair in [["hall", "Зал"], ["corridor", "Коридор"], ["kitchen", "Кухня"]]:
+	for pair in [["hall", "Зал"], ["corridor", "Коридор"], ["kitchen", "Кухня"], ["entry", "Вход"], ["bath", "Ванна"]]:
 		var jump := _action(pair[1])
 		var dest := str(pair[0])
 		jump.pressed.connect(func() -> void: room_requested.emit(dest))
 		jump.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		rooms.add_child(jump)
 	box.add_child(rooms)
+	var more := HBoxContainer.new()
+	more.add_theme_constant_override("separation", 6)
+	for pair in [["balcony", "Балкон"], ["toilet", "Туалет"], ["closet", "Чулан"]]:
+		var jump := _action(pair[1])
+		var dest := str(pair[0])
+		jump.pressed.connect(func() -> void: room_requested.emit(dest))
+		jump.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		more.add_child(jump)
+	box.add_child(more)
+	var mitya := _action("Стук Мити")
+	mitya.pressed.connect(func() -> void: mitya_requested.emit())
+	box.add_child(mitya)
 	var clock := HBoxContainer.new()
 	clock.add_theme_constant_override("separation", 6)
 	for step in [[15, "+15"], [60, "+60"], [-60, "−60"]]:
@@ -535,6 +552,11 @@ func _on_check(id: String, on: bool) -> void:
 			battle_on = on
 		"world":
 			World.armed = on
+		"inspect_grid":
+			World.inspect_grid = on
+			if on:
+				World.looking = false
+			grid_toggled.emit()
 		"light_clock":
 			if on:
 				World.follow_light()
@@ -579,6 +601,7 @@ func _push_ui() -> void:
 	_set_check("cards", cards_on)
 	_set_check("battle", battle_on)
 	_set_check("world", World.armed)
+	_set_check("inspect_grid", World.inspect_grid)
 	_set_slider("w_move", float(World.cost_of("move")))
 	_set_slider("w_look1", float(World.cost_of("look_first")))
 	_set_slider("w_look2", float(World.cost_of("look_again")))
@@ -690,6 +713,7 @@ func _load() -> void:
 	battle_on = bool(cfg.get_value(SECTION, "battle", battle_on))
 	battle_mul = _clampf(cfg, "battle_mul", battle_mul, 0.0, 2.0)
 	World.armed = bool(cfg.get_value(SECTION, "world_armed", World.armed))
+	World.inspect_grid = bool(cfg.get_value(SECTION, "inspect_grid", true))
 	World.light_follow = bool(cfg.get_value(SECTION, "light_follow", true))
 	World.light_minute = clampi(int(cfg.get_value(SECTION, "light_minute", World.clock_minute())), 0, 24 * 60 - 1)
 	_load_world_costs(cfg)
@@ -777,6 +801,7 @@ func _save() -> void:
 	cfg.set_value(SECTION, "battle", battle_on)
 	cfg.set_value(SECTION, "battle_mul", battle_mul)
 	cfg.set_value(SECTION, "world_armed", World.armed)
+	cfg.set_value(SECTION, "inspect_grid", World.inspect_grid)
 	cfg.set_value(SECTION, "light_follow", World.light_follow)
 	cfg.set_value(SECTION, "light_minute", World.light_minute)
 	for key in ["move", "look_first", "look_again", "take", "search", "fix", "battle", "sleep"]:
