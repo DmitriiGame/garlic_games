@@ -9,7 +9,7 @@
 			"scene": "open",
 			"art": {"night": "res://assets/rooms/night/hall.webp", "day": "res://assets/rooms/day/hall.webp"},
 			"playable": true,
-			"desc": "В зале темно. Диван продавленный, телевизор молчит. На стене висит ковёр.",
+			"desc": "В зале темно. Диван продавленный. На стене часы, под ногами ковёр.",
 			"exits": [
 				{"to": "corridor", "label": "Коридор"}
 			],
@@ -97,9 +97,12 @@
 			"flat": "15",
 			"scene": "door",
 			"art": {"night": "res://assets/rooms/night/entry.webp"},
-			"playable": false,
-			"desc": "",
-			"exits": [],
+			"playable": true,
+			"desc": "В прихожей темно. На вешалке чужие пальто, под ними обувница. Одна дверь заколочена крест-накрест.",
+			"exits": [
+				{"to": "corridor", "label": "Коридор"},
+				{"to": "closet", "label": "Чулан"}
+			],
 			"actions": []
 		},
 		{
@@ -108,9 +111,12 @@
 			"flat": "15",
 			"scene": "mirror",
 			"art": {"night": "res://assets/rooms/night/bath.webp"},
-			"playable": false,
-			"desc": "",
-			"exits": [],
+			"playable": true,
+			"desc": "В ванной капает. Ванна на ножках, зеркало запотело, на крючке полотенце.",
+			"exits": [
+				{"to": "corridor", "label": "Коридор"},
+				{"to": "toilet", "label": "Туалет"}
+			],
 			"actions": []
 		},
 		{
@@ -119,9 +125,11 @@
 			"flat": "15",
 			"scene": "window",
 			"art": {"night": "res://assets/rooms/night/balcony.webp"},
-			"playable": false,
-			"desc": "",
-			"exits": [],
+			"playable": true,
+			"desc": "На балконе красное небо. У стены лыжи и ящики, на стуле чья-то куртка. Во дворе качели.",
+			"exits": [
+				{"to": "kitchen", "label": "Кухня"}
+			],
 			"actions": []
 		},
 		{
@@ -130,9 +138,11 @@
 			"flat": "15",
 			"scene": "quiet",
 			"art": {"night": "res://assets/rooms/night/toilet.webp"},
-			"playable": false,
-			"desc": "",
-			"exits": [],
+			"playable": true,
+			"desc": "В туалете гулко. Бачок молчит, из вентиляции тянет.",
+			"exits": [
+				{"to": "bath", "label": "Ванна"}
+			],
 			"actions": []
 		},
 		{
@@ -141,9 +151,11 @@
 			"flat": "15",
 			"scene": "basement",
 			"art": {"night": "res://assets/rooms/night/closet.webp"},
-			"playable": false,
-			"desc": "",
-			"exits": [],
+			"playable": true,
+			"desc": "Чулан заставлен банками. Дверь в торце заколочена, под ней пока темно.",
+			"exits": [
+				{"to": "entry", "label": "Прихожая"}
+			],
 			"actions": []
 		}
 	]

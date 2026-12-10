@@ -6,6 +6,8 @@ signal looked
 signal closed_look
 signal acted(action_id: String)
 signal help_pressed
+signal chosen(object_id: String, choice_id: String)
+signal mitya_picked(which: String)
 
 const Palette := preload("res://scripts/door_theme.gd")
 const Chalk := preload("res://scripts/chalk_style.gd")
@@ -31,6 +33,15 @@ var exit_grid: GridContainer
 var action_list: VBoxContainer
 var exits_block: Control
 var look_block: Control
+var spacer: Control
+var inspect_block: VBoxContainer
+var look_button: Button
+var card_id := ""
+var mitya_layer: Control
+var mitya_photo: TextureRect
+var mitya_text: Label
+var mitya_choices: Control
+var mitya_back: Button
 
 
 func setup(display_font: Font, body_font: Font, stats: Control) -> void:
@@ -56,14 +67,20 @@ func setup(display_font: Font, body_font: Font, stats: Control) -> void:
 	box.add_child(stats)
 	box.add_child(_art())
 	box.add_child(_text_panel())
-	var spacer := Control.new()
+	spacer = Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(spacer)
+	inspect_block = VBoxContainer.new()
+	inspect_block.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	inspect_block.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inspect_block.add_theme_constant_override("separation", 8)
+	box.add_child(inspect_block)
 	exits_block = _exits_block()
 	look_block = _look_block()
 	box.add_child(exits_block)
 	box.add_child(look_block)
+	_build_mitya()
 
 
 func refresh() -> void:
@@ -86,10 +103,21 @@ func refresh() -> void:
 	_fill_exits()
 	_fill_actions()
 	var open := World.looking
+	var grid := World.inspect_grid and not open
+	if card_id != "" and not _room_has_object(card_id):
+		card_id = ""
+	spacer.visible = not World.inspect_grid
+	inspect_block.visible = grid
+	if look_button != null:
+		look_button.visible = not World.inspect_grid
 	exits_block.visible = not open
 	look_block.visible = open
 	if open:
 		look_caption.text = "Осмотреться · %s" % str(here.get("name", ""))
+	if grid:
+		_fill_inspect()
+	_sync_mitya()
+	apply_light()
 
 
 func _header() -> Control:
@@ -208,9 +236,9 @@ func _exits_block() -> Control:
 	exit_grid.add_theme_constant_override("h_separation", 10)
 	exit_grid.add_theme_constant_override("v_separation", 10)
 	box.add_child(exit_grid)
-	var look := _wide_button("Осмотреться", "eye")
-	look.pressed.connect(func() -> void: looked.emit())
-	box.add_child(look)
+	look_button = _wide_button("Осмотреться", "eye")
+	look_button.pressed.connect(func() -> void: looked.emit())
+	box.add_child(look_button)
 	return box
 
 
@@ -236,11 +264,14 @@ func _look_block() -> Control:
 func _fill_exits() -> void:
 	for child in exit_grid.get_children():
 		child.queue_free()
+	var crowded := World.inspect_grid and World.exits().size() >= 4
+	var tall := 68 if crowded else 84
+	var caption_size := 24 if crowded else 30
 	for item in World.exits():
 		var to_id := str(item.get("to", ""))
 		var enabled := bool(item.get("enabled", false))
 		var lock := str(item.get("lock", ""))
-		var button := _plain_button("", 84)
+		var button := _plain_button("", tall)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.disabled = not enabled
 		if not enabled:
@@ -262,7 +293,7 @@ func _fill_exits() -> void:
 		stack.alignment = BoxContainer.ALIGNMENT_CENTER
 		stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var caption := _label(str(item.get("label", "")), 30, Palette.INK if enabled else Palette.MUTED, display, HORIZONTAL_ALIGNMENT_CENTER)
+		var caption := _label(str(item.get("label", "")), caption_size, Palette.INK if enabled else Palette.MUTED, display, HORIZONTAL_ALIGNMENT_CENTER)
 		caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		stack.add_child(caption)
 		var sub := str(item.get("sub", ""))
@@ -410,6 +441,12 @@ func apply_light() -> void:
 	var tint: Color = light.get("tint", Color(0, 0, 0, 0))
 	light_tint.color = tint
 	light_tint.visible = tint.a > 0.004
+	if card_id != "":
+		night_photo.modulate = Color(night_photo.modulate.r * 0.45, night_photo.modulate.g * 0.45, night_photo.modulate.b * 0.45, night_photo.modulate.a)
+		if has_day:
+			day_photo.modulate = Color(0.45, 0.45, 0.45, day_photo.modulate.a)
+		light_tint.color = Color(0, 0, 0, maxf(light_tint.color.a, 0.35))
+		light_tint.visible = true
 
 
 func _load_tex(path: String) -> Texture2D:
@@ -419,6 +456,325 @@ func _load_tex(path: String) -> Texture2D:
 		return null
 	var texture := load(path)
 	return texture as Texture2D
+
+
+func open_card(id: String) -> void:
+	card_id = id
+	if inspect_block != null and inspect_block.visible:
+		_fill_inspect()
+		apply_light()
+
+
+func _room_has_object(id: String) -> bool:
+	for obj in World.inspect_objects():
+		if str(obj.get("id", "")) == id:
+			return true
+	return false
+
+
+func _fill_inspect() -> void:
+	if inspect_block == null:
+		return
+	for child in inspect_block.get_children():
+		child.queue_free()
+	var views: Array = World.inspect_objects()
+	if card_id != "":
+		var picked: Dictionary = {}
+		for obj in views:
+			if str(obj.get("id", "")) == card_id:
+				picked = obj
+				break
+		if picked.is_empty():
+			card_id = ""
+		else:
+			inspect_block.add_child(_inspect_head("Осмотр · %s" % str(picked.get("label", ""))))
+			inspect_block.add_child(_inspect_card(picked))
+			return
+	inspect_block.add_child(_inspect_head("Что осмотреть"))
+	inspect_block.add_child(_inspect_grid(views))
+
+
+func _inspect_head(text: String) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_child(_hairline())
+	var label := _label(text, 18, Palette.MARKER, display, HORIZONTAL_ALIGNMENT_CENTER)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(label)
+	row.add_child(_hairline())
+	return row
+
+
+func _hairline() -> ColorRect:
+	var rule := ColorRect.new()
+	rule.color = Color(Palette.RUST.r, Palette.RUST.g, Palette.RUST.b, 0.55)
+	rule.custom_minimum_size = Vector2(12, 2)
+	rule.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rule.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return rule
+
+
+func _inspect_grid(views: Array) -> Control:
+	var grid := GridContainer.new()
+	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.columns = 2 if views.size() <= 4 else 3
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	var label_size := 16 if grid.columns == 3 else 18
+	for obj in views:
+		grid.add_child(_tile(obj, label_size))
+	return grid
+
+
+func _tile(obj: Dictionary, label_size: int) -> Control:
+	var id := str(obj.get("id", ""))
+	var hot := bool(obj.get("hot", false))
+	var done := bool(obj.get("done", false))
+	var button := Button.new()
+	button.focus_mode = Control.FOCUS_NONE
+	button.text = ""
+	button.clip_contents = true
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	button.custom_minimum_size = Vector2(0, 72)
+	var normal := Chalk.button(4)
+	var hot_box := Chalk.button(4)
+	hot_box.modulate_color = Color(1.08, 0.9, 0.86)
+	button.add_theme_stylebox_override("normal", normal)
+	button.add_theme_stylebox_override("hover", hot_box)
+	button.add_theme_stylebox_override("pressed", hot_box)
+	button.add_theme_stylebox_override("focus", normal)
+	var pic := TextureRect.new()
+	pic.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pic.offset_left = 4
+	pic.offset_top = 4
+	pic.offset_right = -4
+	pic.offset_bottom = -32
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pic.texture = _crop_tex(_night_art(), obj.get("crop", []))
+	if done:
+		pic.modulate = Color(0.55, 0.52, 0.48)
+	button.add_child(pic)
+	var caption := _label(str(obj.get("label", "")), label_size, Palette.MUTED if done else Palette.INK, display, HORIZONTAL_ALIGNMENT_CENTER)
+	caption.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	caption.offset_top = -32
+	caption.offset_bottom = -2
+	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	caption.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	button.add_child(caption)
+	if hot:
+		button.add_child(_badge("!", true))
+	elif done:
+		button.add_child(_badge("✓", false))
+	button.pressed.connect(func() -> void:
+		card_id = id
+		_fill_inspect()
+		apply_light()
+	)
+	return button
+
+
+func _badge(text: String, hot: bool) -> Control:
+	var panel := Panel.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	panel.offset_left = -40
+	panel.offset_top = 6
+	panel.offset_right = -6
+	panel.offset_bottom = 40
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("b8322a") if hot else Color(0.05, 0.04, 0.035, 0.9)
+	style.set_corner_radius_all(16)
+	style.border_color = Color("1a0d0b") if hot else Color("6e6458")
+	style.set_border_width_all(3 if hot else 2)
+	panel.add_theme_stylebox_override("panel", style)
+	var label := _label(text, 20 if hot else 18, Color("f6e7cf") if hot else Color("9c9082"), display if hot else body, HORIZONTAL_ALIGNMENT_CENTER)
+	label.set_anchors_preset(Control.PRESET_FULL_RECT)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(label)
+	return panel
+
+
+func _inspect_card(obj: Dictionary) -> Control:
+	var panel := PanelContainer.new()
+	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.add_theme_stylebox_override("panel", Chalk.panel(8))
+	var box := VBoxContainer.new()
+	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_theme_constant_override("separation", 8)
+	var row := HBoxContainer.new()
+	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	row.add_theme_constant_override("separation", 12)
+	var frame := Panel.new()
+	frame.custom_minimum_size = Vector2(148, 96)
+	frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	frame.clip_contents = true
+	frame.add_theme_stylebox_override("panel", Chalk.button(2))
+	var pic := TextureRect.new()
+	pic.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pic.offset_left = 4
+	pic.offset_top = 4
+	pic.offset_right = -4
+	pic.offset_bottom = -4
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pic.texture = _crop_tex(_night_art(), obj.get("crop", []))
+	frame.add_child(pic)
+	row.add_child(frame)
+	var copy := VBoxContainer.new()
+	copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	copy.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	copy.add_theme_constant_override("separation", 6)
+	var title_row := HBoxContainer.new()
+	title_row.add_theme_constant_override("separation", 8)
+	if bool(obj.get("hot", false)):
+		var mark := Panel.new()
+		mark.custom_minimum_size = Vector2(28, 28)
+		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var mark_style := StyleBoxFlat.new()
+		mark_style.bg_color = Color("b8322a")
+		mark_style.set_corner_radius_all(14)
+		mark.add_theme_stylebox_override("panel", mark_style)
+		var bang := _label("!", 16, Color("f6e7cf"), display, HORIZONTAL_ALIGNMENT_CENTER)
+		bang.set_anchors_preset(Control.PRESET_FULL_RECT)
+		bang.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mark.add_child(bang)
+		title_row.add_child(mark)
+	var title := _label(str(obj.get("title", "")), 22, Palette.INK, display, HORIZONTAL_ALIGNMENT_LEFT)
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_row.add_child(title)
+	copy.add_child(title_row)
+	var body_label := _label(str(obj.get("text", "")), 20, Palette.INK, body, HORIZONTAL_ALIGNMENT_LEFT)
+	body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	copy.add_child(body_label)
+	row.add_child(copy)
+	box.add_child(row)
+	var choices: Array = obj.get("choices", [])
+	for item in choices:
+		if typeof(item) != TYPE_DICTIONARY:
+			continue
+		var cid := str(item.get("id", ""))
+		var oid := str(obj.get("id", ""))
+		var pick := _plain_button(str(item.get("label", "")), 56)
+		pick.add_theme_font_size_override("font_size", 22)
+		pick.pressed.connect(func() -> void: chosen.emit(oid, cid))
+		box.add_child(pick)
+	var back := _plain_button("↩ К объектам", 44)
+	back.add_theme_font_override("font", body)
+	back.add_theme_font_size_override("font_size", 22)
+	back.add_theme_color_override("font_color", Palette.MUTED)
+	back.pressed.connect(func() -> void:
+		card_id = ""
+		_fill_inspect()
+		apply_light()
+	)
+	box.add_child(back)
+	panel.add_child(box)
+	return panel
+
+
+func _night_art() -> Texture2D:
+	if night_photo == null:
+		return null
+	return night_photo.texture
+
+
+func _crop_tex(src: Texture2D, crop: Variant) -> Texture2D:
+	if src == null or typeof(crop) != TYPE_ARRAY or (crop as Array).size() < 4:
+		return src
+	var region: Array = crop
+	var atlas := AtlasTexture.new()
+	atlas.atlas = src
+	var width := float(src.get_width())
+	var height := float(src.get_height())
+	atlas.region = Rect2(
+		float(region[0]) * width,
+		float(region[1]) * height,
+		float(region[2]) * width,
+		float(region[3]) * height
+	)
+	return atlas
+
+
+func _build_mitya() -> void:
+	mitya_layer = Control.new()
+	mitya_layer.visible = false
+	mitya_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	mitya_layer.mouse_filter = Control.MOUSE_FILTER_STOP
+	var bg := ColorRect.new()
+	bg.color = Palette.DESK
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mitya_layer.add_child(bg)
+	var margin := MarginContainer.new()
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 28)
+	margin.add_theme_constant_override("margin_right", 28)
+	margin.add_theme_constant_override("margin_top", 28)
+	margin.add_theme_constant_override("margin_bottom", 22)
+	mitya_layer.add_child(margin)
+	var box := VBoxContainer.new()
+	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_theme_constant_override("separation", 12)
+	margin.add_child(box)
+	box.add_child(_label("Стук в дверь", 28, Palette.MARKER, display, HORIZONTAL_ALIGNMENT_CENTER))
+	var frame := Panel.new()
+	frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	frame.custom_minimum_size = Vector2(0, 280)
+	frame.clip_contents = true
+	frame.add_theme_stylebox_override("panel", Chalk.panel(8))
+	mitya_photo = TextureRect.new()
+	mitya_photo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	mitya_photo.offset_left = 8
+	mitya_photo.offset_top = 8
+	mitya_photo.offset_right = -8
+	mitya_photo.offset_bottom = -8
+	mitya_photo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	mitya_photo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	mitya_photo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_child(mitya_photo)
+	box.add_child(frame)
+	mitya_text = _label("", 22, Palette.INK, body, HORIZONTAL_ALIGNMENT_LEFT)
+	mitya_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(mitya_text)
+	mitya_choices = VBoxContainer.new()
+	mitya_choices.add_theme_constant_override("separation", 8)
+	for pair in [["open", "Открыть"], ["shut", "Не открывать"], ["peek", "В глазок"]]:
+		var which := str(pair[0])
+		var button := _plain_button(str(pair[1]), 64)
+		button.add_theme_font_size_override("font_size", 26)
+		button.pressed.connect(func() -> void: mitya_picked.emit(which))
+		mitya_choices.add_child(button)
+	box.add_child(mitya_choices)
+	mitya_back = _plain_button("↩ К двери", 56)
+	mitya_back.add_theme_font_override("font", body)
+	mitya_back.add_theme_font_size_override("font_size", 24)
+	mitya_back.visible = false
+	mitya_back.pressed.connect(func() -> void: mitya_picked.emit("back"))
+	box.add_child(mitya_back)
+	add_child(mitya_layer)
+
+
+func _sync_mitya() -> void:
+	if mitya_layer == null:
+		return
+	mitya_layer.visible = World.mitya_open
+	if not World.mitya_open:
+		return
+	var peek := World.mitya_peephole
+	mitya_photo.texture = _load_tex(World.mitya_image())
+	mitya_text.text = World.mitya_line()
+	mitya_choices.visible = not peek
+	mitya_back.visible = peek
 
 
 func _label(text: String, size: int, color: Color, font: Font, align: HorizontalAlignment) -> Label:

@@ -1,10 +1,15 @@
 extends Node
 ## Комнаты квартиры 15. Глава на карточках не трогается, пока не включён режим мира.
-## Арки здесь только как данные: интервал ходов и триггер on_enter. Показ карточек — следующий этап.
+## Осмотр — плитки объектов. Митя приходит сам, после ходов или к ночи.
 
 const ROOMS_PATH := "res://data/world/rooms.json"
 const ITEMS_PATH := "res://data/world/items.json"
 const ARCS_PATH := "res://data/world/arcs_ch1.json"
+const INSPECT_PATH := "res://data/world/inspect.json"
+const MITYA_TURNS := 8
+const MITYA_STAIRS := "res://assets/events/mitya_stairs.webp"
+const MITYA_PEEP := "res://assets/events/mitya_peephole.webp"
+const RAT_ART := "res://art/mobs/rat_dima.png"
 const DAY_NAMES: PackedStringArray = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]
 const START_CLOCK := 8 * 60 + 15
 ## Свет комнаты. Ночь 21:00–06:00, день 08:00–19:00, плавно на рассвете и закате.
@@ -21,7 +26,10 @@ var rooms: Dictionary = {}
 var room_list: Array = []
 var items_catalog: Dictionary = {}
 var arcs: Array = []
+var inspect_rows: Array = []
 var gap_turns := 8
+## Сетка «Что осмотреть» вместо кнопки «Осмотреться». Отладка умеет вернуть кнопку.
+var inspect_grid := true
 var start_room := "hall"
 var room_id := ""
 var minutes := 0
@@ -38,6 +46,11 @@ var arc_seen_turn: Dictionary = {}
 var last_result := ""
 var show_result := false
 var queued_battle: Dictionary = {}
+var object_notes: Dictionary = {}
+var mitya_open := false
+var mitya_peephole := false
+var battle_from_world := false
+var pending_reward: Dictionary = {}
 var light_follow := true
 var light_minute := START_CLOCK
 var costs := {
@@ -85,6 +98,11 @@ func load_world() -> bool:
 	var listed: Variant = arc_pack.get("arcs", [])
 	if typeof(listed) == TYPE_ARRAY:
 		arcs = listed
+	inspect_rows.clear()
+	var inspect_pack := _read_dict(INSPECT_PATH)
+	var rows: Variant = inspect_pack.get("objects", [])
+	if typeof(rows) == TYPE_ARRAY:
+		inspect_rows = rows
 	loaded = not rooms.is_empty()
 	return loaded
 
@@ -105,6 +123,11 @@ func start(at: String = "") -> void:
 	last_result = ""
 	show_result = false
 	queued_battle = {}
+	object_notes.clear()
+	mitya_open = false
+	mitya_peephole = false
+	battle_from_world = false
+	pending_reward = {}
 	Game.items.clear()
 	var dest := at if at != "" else start_room
 	if not rooms.has(dest):
@@ -329,11 +352,15 @@ func perform(action_id: String) -> Dictionary:
 	queued_battle = {}
 	var amount := action_minutes(action)
 	spend(amount)
+	return _commit_action(action, amount, before)
+
+
+func _commit_action(action: Dictionary, amount: int, before: String) -> Dictionary:
 	var applied := apply_effects(action.get("effects", {}))
 	_apply_flag_list(action.get("set_flags", []), true)
 	_apply_flag_list(action.get("clear_flags", []), false)
 	if bool(action.get("once", false)):
-		done[_key(room_id, action_id)] = true
+		done[_key(before, str(action.get("id", "")))] = true
 	var text := str(applied.get("text", ""))
 	if text == "":
 		text = str(action.get("result", ""))
@@ -659,6 +686,347 @@ func _lock_label(lock: String) -> String:
 
 func _key(in_room: String, action_id: String) -> String:
 	return "%s.%s" % [in_room, action_id]
+
+
+func is_night() -> bool:
+	var hour := hour_of_day()
+	return hour >= 21 or hour < 6
+
+
+func inspect_objects() -> Array:
+	var out: Array = []
+	for obj in _rows_for(room_id):
+		if typeof(obj) == TYPE_DICTIONARY:
+			out.append(_object_view(obj))
+	return out
+
+
+func choose_inspect(object_id: String, choice_id: String) -> Dictionary:
+	var obj := _find_row(room_id, object_id)
+	if obj.is_empty() or _object_done(obj):
+		return {}
+	var choice := _find_choice(obj, choice_id)
+	if choice.is_empty():
+		return {}
+	var needs := str(choice.get("needs", ""))
+	if needs != "" and not Game.has_item(needs):
+		var deny := str(choice.get("deny", "Этого нет под рукой."))
+		object_notes[_ikey(obj)] = deny
+		last_result = deny
+		show_result = true
+		return {"ok": true, "text": deny, "battle": {}, "moved": false}
+	var action_id := str(choice.get("action", ""))
+	if action_id != "":
+		return _choose_action(obj, action_id)
+	var before := room_id
+	queued_battle = {}
+	var amount := _choice_minutes(choice)
+	if amount > 0:
+		spend(amount)
+	var outcome := _resolve_choice(choice)
+	var text := str(outcome.get("text", ""))
+	if bool(choice.get("resolve", true)):
+		_mark_object(obj)
+	object_notes[_ikey(obj)] = text
+	last_result = text
+	show_result = text != ""
+	var fight: Dictionary = outcome.get("battle", {})
+	if not fight.is_empty():
+		queued_battle = fight.duplicate(true)
+		var reward: Variant = fight.get("reward", {})
+		pending_reward = (reward as Dictionary).duplicate(true) if typeof(reward) == TYPE_DICTIONARY else {}
+		battle_from_world = true
+	var moved := room_id != before
+	if moved:
+		looking = false
+		look_visit[room_id] = false
+		_note_enter()
+	return {"ok": true, "text": text, "minutes": amount, "moved": moved, "battle": fight}
+
+
+func mitya_ready() -> bool:
+	if mitya_open:
+		return false
+	if bool(done_arcs.get("mitya_door", false)):
+		return false
+	if Game.flags.get("has_kid", false) or Game.flags.get("kid_left", false):
+		return false
+	if turns >= MITYA_TURNS:
+		return true
+	return is_night() and minutes >= 30
+
+
+func raise_mitya() -> void:
+	mitya_open = true
+	mitya_peephole = false
+
+
+func force_mitya() -> void:
+	done_arcs.erase("mitya_door")
+	mitya_open = true
+	mitya_peephole = false
+
+
+func mitya_image() -> String:
+	return MITYA_PEEP if mitya_peephole else MITYA_STAIRS
+
+
+func mitya_line() -> String:
+	if mitya_peephole:
+		return "В глазке лестница. Митя колотит в дверь, а по ступеням за ним поднимается крыса."
+	return "Кто-то бегом поднимается по лестнице и колотит в дверь. Детский голос: «Откройте, она за мной!»"
+
+
+func mitya_pick(which: String) -> Dictionary:
+	if which == "peek":
+		mitya_peephole = true
+		return {"peek": true}
+	if which == "back":
+		mitya_peephole = false
+		return {"peek": false}
+	mitya_open = false
+	mitya_peephole = false
+	done_arcs["mitya_door"] = true
+	arc_seen_turn["mitya_door"] = turns
+	if which == "open":
+		apply_effects({"food": -1, "sanity": 1, "set_flags": ["has_kid"]})
+		spend(cost_of("battle"))
+		var spec := {
+			"enemy": "rat",
+			"subtype": "a",
+			"portrait": RAT_ART,
+			"name": "Крыса за Митей",
+			"blurb": "Митя влетает в прихожую, а крыса прыгает следом.",
+			"reward": {"food": 1},
+		}
+		queued_battle = spec
+		pending_reward = {"food": 1}
+		battle_from_world = true
+		last_result = "Митя сидит у стены и дрожит. Кроссовки мокрые по колено, хотя на лестнице сухо."
+		show_result = true
+		return {"battle": spec, "text": last_result}
+	apply_effects({"sanity": -2, "set_flags": ["kid_left"]})
+	spend(cost_of("take"))
+	last_result = "Вы стоите у двери. Крыса пищит под ней, потом пищит Митя, потом оба смолкают. Утром на коврике остаются кроссовки тридцать пятого размера."
+	show_result = true
+	return {"text": last_result, "battle": {}}
+
+
+func grant_pending_reward() -> void:
+	if pending_reward.is_empty():
+		battle_from_world = false
+		return
+	var reward := pending_reward.duplicate(true)
+	pending_reward = {}
+	battle_from_world = false
+	apply_effects(reward)
+
+
+func _choose_action(obj: Dictionary, action_id: String) -> Dictionary:
+	var action := _find_action(room_id, action_id)
+	if action.is_empty() or not _action_visible(action):
+		_mark_object(obj)
+		var already := "Уже осмотрено."
+		object_notes[_ikey(obj)] = already
+		last_result = already
+		show_result = true
+		return {"ok": true, "text": already, "battle": {}, "moved": false}
+	var before := room_id
+	queued_battle = {}
+	var amount := action_minutes(action)
+	spend(amount)
+	var finished := _commit_action(action, amount, before)
+	_mark_object(obj)
+	object_notes[_ikey(obj)] = str(finished.get("text", ""))
+	return finished
+
+
+func _choice_minutes(choice: Dictionary) -> int:
+	var kind := str(choice.get("cost", "take"))
+	if kind == "" or kind == "none":
+		return 0
+	if choice.has("min"):
+		return maxi(0, int(choice.get("min", 0)))
+	return cost_of(kind)
+
+
+func _resolve_choice(choice: Dictionary) -> Dictionary:
+	var text := str(choice.get("result", ""))
+	var roll: Variant = choice.get("roll", null)
+	if typeof(roll) == TYPE_DICTIONARY:
+		apply_effects(choice.get("effects", {}))
+		var hit := roll_chance(roll)
+		var branch: Variant = (roll as Dictionary).get("hit" if hit else "miss", {})
+		if typeof(branch) == TYPE_DICTIONARY:
+			apply_effects((branch as Dictionary).get("effects", {}))
+			var line := str((branch as Dictionary).get("result", ""))
+			if line != "":
+				text = line
+		return {"text": _with_flags(text, choice), "battle": {}}
+	var battle: Dictionary = {}
+	if typeof(choice.get("battle", null)) == TYPE_DICTIONARY:
+		battle = (choice.get("battle") as Dictionary).duplicate(true)
+	var unless := str(choice.get("battle_unless", ""))
+	if unless != "" and Game.flags.get(unless, false):
+		battle = {}
+		var instead := str(choice.get("unless_result", ""))
+		if instead != "":
+			text = instead
+	var rolled_in := true
+	if not battle.is_empty():
+		var p := float(battle.get("p", 1.0))
+		rolled_in = p >= 1.0 or Game.rng.randf() < p
+	var fight: Dictionary = {}
+	if not battle.is_empty() and not rolled_in and choice.has("miss_effects"):
+		apply_effects(choice.get("miss_effects", {}))
+		var miss := str(choice.get("miss", ""))
+		if miss != "":
+			text = miss
+	elif not battle.is_empty() and not rolled_in:
+		apply_effects(choice.get("effects", {}))
+		var miss_line := str(choice.get("miss", ""))
+		if miss_line != "":
+			text = miss_line
+	else:
+		apply_effects(choice.get("effects", {}))
+		if not battle.is_empty():
+			fight = battle
+			var blurb := str(battle.get("blurb", ""))
+			if blurb != "":
+				text = blurb
+	return {"text": _with_flags(text, choice), "battle": fight}
+
+
+func _with_flags(text: String, choice: Dictionary) -> String:
+	var extra: Variant = choice.get("result_if", {})
+	if typeof(extra) != TYPE_DICTIONARY:
+		return text
+	for flag in (extra as Dictionary).keys():
+		if not Game.flags.get(str(flag), false):
+			continue
+		var line := str((extra as Dictionary)[flag])
+		if line == "":
+			continue
+		text = (text + " " + line) if text != "" else line
+	return text
+
+
+func _object_view(obj: Dictionary) -> Dictionary:
+	var pack := _phase_pack(obj)
+	var resolved := _object_done(obj)
+	var note := str(object_notes.get(_ikey(obj), ""))
+	var text := _pack_text(pack)
+	if resolved:
+		text = note if note != "" else "Уже осмотрено."
+	elif note != "":
+		text = text + "\n" + note
+	var choices: Array = []
+	if not resolved:
+		var raw: Variant = pack.get("choices", [])
+		if typeof(raw) == TYPE_ARRAY:
+			for item in raw:
+				if typeof(item) != TYPE_DICTIONARY:
+					continue
+				choices.append({
+					"id": str(item.get("id", "")),
+					"label": str(item.get("label", "")),
+				})
+				if choices.size() >= 2:
+					break
+	return {
+		"id": str(obj.get("id", "")),
+		"label": str(obj.get("label", "")),
+		"crop": obj.get("crop", [0, 0, 1, 1]),
+		"title": str(pack.get("title", obj.get("label", ""))),
+		"text": text,
+		"hot": _pack_hot(obj, pack),
+		"done": resolved,
+		"choices": choices,
+	}
+
+
+func _phase_pack(obj: Dictionary) -> Dictionary:
+	var flagged: Variant = obj.get("when_flag", null)
+	if typeof(flagged) == TYPE_DICTIONARY and not _object_done(obj):
+		var flag := str((flagged as Dictionary).get("flag", ""))
+		if flag != "" and Game.flags.get(flag, false):
+			return flagged
+	if is_night():
+		var night: Variant = obj.get("night", null)
+		if typeof(night) == TYPE_DICTIONARY:
+			var pack := (night as Dictionary).duplicate(true)
+			if str(pack.get("title", "")) == "":
+				pack["title"] = obj.get("title", obj.get("label", ""))
+			if not pack.has("text_water"):
+				pack["text_water"] = obj.get("text_water", "")
+			return pack
+	return {
+		"title": obj.get("title", obj.get("label", "")),
+		"text": obj.get("text", ""),
+		"hot": obj.get("hot", false),
+		"hot_flag": obj.get("hot_flag", ""),
+		"choices": obj.get("choices", []),
+		"text_water": obj.get("text_water", ""),
+	}
+
+
+func _pack_text(pack: Dictionary) -> String:
+	if str(pack.get("text_water", "")) != "" and Game.water_rank() >= 1:
+		return str(pack.get("text_water", ""))
+	return str(pack.get("text", ""))
+
+
+func _pack_hot(obj: Dictionary, pack: Dictionary) -> bool:
+	if _object_done(obj):
+		return false
+	var hot := bool(pack.get("hot", false))
+	var flag := str(pack.get("hot_flag", obj.get("hot_flag", "")))
+	if flag != "" and Game.flags.get(flag, false):
+		hot = true
+	return hot
+
+
+func _object_done(obj: Dictionary) -> bool:
+	if bool(done.get(_ikey(obj), false)):
+		return true
+	var sync := str(obj.get("sync", ""))
+	if sync == "":
+		return false
+	return bool(done.get(_key(str(obj.get("room", room_id)), sync), false))
+
+
+func _mark_object(obj: Dictionary) -> void:
+	done[_ikey(obj)] = true
+
+
+func _ikey(obj: Dictionary) -> String:
+	return "look.%s.%s" % [str(obj.get("room", room_id)), str(obj.get("id", ""))]
+
+
+func _rows_for(id: String) -> Array:
+	var out: Array = []
+	for row in inspect_rows:
+		if typeof(row) == TYPE_DICTIONARY and str(row.get("room", "")) == id:
+			out.append(row)
+	return out
+
+
+func _find_row(id: String, object_id: String) -> Dictionary:
+	for row in _rows_for(id):
+		if str(row.get("id", "")) == object_id:
+			return row
+	return {}
+
+
+func _find_choice(obj: Dictionary, choice_id: String) -> Dictionary:
+	var pack := _phase_pack(obj)
+	var raw: Variant = pack.get("choices", [])
+	if typeof(raw) != TYPE_ARRAY:
+		return {}
+	for item in raw:
+		if typeof(item) == TYPE_DICTIONARY and str(item.get("id", "")) == choice_id:
+			return item
+	return {}
 
 
 func _read_dict(path: String) -> Dictionary:

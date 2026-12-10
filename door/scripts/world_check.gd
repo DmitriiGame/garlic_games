@@ -29,12 +29,12 @@ func _initialize() -> void:
 		errors.append("нет хода в коридор")
 	if world.minutes != 15 or world.turns != 1 or world.clock_text() != "Пн 08:30":
 		errors.append("переход %s ход %d" % [world.clock_text(), world.turns])
-	var closed := 0
+	var open_exits := 0
 	for item in world.exits():
-		if not bool(item.get("enabled", false)):
-			closed += 1
-	if closed < 2:
-		errors.append("в коридоре мало закрытых выходов")
+		if bool(item.get("enabled", false)):
+			open_exits += 1
+	if open_exits != 4:
+		errors.append("в коридоре открыто выходов %d" % open_exits)
 	world.locks["corridor|bath"] = "boarded"
 	var bath_sub := ""
 	for item in world.exits():
@@ -164,6 +164,33 @@ func _initialize() -> void:
 		errors.append("нет дневного зала или кухни")
 	if str(world.room_art("corridor").get("day", "")) != "":
 		errors.append("у коридора появился день")
+	world.teleport("kitchen")
+	var table_done := false
+	var fridge_day := false
+	for obj in world.inspect_objects():
+		if str(obj.get("id", "")) == "table" and bool(obj.get("done", false)):
+			table_done = true
+		if str(obj.get("id", "")) == "fridge" and bool(obj.get("hot", false)):
+			fridge_day = true
+	if not table_done:
+		errors.append("стол не отмечен после ножа")
+	if fridge_day:
+		errors.append("днём холодильник с меткой")
+	if world.inspect_objects().size() < 6:
+		errors.append("на кухне мало плиток")
+	world.minutes = 23 * 60 + 40 - (8 * 60 + 15)
+	var fridge_night := false
+	for obj in world.inspect_objects():
+		if str(obj.get("id", "")) == "fridge" and bool(obj.get("hot", false)):
+			fridge_night = true
+	if not fridge_night:
+		errors.append("ночью холодильник без метки")
+	for id in ["hall", "corridor", "kitchen", "entry", "bath", "balcony", "toilet", "closet"]:
+		world.teleport(id)
+		if world.inspect_objects().is_empty():
+			errors.append("нет осмотра в %s" % id)
+		if not world.playable(id):
+			errors.append("закрыта %s" % id)
 	if errors.is_empty():
 		print("WORLD OK")
 		quit(0)

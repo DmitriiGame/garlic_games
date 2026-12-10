@@ -590,6 +590,8 @@ func _make_enemy(spec: Dictionary) -> Dictionary:
 		foe["name"] = str(spec["name"])
 	if str(spec.get("name_en", "")) != "":
 		foe["en"] = str(spec["name_en"])
+	if str(spec.get("portrait", "")) != "":
+		foe["portrait"] = str(spec["portrait"])
 	if game != null and str(game.lang) == "en" and str(foe.get("en", "")) != "":
 		foe["name"] = str(foe["en"])
 	enemy = foe
