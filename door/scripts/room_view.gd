@@ -12,6 +12,7 @@ signal mitya_picked(which: String)
 const Palette := preload("res://scripts/door_theme.gd")
 const Chalk := preload("res://scripts/chalk_style.gd")
 const Icon := preload("res://scripts/chalk_icon.gd")
+const SpotIcon := preload("res://scripts/spot_icon.gd")
 
 var display: Font
 var body: Font
@@ -36,7 +37,11 @@ var look_block: Control
 var spacer: Control
 var inspect_block: VBoxContainer
 var look_button: Button
+var spot_layer: Control
 var card_id := ""
+var exit_to := ""
+var shown_room := ""
+var icon_mode := false
 var mitya_layer: Control
 var mitya_photo: TextureRect
 var mitya_text: Label
@@ -96,26 +101,42 @@ func refresh() -> void:
 	flat_label.text = "кв. %s" % flat if flat != "" else ""
 	flat_label.visible = flat != ""
 	desc_label.text = str(here.get("desc", ""))
+	desc_label.visible = World.inspect_grid
 	var result := World.last_result if World.show_result else ""
 	result_label.text = result
-	result_label.visible = result != ""
+	result_label.visible = result != "" and World.inspect_grid
 	_show_art(here)
 	_fill_exits()
 	_fill_actions()
 	var open := World.looking
+	icon_mode = not World.inspect_grid
 	var grid := World.inspect_grid and not open
 	if card_id != "" and not _room_has_object(card_id):
 		card_id = ""
-	spacer.visible = not World.inspect_grid
-	inspect_block.visible = grid
+	if card_id != "":
+		for obj in World.inspect_objects():
+			if str(obj.get("id", "")) == card_id and bool(obj.get("done", false)) and World.show_result:
+				card_id = ""
+				break
+	if shown_room != str(here.get("id", "")):
+		shown_room = str(here.get("id", ""))
+		card_id = ""
+		exit_to = ""
+	if exit_to != "" and not _room_has_exit(exit_to):
+		exit_to = ""
+	spacer.visible = false
+	inspect_block.visible = icon_mode or grid
 	if look_button != null:
-		look_button.visible = not World.inspect_grid
-	exits_block.visible = not open
-	look_block.visible = open
-	if open:
+		look_button.visible = false
+	exits_block.visible = World.inspect_grid and not open
+	look_block.visible = World.inspect_grid and open
+	if open and World.inspect_grid:
 		look_caption.text = "Осмотреться · %s" % str(here.get("name", ""))
 	if grid:
 		_fill_inspect()
+	elif icon_mode:
+		_fill_icon_detail()
+	_sync_spots()
 	_sync_mitya()
 	apply_light()
 
@@ -178,6 +199,10 @@ func _art() -> Control:
 	art_host.add_child(night_photo)
 	art_host.add_child(day_photo)
 	art_host.add_child(light_tint)
+	spot_layer = Control.new()
+	spot_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	spot_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art_host.add_child(spot_layer)
 	return art_host
 
 
@@ -196,10 +221,11 @@ func _fit_art() -> void:
 	var w := art_host.size.x
 	if w < 32.0:
 		return
+	art_host.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	var h := w * 720.0 / 1280.0
-	if absf(art_host.custom_minimum_size.y - h) < 1.0:
-		return
-	art_host.custom_minimum_size = Vector2(0, h)
+	if absf(art_host.custom_minimum_size.y - h) >= 1.0:
+		art_host.custom_minimum_size = Vector2(0, h)
+	_place_spots()
 
 
 func _text_panel() -> Control:
@@ -432,6 +458,7 @@ func apply_light() -> void:
 	var amount := float(light.get("day", 0.0))
 	var has_day := day_photo.texture != null
 	day_photo.visible = has_day
+	night_photo.visible = true
 	if has_day:
 		day_photo.modulate = Color(1, 1, 1, amount)
 		night_photo.modulate = Color.WHITE
@@ -441,7 +468,7 @@ func apply_light() -> void:
 	var tint: Color = light.get("tint", Color(0, 0, 0, 0))
 	light_tint.color = tint
 	light_tint.visible = tint.a > 0.004
-	if card_id != "":
+	if card_id != "" and World.inspect_grid:
 		night_photo.modulate = Color(night_photo.modulate.r * 0.45, night_photo.modulate.g * 0.45, night_photo.modulate.b * 0.45, night_photo.modulate.a)
 		if has_day:
 			day_photo.modulate = Color(0.45, 0.45, 0.45, day_photo.modulate.a)
@@ -460,6 +487,13 @@ func _load_tex(path: String) -> Texture2D:
 
 func open_card(id: String) -> void:
 	card_id = id
+	exit_to = ""
+	if icon_mode:
+		World.mark_seen(id)
+		_fill_icon_detail()
+		_sync_spots()
+		apply_light()
+		return
 	if inspect_block != null and inspect_block.visible:
 		_fill_inspect()
 		apply_light()
@@ -468,6 +502,13 @@ func open_card(id: String) -> void:
 func _room_has_object(id: String) -> bool:
 	for obj in World.inspect_objects():
 		if str(obj.get("id", "")) == id:
+			return true
+	return false
+
+
+func _room_has_exit(to_id: String) -> bool:
+	for item in World.exits():
+		if str(item.get("to", "")) == to_id:
 			return true
 	return false
 
@@ -775,6 +816,145 @@ func _sync_mitya() -> void:
 	mitya_text.text = World.mitya_line()
 	mitya_choices.visible = not peek
 	mitya_back.visible = peek
+
+
+func _fill_icon_detail() -> void:
+	if inspect_block == null:
+		return
+	for child in inspect_block.get_children():
+		child.queue_free()
+	if exit_to != "":
+		var label := exit_to
+		for item in World.exits():
+			if str(item.get("to", "")) == exit_to:
+				label = str(item.get("label", exit_to))
+				break
+		inspect_block.add_child(_inspect_head("Переход"))
+		var go := _plain_button("Перейти: %s" % label, 64)
+		go.add_theme_font_size_override("font_size", 26)
+		var dest := exit_to
+		go.pressed.connect(func() -> void: moved.emit(dest))
+		inspect_block.add_child(go)
+		return
+	if card_id != "":
+		var picked: Dictionary = {}
+		for obj in World.inspect_objects():
+			if str(obj.get("id", "")) == card_id:
+				picked = obj
+				break
+		if picked.is_empty():
+			card_id = ""
+		else:
+			inspect_block.add_child(_inspect_head(str(picked.get("label", ""))))
+			var title := _label(str(picked.get("title", "")), 26, Palette.INK, display, HORIZONTAL_ALIGNMENT_LEFT)
+			title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			inspect_block.add_child(title)
+			var body_label := _label(str(picked.get("text", "")), 22, Palette.INK, body, HORIZONTAL_ALIGNMENT_LEFT)
+			body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			inspect_block.add_child(body_label)
+			var oid := card_id
+			for item in picked.get("choices", []):
+				if typeof(item) != TYPE_DICTIONARY:
+					continue
+				var cid := str(item.get("id", ""))
+				var pick := _plain_button(str(item.get("label", "")), 56)
+				pick.add_theme_font_size_override("font_size", 24)
+				pick.pressed.connect(func() -> void: chosen.emit(oid, cid))
+				inspect_block.add_child(pick)
+			return
+	var here: Dictionary = World.room()
+	inspect_block.add_child(_inspect_head(str(here.get("name", "Комната"))))
+	var desc := _label(str(here.get("desc", "")), 22, Palette.INK, body, HORIZONTAL_ALIGNMENT_LEFT)
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	inspect_block.add_child(desc)
+	var hint := _label("Нажмите на значок в комнате", 20, Palette.MUTED, body, HORIZONTAL_ALIGNMENT_LEFT)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	inspect_block.add_child(hint)
+	if World.show_result and World.last_result != "":
+		var note := _label(World.last_result, 22, Palette.INK, body, HORIZONTAL_ALIGNMENT_LEFT)
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		inspect_block.add_child(note)
+
+
+func _sync_spots() -> void:
+	if spot_layer == null:
+		return
+	spot_layer.visible = icon_mode
+	for child in spot_layer.get_children():
+		child.queue_free()
+	if not icon_mode:
+		return
+	for obj in World.inspect_objects():
+		var id := str(obj.get("id", ""))
+		var spot := World.object_spot(id)
+		if spot.is_empty():
+			continue
+		var marked := bool(obj.get("hot", false)) and not bool(obj.get("seen", false)) and not bool(obj.get("done", false))
+		spot_layer.add_child(_spot_button(id, str(spot.get("icon", "eye")), marked, bool(obj.get("done", false)), false, id == card_id))
+	for item in World.exits():
+		var to_id := str(item.get("to", ""))
+		var spot := World.exit_spot(to_id)
+		if spot.is_empty():
+			spot = {"x": 0.08, "y": 0.50}
+		spot_layer.add_child(_spot_button(to_id, "door", false, not bool(item.get("enabled", false)), true, to_id == exit_to))
+	_place_spots()
+
+
+func _spot_button(id: String, kind: String, hot: bool, dim: bool, is_exit: bool, selected: bool) -> Control:
+	var button := Button.new()
+	button.focus_mode = Control.FOCUS_NONE
+	button.text = ""
+	button.flat = true
+	button.custom_minimum_size = Vector2(48, 48)
+	button.size = Vector2(48, 48)
+	var empty := StyleBoxEmpty.new()
+	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+		button.add_theme_stylebox_override(state, empty)
+	var icon := SpotIcon.new()
+	icon.kind = kind
+	icon.hot = hot and not is_exit
+	icon.dim = dim
+	icon.selected = selected
+	icon.glyph = 28.0
+	icon.set_anchors_preset(Control.PRESET_FULL_RECT)
+	button.add_child(icon)
+	var spot := World.exit_spot(id) if is_exit else World.object_spot(id)
+	if spot.is_empty():
+		spot = {"x": 0.08, "y": 0.50}
+	button.set_meta("nx", clampf(float(spot.get("x", 0.5)), 0.06, 0.94))
+	button.set_meta("ny", clampf(float(spot.get("y", 0.5)), 0.08, 0.92))
+	if is_exit:
+		button.pressed.connect(func() -> void:
+			exit_to = id
+			card_id = ""
+			_fill_icon_detail()
+			_sync_spots()
+		)
+	else:
+		button.pressed.connect(func() -> void:
+			card_id = id
+			exit_to = ""
+			World.mark_seen(id)
+			_fill_icon_detail()
+			_sync_spots()
+		)
+	return button
+
+
+func _place_spots() -> void:
+	if spot_layer == null or art_host == null or not icon_mode:
+		return
+	var img := art_host.size
+	if img.x < 32.0 or img.y < 32.0:
+		return
+	for child in spot_layer.get_children():
+		if not (child is Control):
+			continue
+		var button := child as Control
+		var nx := float(button.get_meta("nx", 0.5))
+		var ny := float(button.get_meta("ny", 0.5))
+		button.position = Vector2(nx * img.x - 24.0, ny * img.y - 24.0)
+		button.size = Vector2(48, 48)
 
 
 func _label(text: String, size: int, color: Color, font: Font, align: HorizontalAlignment) -> Label:

@@ -2224,30 +2224,27 @@ func _capture_inspect() -> void:
 	Game._apply_lang_meta()
 	_apply_chrome()
 	World.follow_light()
-	World.inspect_grid = true
-	World.done["kitchen.table"] = true
-	World.done["look.kitchen.pot"] = true
-	World.object_notes["look.kitchen.pot"] = "Суп был настоящий, куриный."
+	World.inspect_grid = false
 	World.minutes = 23 * 60 + 40 - (8 * 60 + 15)
 	_room().call("refresh")
 	_refresh_stats(false)
 	await _settle_shot()
-	var err1 := _save_shot(out.path_join("kitchen_grid.png"))
+	var err1 := _save_shot(out.path_join("kitchen_icons.png"))
 	_room().call("open_card", "fridge")
 	await _settle_shot()
-	var err2 := _save_shot(out.path_join("kitchen_card.png"))
-	World.teleport("corridor")
+	var err2 := _save_shot(out.path_join("kitchen_fridge.png"))
+	World.teleport("hall")
 	_room().call("refresh")
 	_refresh_stats(false)
 	await _settle_shot()
-	var err_hall := _save_shot(out.path_join("corridor.png"))
-	print("CORRIDOR_SHOT ", err_hall)
+	var err_hall := _save_shot(out.path_join("hall_icons.png"))
+	print("HALL_SHOT ", err_hall)
 	World.force_mitya()
 	_room().call("refresh")
 	await _settle_shot()
 	var err3 := _save_shot(out.path_join("mitya.png"))
 	print("INSPECT_SHOT ", err1, " ", err2, " ", err3)
-	get_tree().quit(0 if err1 == OK and err2 == OK and err3 == OK else 1)
+	get_tree().quit(0 if err1 == OK and err2 == OK and err3 == OK and err_hall == OK else 1)
 
 
 func _settle_shot() -> void:

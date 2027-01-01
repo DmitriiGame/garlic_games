@@ -6,6 +6,7 @@ const ROOMS_PATH := "res://data/world/rooms.json"
 const ITEMS_PATH := "res://data/world/items.json"
 const ARCS_PATH := "res://data/world/arcs_ch1.json"
 const INSPECT_PATH := "res://data/world/inspect.json"
+const HOTSPOTS_PATH := "res://data/world/hotspots.json"
 const MITYA_TURNS := 8
 const MITYA_STAIRS := "res://assets/events/mitya_stairs.webp"
 const MITYA_PEEP := "res://assets/events/mitya_peephole.webp"
@@ -27,9 +28,11 @@ var room_list: Array = []
 var items_catalog: Dictionary = {}
 var arcs: Array = []
 var inspect_rows: Array = []
+var hotspots: Dictionary = {}
 var gap_turns := 8
-## Сетка «Что осмотреть» вместо кнопки «Осмотреться». Отладка умеет вернуть кнопку.
-var inspect_grid := true
+## Старая сетка плиток. По умолчанию выключена: значки стоят на объектах.
+var inspect_grid := false
+var seen_look: Dictionary = {}
 var start_room := "hall"
 var room_id := ""
 var minutes := 0
@@ -103,6 +106,11 @@ func load_world() -> bool:
 	var rows: Variant = inspect_pack.get("objects", [])
 	if typeof(rows) == TYPE_ARRAY:
 		inspect_rows = rows
+	hotspots.clear()
+	var spot_pack := _read_dict(HOTSPOTS_PATH)
+	var rooms_spots: Variant = spot_pack.get("rooms", {})
+	if typeof(rooms_spots) == TYPE_DICTIONARY:
+		hotspots = rooms_spots
 	loaded = not rooms.is_empty()
 	return loaded
 
@@ -124,6 +132,7 @@ func start(at: String = "") -> void:
 	show_result = false
 	queued_battle = {}
 	object_notes.clear()
+	seen_look.clear()
 	mitya_open = false
 	mitya_peephole = false
 	battle_from_world = false
@@ -701,6 +710,37 @@ func inspect_objects() -> Array:
 	return out
 
 
+func room_hotspots(id: String = "") -> Dictionary:
+	var found: Variant = hotspots.get(id if id != "" else room_id, {})
+	return found if typeof(found) == TYPE_DICTIONARY else {}
+
+
+func object_spot(object_id: String, id: String = "") -> Dictionary:
+	var pack := room_hotspots(id)
+	var objects: Variant = pack.get("objects", {})
+	if typeof(objects) != TYPE_DICTIONARY:
+		return {}
+	var spot: Variant = (objects as Dictionary).get(object_id, {})
+	return spot if typeof(spot) == TYPE_DICTIONARY else {}
+
+
+func exit_spot(to_id: String, id: String = "") -> Dictionary:
+	var pack := room_hotspots(id)
+	var exits: Variant = pack.get("exits", {})
+	if typeof(exits) != TYPE_DICTIONARY:
+		return {}
+	var spot: Variant = (exits as Dictionary).get(to_id, {})
+	return spot if typeof(spot) == TYPE_DICTIONARY else {}
+
+
+func mark_seen(object_id: String) -> void:
+	seen_look[_ikey({"room": room_id, "id": object_id})] = true
+
+
+func object_seen(object_id: String) -> bool:
+	return bool(seen_look.get(_ikey({"room": room_id, "id": object_id}), false))
+
+
 func choose_inspect(object_id: String, choice_id: String) -> Dictionary:
 	var obj := _find_row(room_id, object_id)
 	if obj.is_empty() or _object_done(obj):
@@ -941,6 +981,7 @@ func _object_view(obj: Dictionary) -> Dictionary:
 		"text": text,
 		"hot": _pack_hot(obj, pack),
 		"done": resolved,
+		"seen": object_seen(str(obj.get("id", ""))),
 		"choices": choices,
 	}
 
