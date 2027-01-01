@@ -30,7 +30,7 @@ var arcs: Array = []
 var inspect_rows: Array = []
 var hotspots: Dictionary = {}
 var gap_turns := 8
-## Старая сетка плиток. По умолчанию выключена: значки стоят на объектах.
+## Старая сетка плиток снята: значки стоят на объектах.
 var inspect_grid := false
 var seen_look: Dictionary = {}
 var start_room := "hall"
