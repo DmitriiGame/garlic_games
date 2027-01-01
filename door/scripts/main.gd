@@ -47,6 +47,11 @@ var offer_blurb: Label
 var offer_flavor: Label
 var loadout_layer: Control
 var loadout_box: VBoxContainer
+var card_offer_layer: Control
+var card_offer_title: Label
+var card_offer_box: VBoxContainer
+var pending_item_card := ""
+var card_replace_mode := false
 var day_photo: TextureRect
 var day_art: Panel
 var reveal_art: Panel
@@ -117,7 +122,8 @@ func _ready() -> void:
 	shot_mode = OS.get_environment("DOOR_SHOT") != ""
 	var unbounded := load("res://fonts/Unbounded.ttf") as Font
 	display = unbounded if unbounded != null else _font("res://fonts/Caveat.ttf", 700)
-	body = load("res://fonts/Neucha.ttf")
+	var manrope := load("res://fonts/Manrope.ttf") as Font
+	body = manrope if manrope != null else load("res://fonts/Neucha.ttf")
 	_build()
 	if OS.has_feature("web") and _web_href().find("debug=1") >= 0 and _debug != null:
 		_debug.unlock(true)
@@ -136,6 +142,9 @@ func _ready() -> void:
 		return
 	if OS.get_environment("DOOR_INSPECT_SHOT") == "1":
 		_capture_inspect()
+		return
+	if OS.get_environment("DOOR_LANDSCAPE_SHOT") == "1":
+		_capture_landscape()
 		return
 	if _world_requested():
 		World.armed = true
@@ -228,14 +237,14 @@ func _build() -> void:
 	screens.reveal = _build_reveal()
 	screens.chapter = _build_chapter()
 	screens["end"] = _build_end()
-	var battle_view := preload("res://scripts/battle_view.gd").new()
+	var battle_view := preload("res://scripts/card_battle_view.gd").new()
 	battle_view.set_anchors_preset(Control.PRESET_FULL_RECT)
 	battle_view.setup(display, body)
 	battle_view.visible = false
 	battle_view.finished.connect(_on_battle_done)
 	page_host.add_child(battle_view)
 	screens.battle = battle_view
-	battle_view.help_requested.connect(func() -> void: _show_tutorial("match3", Callable()))
+	battle_view.help_requested.connect(func() -> void: _show_tutorial("story", Callable()))
 	_build_overlays()
 	editor = preload("res://scripts/editor_ui.gd").new()
 	editor.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -264,13 +273,13 @@ func _build() -> void:
 	_debug.flash_requested.connect(_on_debug_flash)
 	_debug.room_requested.connect(_on_debug_room)
 	_debug.clock_shift.connect(_on_debug_clock)
-	_debug.grid_toggled.connect(_on_debug_grid)
 	_debug.mitya_requested.connect(_on_debug_mitya)
+	_debug.rat_fight_requested.connect(_on_debug_rat)
 	_glitch.overlay_settled.connect(_sync_glitch_screen)
 	column.add_child(_debug)
 	var room := preload("res://scripts/room_view.gd").new()
 	room.name = "Room"
-	room.setup(display, body, _stat_row())
+	room.setup(display, body)
 	room.visible = false
 	room.moved.connect(_on_room_move)
 	room.looked.connect(_on_room_look)
@@ -287,14 +296,9 @@ func _build() -> void:
 
 
 func _fit_column() -> void:
-	var view := get_viewport_rect().size
-	var width := view.x
-	if view.x > view.y:
-		width = minf(view.x, view.y * 9.0 / 16.0)
-	var x := (view.x - width) * 0.5
-	column.offset_left = x
+	column.offset_left = 0
 	column.offset_top = 0
-	column.offset_right = -(view.x - x - width)
+	column.offset_right = 0
 	column.offset_bottom = 0
 
 
@@ -541,6 +545,7 @@ func _build_overlays() -> void:
 	start_box.add_theme_constant_override("separation", 8)
 	start_card.add_child(start_box)
 	add_child(start_layer)
+	_build_card_offer()
 	loadout_layer = _overlay_panel()
 	loadout_layer.add_child(_label("", 28, INK, display, HORIZONTAL_ALIGNMENT_CENTER))
 	loadout_box = VBoxContainer.new()
@@ -1521,7 +1526,7 @@ func _poke_glitch() -> void:
 
 
 func _capture_glitch(profile: String) -> void:
-	DisplayServer.window_set_size(Vector2i(720, 1280))
+	DisplayServer.window_set_size(Vector2i(1920, 1080))
 	var guard := 0
 	while input_locked and guard < 90:
 		await get_tree().process_frame
@@ -1546,7 +1551,7 @@ func _capture_glitch(profile: String) -> void:
 
 
 func _capture_debug(which: String) -> void:
-	DisplayServer.window_set_size(Vector2i(720, 1280))
+	DisplayServer.window_set_size(Vector2i(1920, 1080))
 	var guard := 0
 	while input_locked and guard < 180:
 		await get_tree().process_frame
@@ -2063,6 +2068,7 @@ func _on_room_act(action_id: String) -> void:
 	_room().call("refresh")
 	if _debug != null:
 		_debug.touch()
+	_maybe_offer_item_card()
 
 
 func _on_debug_room(room_id: String) -> void:
@@ -2085,17 +2091,26 @@ func _on_debug_clock(delta: int) -> void:
 		_debug.touch()
 
 
-func _on_debug_grid() -> void:
-	if current == _room():
-		_room().call("refresh")
-
-
 func _on_debug_mitya() -> void:
 	if not World.running or current != _room():
 		_enter_world("hall", true)
 	World.force_mitya()
 	if current == _room():
 		_room().call("refresh")
+
+
+func _on_debug_rat() -> void:
+	if not World.running:
+		_enter_world("kitchen", true)
+	World.mitya_open = false
+	World.teleport("kitchen")
+	_start_world_battle({
+		"enemy": "rat",
+		"subtype": "a",
+		"portrait": "res://art/mobs/rat_dima.png",
+		"name": "Крыса",
+		"blurb": "Крыса выходит на кухню.",
+	})
 
 
 func _on_inspect_choice(object_id: String, choice_id: String) -> void:
@@ -2119,6 +2134,7 @@ func _on_inspect_choice(object_id: String, choice_id: String) -> void:
 	_room().call("refresh")
 	if _debug != null:
 		_debug.touch()
+	_maybe_offer_item_card()
 
 
 func _on_mitya(which: String) -> void:
@@ -2160,7 +2176,7 @@ func _start_world_battle(spec: Dictionary) -> void:
 
 
 func _capture_world() -> void:
-	DisplayServer.window_set_size(Vector2i(720, 1280))
+	DisplayServer.window_set_size(Vector2i(1920, 1080))
 	var guard := 0
 	while input_locked and guard < 180:
 		await get_tree().process_frame
@@ -2202,7 +2218,7 @@ func _capture_world() -> void:
 
 
 func _capture_inspect() -> void:
-	DisplayServer.window_set_size(Vector2i(720, 1280))
+	DisplayServer.window_set_size(Vector2i(1920, 1080))
 	var guard := 0
 	while input_locked and guard < 180:
 		await get_tree().process_frame
@@ -2407,8 +2423,18 @@ func _on_choice(which: String) -> void:
 
 
 func _on_battle_done(won: bool) -> void:
+	var fled := Game.battle != null and bool(Game.battle.fled)
 	if World.battle_from_world:
 		World.battle_from_world = false
+		if fled:
+			Game.awaiting_battle = false
+			Game.battle_gate = false
+			Game.battle = null
+			World.pending_reward = {}
+			World.last_result = "Вы сбежали. Еда и рассудок потрачены."
+			World.show_result = true
+			_present_world(false)
+			return
 		if not won:
 			Game.finish_battle(false)
 			_show_end()
@@ -2418,6 +2444,10 @@ func _on_battle_done(won: bool) -> void:
 		Game.battle = null
 		World.grant_pending_reward()
 		_present_world(false)
+		return
+	if fled:
+		var fled_reveal: Dictionary = Game.finish_battle_flee()
+		_show_reveal(fled_reveal)
 		return
 	var reveal: Dictionary = Game.finish_battle(won)
 	if bool(reveal.get("dead", false)):
@@ -2486,12 +2516,7 @@ func _show_reveal(reveal: Dictionary) -> void:
 
 func _enter_battle() -> void:
 	Game.begin_battle()
-	if not Game.tutorial_match3:
-		_show_tutorial("match3", func() -> void:
-			screens.battle.call("refresh")
-			_show_screen(screens.battle)
-		)
-		return
+	Game.tutorial_match3 = true
 	screens.battle.call("refresh")
 	_show_screen(screens.battle)
 
@@ -2672,7 +2697,7 @@ func _run_shots() -> void:
 	await get_tree().create_timer(0.35).timeout
 	await _shot("07-battle")
 	Game.chapter = 2
-	Game.battle = preload("res://scripts/battle.gd").new()
+	Game.battle = preload("res://scripts/card_battle.gd").new()
 	Game.battle.start(Game, {"enemy": "pigeon", "subtype": "a"})
 	screens.battle.call("refresh")
 	_show_screen(screens.battle)
@@ -2759,10 +2784,9 @@ func _debug_fight() -> void:
 	Game.day = 8
 	Game.chapter = 1
 	Game._battle_pack = {"spec": {"reward": {"food": 1}, "enemy": "cockroach", "blurb": "В открытую дверь вбежал таракан."}}
-	Game.battle = preload("res://scripts/battle.gd").new()
+	Game.battle = preload("res://scripts/card_battle.gd").new()
 	Game.battle.start(Game, {"enemy": "cockroach", "subtype": "a"})
 	Game.battle.energy = 3
-	Game.battle.lure = 0
 	var frac_at := href.find("hpfrac=")
 	if frac_at >= 0:
 		var rest := href.substr(frac_at + 7)
@@ -2913,6 +2937,176 @@ func _shot_ch1() -> void:
 	_show_end()
 	await get_tree().create_timer(0.85).timeout
 	await _shot("ch1-ending")
+
+
+func _build_card_offer() -> void:
+	card_offer_layer = Control.new()
+	card_offer_layer.visible = false
+	card_offer_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	card_offer_layer.mouse_filter = Control.MOUSE_FILTER_STOP
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.62)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card_offer_layer.add_child(dim)
+	card_offer_title = _label("", 36, Color.WHITE, display, HORIZONTAL_ALIGNMENT_CENTER)
+	card_offer_title.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	card_offer_title.offset_top = 180
+	card_offer_title.offset_bottom = 240
+	card_offer_title.offset_left = -420
+	card_offer_title.offset_right = 420
+	card_offer_layer.add_child(card_offer_title)
+	card_offer_box = VBoxContainer.new()
+	card_offer_box.set_anchors_preset(Control.PRESET_CENTER)
+	card_offer_box.offset_left = -280
+	card_offer_box.offset_right = 280
+	card_offer_box.offset_top = -40
+	card_offer_box.offset_bottom = 260
+	card_offer_box.add_theme_constant_override("separation", 12)
+	card_offer_layer.add_child(card_offer_box)
+	add_child(card_offer_layer)
+
+
+func _maybe_offer_item_card() -> void:
+	if card_offer_layer == null or card_offer_layer.visible:
+		return
+	if Game.can_offer_card("knife"):
+		_show_item_card("knife")
+		return
+	if Game.can_offer_card("trap"):
+		_show_item_card("trap")
+
+
+func _show_item_card(card_id: String) -> void:
+	pending_item_card = card_id
+	card_replace_mode = false
+	_fill_item_card_offer()
+	card_offer_layer.visible = true
+	move_child(card_offer_layer, get_child_count() - 1)
+
+
+func _fill_item_card_offer() -> void:
+	for child in card_offer_box.get_children():
+		child.queue_free()
+	var info: Dictionary = Game.card_info(pending_item_card)
+	if card_replace_mode:
+		card_offer_title.text = "Какую карту заменить?"
+		var seen: Dictionary = {}
+		for item in Game.deck:
+			var id := str(item)
+			if seen.has(id):
+				continue
+			seen[id] = true
+			var old := Game.card_info(id)
+			var line := _offer_line("›  %s" % str(old.get("name", id)))
+			var old_id := id
+			line.pressed.connect(func() -> void:
+				Game.replace_card(old_id, pending_item_card)
+				Game.mark_card_offered(pending_item_card)
+				card_offer_layer.visible = false
+			)
+			card_offer_box.add_child(line)
+		return
+	card_offer_title.text = "Добавить «%s» в колоду?" % str(info.get("name", pending_item_card))
+	if Game.deck.size() < 15:
+		var add := _offer_line("›  Добавить")
+		add.pressed.connect(func() -> void:
+			Game.add_card(pending_item_card)
+			Game.mark_card_offered(pending_item_card)
+			card_offer_layer.visible = false
+		)
+		card_offer_box.add_child(add)
+	var swap := _offer_line("›  Заменить карту")
+	swap.pressed.connect(func() -> void:
+		card_replace_mode = true
+		_fill_item_card_offer()
+	)
+	card_offer_box.add_child(swap)
+	var skip := _offer_line("‹  Не брать")
+	skip.pressed.connect(func() -> void:
+		Game.mark_card_offered(pending_item_card)
+		card_offer_layer.visible = false
+	)
+	card_offer_box.add_child(skip)
+
+
+func _offer_line(text: String) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.focus_mode = Control.FOCUS_NONE
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.custom_minimum_size = Vector2(0, 56)
+	button.add_theme_font_override("font", display)
+	button.add_theme_font_size_override("font_size", 30)
+	var empty := StyleBoxEmpty.new()
+	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+		button.add_theme_stylebox_override(state, empty)
+	button.add_theme_color_override("font_color", Color.WHITE)
+	button.add_theme_color_override("font_hover_color", Color(1, 0.92, 0.88))
+	button.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	button.add_theme_constant_override("shadow_outline_size", 8)
+	return button
+
+
+func _capture_landscape() -> void:
+	DisplayServer.window_set_size(Vector2i(1920, 1080))
+	var guard := 0
+	while input_locked and guard < 180:
+		await get_tree().process_frame
+		guard += 1
+	if _debug != null:
+		_debug.fade_chance = 100.0
+		_debug.fade_out = 0.0
+		_debug.fade_in = 0.0
+		_debug.fade_delay = 0.0
+		_debug.glitch_chance = 0.0
+		_debug.both_chance = 0.0
+		_debug.cards_on = false
+		_debug.commit()
+	var out := OS.get_environment("DOOR_LANDSCAPE_OUT")
+	if out == "":
+		out = "/opt/cursor/artifacts"
+	DirAccess.make_dir_recursive_absolute(out)
+	_enter_world("kitchen", true)
+	Game.lang = "ru"
+	Game._apply_lang_meta()
+	_apply_chrome()
+	World.follow_light()
+	World.minutes = 23 * 60 + 40 - (8 * 60 + 15)
+	Game.stats["food"] = 8
+	Game.stats["health"] = 40
+	Game.stats["sanity"] = 6
+	Game.stats["ammo"] = 2
+	_room().call("refresh")
+	_refresh_stats(false)
+	_room().call("open_card", "fridge")
+	await _settle_shot()
+	var err1 := _save_shot(out.path_join("kitchen_selected.png"))
+	World.force_mitya()
+	_room().call("refresh")
+	await _settle_shot()
+	var err2 := _save_shot(out.path_join("mitya_knock.png"))
+	World.mitya_open = false
+	Game.stats["food"] = 8
+	Game.stats["health"] = 40
+	Game.stats["sanity"] = 6
+	Game.stats["ammo"] = 2
+	_start_world_battle({
+		"enemy": "rat",
+		"subtype": "a",
+		"portrait": "res://art/mobs/rat_dima.png",
+		"name": "Крыса",
+	})
+	if Game.battle != null:
+		for i in range(Game.battle.hand.size()):
+			if str(Game.battle.hand[i]) == "barricade":
+				Game.battle.play_card(i)
+				break
+		screens.battle.call("refresh")
+	await _settle_shot()
+	var err3 := _save_shot(out.path_join("battle.png"))
+	print("LANDSCAPE_SHOT ", err1, " ", err2, " ", err3)
+	get_tree().quit(0 if err1 == OK and err2 == OK and err3 == OK else 1)
 
 
 func _shot(shot_name: String) -> void:

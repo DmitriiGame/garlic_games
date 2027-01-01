@@ -87,6 +87,8 @@ var loadout_done: bool = false
 var flat_medal: bool = false
 var bonus_max_hp: int = 0
 var items: Array[String] = []
+var deck: Array[String] = []
+var offered_cards: Dictionary = {}
 
 
 func _ready() -> void:
@@ -195,6 +197,8 @@ func start_run(fixed_seed: int = -1) -> void:
 	flag_order.clear()
 	seen.clear()
 	items.clear()
+	reset_deck()
+	offered_cards.clear()
 	span_turns = 0
 	span_food_gain = false
 	span_sanity_drop = false
@@ -1288,6 +1292,9 @@ func checkpoint_payload() -> Dictionary:
 		"equipped": equipped.duplicate(),
 		"held_weapon": held_weapon,
 		"bonus_max_hp": bonus_max_hp,
+		"deck": deck.duplicate(),
+		"offered_cards": offered_cards.duplicate(),
+		"items": items.duplicate(),
 	}
 
 
@@ -1342,6 +1349,18 @@ func load_checkpoint() -> bool:
 	for item in parsed.get("equipped", []):
 		equipped.append(str(item))
 	held_weapon = str(parsed.get("held_weapon", ""))
+	deck.clear()
+	for id in parsed.get("deck", []):
+		deck.append(str(id))
+	if deck.is_empty():
+		reset_deck()
+	offered_cards.clear()
+	var saved_offers: Dictionary = parsed.get("offered_cards", {})
+	for key in saved_offers.keys():
+		offered_cards[str(key)] = bool(saved_offers[key])
+	items.clear()
+	for id in parsed.get("items", []):
+		items.append(str(id))
 	start_picked = true
 	start_offers.clear()
 	_recompute_bonus()
@@ -1399,8 +1418,99 @@ func begin_battle() -> void:
 	battle_gate = false
 	var spec: Dictionary = _battle_pack.get("spec", {})
 	awaiting_battle = true
-	battle = preload("res://scripts/battle.gd").new()
+	if deck.is_empty():
+		reset_deck()
+	battle = preload("res://scripts/card_battle.gd").new()
 	battle.start(self, spec)
+
+
+func reset_deck() -> void:
+	deck.clear()
+	for id in preload("res://scripts/card_battle.gd").STARTER:
+		deck.append(str(id))
+
+
+func card_info(id: String) -> Dictionary:
+	var catalog: Dictionary = preload("res://scripts/card_battle.gd").CATALOG
+	var found: Variant = catalog.get(id, {})
+	return found if typeof(found) == TYPE_DICTIONARY else {}
+
+
+func add_card(id: String) -> void:
+	if id == "" or card_info(id).is_empty():
+		return
+	if deck.size() >= 15:
+		return
+	deck.append(id)
+	save_checkpoint()
+
+
+func replace_card(old_id: String, new_id: String) -> void:
+	var at := deck.find(old_id)
+	if at < 0:
+		add_card(new_id)
+		return
+	deck[at] = new_id
+	save_checkpoint()
+
+
+func can_offer_card(id: String) -> bool:
+	if bool(offered_cards.get(id, false)):
+		return false
+	if id == "knife" and not has_item("knife"):
+		return false
+	if id == "trap" and not has_item("trap"):
+		return false
+	return true
+
+
+func mark_card_offered(id: String) -> void:
+	offered_cards[id] = true
+	save_checkpoint()
+
+
+func roll_reward_pair() -> Array[String]:
+	var pool: Array[String] = []
+	for id in preload("res://scripts/card_battle.gd").REWARD_POOL:
+		if (id == "knife" or id == "trap") and deck.has(id):
+			continue
+		pool.append(id)
+	pool.shuffle()
+	var out: Array[String] = []
+	for id in pool:
+		if out.has(id):
+			continue
+		out.append(id)
+		if out.size() >= 2:
+			break
+	if out.size() < 2:
+		out.append("mop")
+	if out.size() < 2:
+		out.append("barricade")
+	return out
+
+
+func finish_battle_flee() -> Dictionary:
+	awaiting_battle = false
+	battle_gate = false
+	var line := str(battle.log_line) if battle else "Вы сбежали."
+	battle = null
+	last_reveal = {
+		"text": line,
+		"deltas": {},
+		"notes": [],
+		"bad": true,
+		"dead": false,
+		"won": false,
+		"battle": false,
+		"event_id": str(_battle_pack.get("event_id", "")),
+		"choice": "",
+		"scene": str(_battle_pack.get("event", {}).get("scene", "quiet")),
+		"image": illustration_path(_battle_pack.get("event", {})),
+		"highlight": false,
+		"chapter_break": false,
+	}
+	return last_reveal
 
 
 func battle_reward_chips() -> PackedStringArray:

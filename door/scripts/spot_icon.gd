@@ -25,13 +25,15 @@ func _draw() -> void:
 	var center := size * 0.5
 	var ink := INK
 	ink.a = opacity * (0.45 if dim else 1.0)
+	var ring := maxf(22.0, minf(size.x, size.y) * 0.42)
 	if selected:
 		ink.a = 1.0
-		draw_arc(center, 22.0, 0.0, TAU, 36, Color(0.92, 0.90, 0.84, 0.95), 2.0, true)
+		draw_arc(center, ring, 0.0, TAU, 36, Color(0.92, 0.90, 0.84, 0.95), 2.4, true)
 	if hot:
-		draw_arc(center, 22.0, 0.0, TAU, 36, Color(RED.r, RED.g, RED.b, 0.92), 2.2, true)
-		draw_circle(center + Vector2(16, -16), 5.0, RED)
-		draw_arc(center + Vector2(16, -16), 5.0, 0.0, TAU, 16, Color("140c0a"), 1.4, true)
+		draw_arc(center, ring, 0.0, TAU, 36, Color(RED.r, RED.g, RED.b, 0.92), 2.6, true)
+		var pip := center + Vector2(ring * 0.70, -ring * 0.70)
+		draw_circle(pip, 6.0, RED)
+		draw_arc(pip, 6.0, 0.0, TAU, 16, Color("140c0a"), 1.4, true)
 	_glyph(center + Vector2(0.6, 1.2), SHADOW)
 	_glyph(center, ink)
 
