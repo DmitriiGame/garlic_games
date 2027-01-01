@@ -2232,7 +2232,7 @@ func _capture_inspect() -> void:
 	var err1 := _save_shot(out.path_join("kitchen_icons.png"))
 	_room().call("open_card", "fridge")
 	await _settle_shot()
-	var err2 := _save_shot(out.path_join("kitchen_popup.png"))
+	var err2 := _save_shot(out.path_join("kitchen_fridge.png"))
 	World.teleport("hall")
 	_room().call("refresh")
 	_refresh_stats(false)

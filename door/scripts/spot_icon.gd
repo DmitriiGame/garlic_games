@@ -8,6 +8,10 @@ const SHADOW := Color(0, 0, 0, 0.55)
 var kind := "eye"
 var hot := false
 var dim := false
+var selected := false:
+	set(value):
+		selected = value
+		queue_redraw()
 var glyph := 34.0
 var opacity := 0.67
 
@@ -21,6 +25,9 @@ func _draw() -> void:
 	var center := size * 0.5
 	var ink := INK
 	ink.a = opacity * (0.45 if dim else 1.0)
+	if selected:
+		ink.a = 1.0
+		draw_arc(center, 22.0, 0.0, TAU, 36, Color(0.92, 0.90, 0.84, 0.95), 2.0, true)
 	if hot:
 		draw_arc(center, 22.0, 0.0, TAU, 36, Color(RED.r, RED.g, RED.b, 0.92), 2.2, true)
 		draw_circle(center + Vector2(16, -16), 5.0, RED)

@@ -6,13 +6,13 @@
 				"fridge": {"icon": "eye", "x": 0.333, "y": 0.68},
 				"pot": {"icon": "hand", "x": 0.50, "y": 0.62},
 				"sink": {"icon": "eye", "x": 0.70, "y": 0.52},
-				"window": {"icon": "eye", "x": 0.90, "y": 0.30},
+				"window": {"icon": "eye", "x": 0.88, "y": 0.22},
 				"table": {"icon": "hand", "x": 0.54, "y": 0.80},
 				"cupboard": {"icon": "hand", "x": 0.52, "y": 0.28}
 			},
 			"exits": {
 				"corridor": {"x": 0.08, "y": 0.48},
-				"balcony": {"x": 0.90, "y": 0.46}
+				"balcony": {"x": 0.92, "y": 0.52}
 			}
 		},
 		"hall": {
