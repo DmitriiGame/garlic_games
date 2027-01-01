@@ -12,6 +12,7 @@ signal mitya_picked(which: String)
 const Palette := preload("res://scripts/door_theme.gd")
 const Chalk := preload("res://scripts/chalk_style.gd")
 const Icon := preload("res://scripts/chalk_icon.gd")
+const SpotIcon := preload("res://scripts/spot_icon.gd")
 
 var display: Font
 var body: Font
@@ -36,7 +37,30 @@ var look_block: Control
 var spacer: Control
 var inspect_block: VBoxContainer
 var look_button: Button
+var pan_layer: Control
+var pan_night: TextureRect
+var pan_day: TextureRect
+var pan_tint: ColorRect
+var spot_layer: Control
+var edge_layer: Control
+var pan_block: Control
+var pan_track: ColorRect
+var pan_thumb: ColorRect
+var pan_hint: Label
+var legend_block: Control
+var popup_layer: Control
+var popup_panel: PanelContainer
+var popup_title: Label
+var popup_text: Label
+var popup_choices: VBoxContainer
 var card_id := ""
+var pan_x := 0.0
+var pan_max := 0.0
+var pan_room := ""
+var pan_drag := false
+var pan_moved := false
+var pan_last := Vector2.ZERO
+var icon_mode := false
 var mitya_layer: Control
 var mitya_photo: TextureRect
 var mitya_text: Label
@@ -67,6 +91,10 @@ func setup(display_font: Font, body_font: Font, stats: Control) -> void:
 	box.add_child(stats)
 	box.add_child(_art())
 	box.add_child(_text_panel())
+	pan_block = _pan_block()
+	box.add_child(pan_block)
+	legend_block = _legend_block()
+	box.add_child(legend_block)
 	spacer = Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -80,6 +108,7 @@ func setup(display_font: Font, body_font: Font, stats: Control) -> void:
 	look_block = _look_block()
 	box.add_child(exits_block)
 	box.add_child(look_block)
+	_build_popup()
 	_build_mitya()
 
 
@@ -103,19 +132,32 @@ func refresh() -> void:
 	_fill_exits()
 	_fill_actions()
 	var open := World.looking
+	icon_mode = not World.inspect_grid
 	var grid := World.inspect_grid and not open
 	if card_id != "" and not _room_has_object(card_id):
 		card_id = ""
-	spacer.visible = not World.inspect_grid
+	if card_id != "":
+		for obj in World.inspect_objects():
+			if str(obj.get("id", "")) == card_id and bool(obj.get("done", false)) and World.show_result:
+				card_id = ""
+				break
+	if pan_room != str(here.get("id", "")):
+		pan_room = str(here.get("id", ""))
+		pan_x = -1.0
+		card_id = ""
+	spacer.visible = World.inspect_grid and not grid
 	inspect_block.visible = grid
 	if look_button != null:
-		look_button.visible = not World.inspect_grid
-	exits_block.visible = not open
-	look_block.visible = open
-	if open:
+		look_button.visible = false
+	exits_block.visible = World.inspect_grid and not open
+	look_block.visible = World.inspect_grid and open
+	pan_block.visible = icon_mode
+	legend_block.visible = icon_mode
+	if open and World.inspect_grid:
 		look_caption.text = "Осмотреться · %s" % str(here.get("name", ""))
 	if grid:
 		_fill_inspect()
+	_sync_icon_mode()
 	_sync_mitya()
 	apply_light()
 
@@ -165,6 +207,7 @@ func _art() -> Control:
 	art_host.clip_contents = true
 	art_host.add_theme_stylebox_override("panel", Chalk.panel(12))
 	art_host.resized.connect(_fit_art)
+	art_host.gui_input.connect(_on_art_input)
 	ink_mat = ShaderMaterial.new()
 	ink_mat.shader = preload("res://shaders/ink_photo.gdshader")
 	ink_mat.set_shader_parameter("ink", Palette.INK)
@@ -178,6 +221,28 @@ func _art() -> Control:
 	art_host.add_child(night_photo)
 	art_host.add_child(day_photo)
 	art_host.add_child(light_tint)
+	pan_layer = Control.new()
+	pan_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pan_night = _scene_rect()
+	pan_night.stretch_mode = TextureRect.STRETCH_SCALE
+	pan_day = _scene_rect()
+	pan_day.stretch_mode = TextureRect.STRETCH_SCALE
+	pan_tint = ColorRect.new()
+	pan_tint.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pan_tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pan_tint.color = Color(0, 0, 0, 0)
+	spot_layer = Control.new()
+	spot_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	spot_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pan_layer.add_child(pan_night)
+	pan_layer.add_child(pan_day)
+	pan_layer.add_child(pan_tint)
+	pan_layer.add_child(spot_layer)
+	art_host.add_child(pan_layer)
+	edge_layer = Control.new()
+	edge_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	edge_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art_host.add_child(edge_layer)
 	return art_host
 
 
@@ -196,6 +261,13 @@ func _fit_art() -> void:
 	var w := art_host.size.x
 	if w < 32.0:
 		return
+	if icon_mode:
+		art_host.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		if art_host.custom_minimum_size.y < 420.0:
+			art_host.custom_minimum_size = Vector2(0, 420)
+		_layout_panorama()
+		return
+	art_host.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	var h := w * 720.0 / 1280.0
 	if absf(art_host.custom_minimum_size.y - h) < 1.0:
 		return
@@ -416,12 +488,20 @@ func _show_art(here: Dictionary) -> void:
 		day_photo.texture = null
 		day_photo.visible = false
 		light_tint.visible = false
+		pan_night.texture = night_photo.texture
+		pan_day.texture = null
+		pan_day.visible = false
+		pan_tint.visible = false
 		return
 	night_photo.material = null
 	night_photo.texture = night
 	day_photo.texture = day
 	day_photo.visible = day != null
 	light_tint.visible = true
+	pan_night.texture = night
+	pan_day.texture = day
+	pan_day.visible = day != null
+	pan_tint.visible = true
 	apply_light()
 
 
@@ -431,22 +511,36 @@ func apply_light() -> void:
 	var light: Dictionary = World.daylight()
 	var amount := float(light.get("day", 0.0))
 	var has_day := day_photo.texture != null
-	day_photo.visible = has_day
+	day_photo.visible = has_day and not icon_mode
+	pan_day.visible = has_day and icon_mode
+	night_photo.visible = not icon_mode
+	pan_night.visible = icon_mode
+	light_tint.visible = not icon_mode
+	pan_tint.visible = icon_mode
 	if has_day:
 		day_photo.modulate = Color(1, 1, 1, amount)
+		pan_day.modulate = Color(1, 1, 1, amount)
 		night_photo.modulate = Color.WHITE
+		pan_night.modulate = Color.WHITE
 	else:
 		var lift := float(light.get("lift", 1.0))
 		night_photo.modulate = Color(lift, lift, lift, 1.0)
+		pan_night.modulate = Color(lift, lift, lift, 1.0)
 	var tint: Color = light.get("tint", Color(0, 0, 0, 0))
 	light_tint.color = tint
-	light_tint.visible = tint.a > 0.004
+	pan_tint.color = tint
+	light_tint.visible = (not icon_mode) and tint.a > 0.004
+	pan_tint.visible = icon_mode and tint.a > 0.004
 	if card_id != "":
 		night_photo.modulate = Color(night_photo.modulate.r * 0.45, night_photo.modulate.g * 0.45, night_photo.modulate.b * 0.45, night_photo.modulate.a)
+		pan_night.modulate = Color(pan_night.modulate.r * 0.45, pan_night.modulate.g * 0.45, pan_night.modulate.b * 0.45, pan_night.modulate.a)
 		if has_day:
 			day_photo.modulate = Color(0.45, 0.45, 0.45, day_photo.modulate.a)
+			pan_day.modulate = Color(0.45, 0.45, 0.45, pan_day.modulate.a)
 		light_tint.color = Color(0, 0, 0, maxf(light_tint.color.a, 0.35))
-		light_tint.visible = true
+		pan_tint.color = Color(0, 0, 0, maxf(pan_tint.color.a, 0.28))
+		light_tint.visible = not icon_mode
+		pan_tint.visible = icon_mode
 
 
 func _load_tex(path: String) -> Texture2D:
@@ -460,6 +554,11 @@ func _load_tex(path: String) -> Texture2D:
 
 func open_card(id: String) -> void:
 	card_id = id
+	if icon_mode:
+		World.mark_seen(id)
+		_sync_icon_mode()
+		apply_light()
+		return
 	if inspect_block != null and inspect_block.visible:
 		_fill_inspect()
 		apply_light()
@@ -775,6 +874,431 @@ func _sync_mitya() -> void:
 	mitya_text.text = World.mitya_line()
 	mitya_choices.visible = not peek
 	mitya_back.visible = peek
+
+
+func _pan_block() -> Control:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	var left := _plain_button("<", 36)
+	left.custom_minimum_size = Vector2(44, 36)
+	left.add_theme_font_size_override("font_size", 22)
+	left.pressed.connect(func() -> void: _nudge_pan(-0.28))
+	row.add_child(left)
+	var track_host := Control.new()
+	track_host.custom_minimum_size = Vector2(0, 18)
+	track_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	track_host.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pan_track = ColorRect.new()
+	pan_track.color = Color(0.33, 0.31, 0.29, 0.9)
+	pan_track.set_anchors_preset(Control.PRESET_HCENTER_WIDE)
+	pan_track.anchor_top = 0.5
+	pan_track.anchor_bottom = 0.5
+	pan_track.offset_top = -2
+	pan_track.offset_bottom = 2
+	pan_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	track_host.add_child(pan_track)
+	pan_thumb = ColorRect.new()
+	pan_thumb.color = Color("d3cfc5")
+	pan_thumb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	track_host.add_child(pan_thumb)
+	row.add_child(track_host)
+	var right := _plain_button(">", 36)
+	right.custom_minimum_size = Vector2(44, 36)
+	right.add_theme_font_size_override("font_size", 22)
+	right.pressed.connect(func() -> void: _nudge_pan(0.28))
+	row.add_child(right)
+	box.add_child(row)
+	pan_hint = _label("Смахните влево или вправо", 18, Palette.MUTED, body, HORIZONTAL_ALIGNMENT_CENTER)
+	box.add_child(pan_hint)
+	return box
+
+
+func _legend_block() -> Control:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 18)
+	for pair in [["eye", "Осмотреть"], ["hand", "Взять / потрогать"], ["door", "Перейти"]]:
+		var cell := HBoxContainer.new()
+		cell.add_theme_constant_override("separation", 6)
+		cell.alignment = BoxContainer.ALIGNMENT_CENTER
+		var icon := SpotIcon.new()
+		icon.kind = str(pair[0])
+		icon.glyph = 22.0
+		icon.opacity = 0.8
+		icon.custom_minimum_size = Vector2(28, 28)
+		cell.add_child(icon)
+		cell.add_child(_label(str(pair[1]), 18, Color("c0beb7"), body, HORIZONTAL_ALIGNMENT_LEFT))
+		row.add_child(cell)
+	return row
+
+
+func _build_popup() -> void:
+	popup_layer = Control.new()
+	popup_layer.visible = false
+	popup_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	popup_layer.mouse_filter = Control.MOUSE_FILTER_STOP
+	popup_layer.gui_input.connect(_on_popup_dismiss)
+	var dim := ColorRect.new()
+	dim.color = Color(0.02, 0.015, 0.012, 0.28)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	popup_layer.add_child(dim)
+	popup_panel = PanelContainer.new()
+	popup_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	popup_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	popup_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	popup_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.075, 0.067, 0.059, 0.96)
+	style.border_color = Color("854237")
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(8)
+	style.content_margin_left = 16
+	style.content_margin_right = 14
+	style.content_margin_top = 12
+	style.content_margin_bottom = 12
+	popup_panel.add_theme_stylebox_override("panel", style)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 8)
+	popup_title = _label("", 22, Palette.INK, display, HORIZONTAL_ALIGNMENT_LEFT)
+	popup_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	popup_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(popup_title)
+	var close := _plain_button("×", 36)
+	close.custom_minimum_size = Vector2(36, 36)
+	close.add_theme_font_size_override("font_size", 24)
+	close.pressed.connect(_close_popup)
+	head.add_child(close)
+	box.add_child(head)
+	popup_text = _label("", 20, Color("dcd3c4"), body, HORIZONTAL_ALIGNMENT_LEFT)
+	popup_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(popup_text)
+	popup_choices = VBoxContainer.new()
+	popup_choices.add_theme_constant_override("separation", 6)
+	box.add_child(popup_choices)
+	popup_panel.add_child(box)
+	popup_layer.add_child(popup_panel)
+	add_child(popup_layer)
+
+
+func _sync_icon_mode() -> void:
+	if pan_layer == null:
+		return
+	pan_layer.visible = icon_mode
+	edge_layer.visible = icon_mode
+	night_photo.visible = not icon_mode
+	day_photo.visible = not icon_mode and day_photo.texture != null
+	light_tint.visible = not icon_mode and light_tint.visible
+	if not icon_mode:
+		if popup_layer != null:
+			popup_layer.visible = false
+		return
+	_fit_art()
+	_fill_spots()
+	_sync_popup()
+	_sync_pan_bar()
+
+
+func _layout_panorama() -> void:
+	if pan_layer == null or art_host == null:
+		return
+	var host := art_host.size
+	if host.x < 32.0 or host.y < 32.0:
+		return
+	var tex: Texture2D = pan_night.texture if pan_night.texture != null else night_photo.texture
+	var aspect := 1280.0 / 720.0
+	if tex != null and tex.get_height() > 0:
+		aspect = float(tex.get_width()) / float(tex.get_height())
+	var img_h := host.y
+	var img_w := img_h * aspect
+	if img_w < host.x * 1.15:
+		img_w = host.x * 1.85
+		img_h = img_w / aspect
+	pan_layer.size = Vector2(img_w, img_h)
+	pan_max = maxf(0.0, img_w - host.x)
+	if pan_x < 0.0:
+		pan_x = pan_max * 0.38
+	pan_x = clampf(pan_x, 0.0, pan_max)
+	pan_layer.position = Vector2(-pan_x, (host.y - img_h) * 0.5)
+	pan_night.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pan_day.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_place_spots()
+	_place_edges()
+	_sync_pan_bar()
+	if card_id != "":
+		_place_popup()
+
+
+func _fill_spots() -> void:
+	if spot_layer == null:
+		return
+	for child in spot_layer.get_children():
+		child.queue_free()
+	for obj in World.inspect_objects():
+		var id := str(obj.get("id", ""))
+		var spot := World.object_spot(id)
+		if spot.is_empty():
+			continue
+		var marked := bool(obj.get("hot", false)) or not bool(obj.get("seen", false))
+		spot_layer.add_child(_spot_button(id, str(spot.get("icon", "eye")), marked and not bool(obj.get("done", false)), bool(obj.get("done", false)), false, ""))
+	for item in World.exits():
+		var to_id := str(item.get("to", ""))
+		var spot := World.exit_spot(to_id)
+		if spot.is_empty():
+			continue
+		spot_layer.add_child(_spot_button(to_id, "door", false, not bool(item.get("enabled", false)), true, str(item.get("label", ""))))
+	_place_spots()
+	_place_edges()
+
+
+func _spot_button(id: String, kind: String, hot: bool, dim: bool, is_exit: bool, label: String) -> Control:
+	var button := Button.new()
+	button.focus_mode = Control.FOCUS_NONE
+	button.text = ""
+	button.flat = true
+	button.custom_minimum_size = Vector2(48, 48)
+	button.size = Vector2(48, 48)
+	var empty := StyleBoxEmpty.new()
+	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+		button.add_theme_stylebox_override(state, empty)
+	var icon := SpotIcon.new()
+	icon.kind = kind
+	icon.hot = hot and not is_exit
+	icon.dim = dim
+	icon.set_anchors_preset(Control.PRESET_FULL_RECT)
+	button.add_child(icon)
+	button.set_meta("nx", 0.5)
+	button.set_meta("ny", 0.5)
+	button.set_meta("exit", is_exit)
+	button.set_meta("id", id)
+	button.set_meta("label", label)
+	var spot := World.exit_spot(id) if is_exit else World.object_spot(id)
+	button.set_meta("nx", float(spot.get("x", 0.5)))
+	button.set_meta("ny", float(spot.get("y", 0.5)))
+	if is_exit:
+		button.pressed.connect(func() -> void: moved.emit(id))
+	else:
+		button.pressed.connect(func() -> void:
+			if pan_moved:
+				return
+			card_id = id
+			World.mark_seen(id)
+			_fill_spots()
+			_sync_popup()
+			apply_light()
+		)
+	return button
+
+
+func _place_spots() -> void:
+	if spot_layer == null or pan_layer == null:
+		return
+	var img := pan_layer.size
+	for child in spot_layer.get_children():
+		if not (child is Control):
+			continue
+		var button := child as Control
+		var nx := float(button.get_meta("nx", 0.5))
+		var ny := float(button.get_meta("ny", 0.5))
+		button.position = Vector2(nx * img.x - 24.0, ny * img.y - 24.0)
+		button.size = Vector2(48, 48)
+
+
+func _place_edges() -> void:
+	if edge_layer == null:
+		return
+	for child in edge_layer.get_children():
+		child.queue_free()
+	if not icon_mode or pan_layer == null or art_host == null:
+		return
+	var host := art_host.size
+	for item in World.exits():
+		var to_id := str(item.get("to", ""))
+		var spot := World.exit_spot(to_id)
+		if spot.is_empty():
+			continue
+		var nx := float(spot.get("x", 0.5))
+		var screen_x := nx * pan_layer.size.x - pan_x
+		if screen_x >= -12.0 and screen_x <= host.x + 12.0:
+			continue
+		var side := -1 if screen_x < 28.0 else 1
+		edge_layer.add_child(_edge_tab(str(item.get("label", "")), to_id, side, bool(item.get("enabled", false))))
+
+
+func _edge_tab(label: String, to_id: String, side: int, enabled: bool) -> Control:
+	var button := Button.new()
+	button.focus_mode = Control.FOCUS_NONE
+	button.text = ""
+	button.disabled = not enabled
+	button.custom_minimum_size = Vector2(148, 48)
+	button.size = Vector2(148, 48)
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.06, 0.055, 0.05, 0.86)
+	style.border_color = Color(0.53, 0.51, 0.48, 0.7)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(8)
+	button.add_theme_stylebox_override("normal", style)
+	button.add_theme_stylebox_override("hover", style)
+	button.add_theme_stylebox_override("pressed", style)
+	button.add_theme_stylebox_override("disabled", style)
+	var row := HBoxContainer.new()
+	row.set_anchors_preset(Control.PRESET_FULL_RECT)
+	row.offset_left = 8
+	row.offset_right = -8
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 6)
+	var caption := "%s ◇ >" % label if side > 0 else "< ◇ %s" % label
+	var text := _label(caption, 18, Palette.INK if enabled else Palette.MUTED, display, HORIZONTAL_ALIGNMENT_CENTER)
+	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(text)
+	button.add_child(row)
+	var host_h := art_host.size.y
+	button.position = Vector2(0 if side < 0 else art_host.size.x - 148.0, host_h * 0.42)
+	if enabled:
+		button.pressed.connect(func() -> void: moved.emit(to_id))
+	return button
+
+
+func _sync_popup() -> void:
+	if popup_layer == null:
+		return
+	if not icon_mode or card_id == "":
+		popup_layer.visible = false
+		return
+	var picked: Dictionary = {}
+	for obj in World.inspect_objects():
+		if str(obj.get("id", "")) == card_id:
+			picked = obj
+			break
+	if picked.is_empty():
+		card_id = ""
+		popup_layer.visible = false
+		return
+	popup_title.text = str(picked.get("title", picked.get("label", "")))
+	popup_text.text = str(picked.get("text", ""))
+	for child in popup_choices.get_children():
+		child.queue_free()
+	var oid := card_id
+	for item in picked.get("choices", []):
+		if typeof(item) != TYPE_DICTIONARY:
+			continue
+		var cid := str(item.get("id", ""))
+		var pick := _plain_button(str(item.get("label", "")), 44)
+		pick.add_theme_font_size_override("font_size", 20)
+		pick.pressed.connect(func() -> void: chosen.emit(oid, cid))
+		popup_choices.add_child(pick)
+	popup_layer.visible = true
+	_place_popup()
+	call_deferred("_place_popup")
+
+
+func _place_popup() -> void:
+	if popup_panel == null or art_host == null:
+		return
+	var spot := World.object_spot(card_id)
+	var nx := float(spot.get("x", 0.5))
+	var ny := float(spot.get("y", 0.5))
+	var local := Vector2(nx * pan_layer.size.x - pan_x, ny * pan_layer.size.y + pan_layer.position.y)
+	var origin := art_host.get_global_rect().position - get_global_rect().position
+	var width := minf(420.0, size.x - 36.0)
+	popup_title.custom_minimum_size = Vector2(width - 78.0, 0)
+	popup_text.custom_minimum_size = Vector2(width - 36.0, 0)
+	popup_panel.custom_minimum_size = Vector2(width, 0)
+	popup_panel.size = Vector2(width, 0)
+	popup_panel.reset_size()
+	var height := clampf(popup_panel.get_combined_minimum_size().y, 96.0, 460.0)
+	popup_panel.size = Vector2(width, height)
+	var x := clampf(origin.x + local.x - width * 0.5, 16.0, size.x - width - 16.0)
+	var y := origin.y + local.y - height - 28.0
+	if y < origin.y + 8.0:
+		y = origin.y + local.y + 28.0
+	y = clampf(y, 16.0, size.y - height - 16.0)
+	popup_panel.position = Vector2(x, y)
+
+
+func _close_popup() -> void:
+	card_id = ""
+	if popup_layer != null:
+		popup_layer.visible = false
+	_fill_spots()
+	apply_light()
+
+
+func _on_popup_dismiss(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed:
+		_close_popup()
+	elif event is InputEventScreenTouch and event.pressed:
+		_close_popup()
+
+
+func _on_art_input(event: InputEvent) -> void:
+	if not icon_mode:
+		return
+	if event is InputEventMouseButton:
+		var mouse := event as InputEventMouseButton
+		if mouse.button_index != MOUSE_BUTTON_LEFT:
+			return
+		if mouse.pressed:
+			pan_drag = true
+			pan_moved = false
+			pan_last = mouse.position
+		else:
+			pan_drag = false
+	elif event is InputEventMouseMotion and pan_drag:
+		var motion := event as InputEventMouseMotion
+		_drag_pan(motion.position.x - pan_last.x)
+		pan_last = motion.position
+	elif event is InputEventScreenTouch:
+		var touch := event as InputEventScreenTouch
+		if touch.pressed:
+			pan_drag = true
+			pan_moved = false
+			pan_last = touch.position
+		else:
+			pan_drag = false
+	elif event is InputEventScreenDrag:
+		var drag := event as InputEventScreenDrag
+		_drag_pan(drag.relative.x)
+		pan_last = drag.position
+
+
+func _drag_pan(delta: float) -> void:
+	if absf(delta) < 0.4:
+		return
+	pan_moved = pan_moved or absf(delta) > 6.0
+	pan_x = clampf(pan_x - delta, 0.0, pan_max)
+	_layout_panorama()
+
+
+func _nudge_pan(part: float) -> void:
+	if pan_max <= 0.0:
+		return
+	pan_x = clampf(pan_x + pan_max * part, 0.0, pan_max)
+	_layout_panorama()
+
+
+func _sync_pan_bar() -> void:
+	if pan_thumb == null or pan_track == null:
+		return
+	var track_w := pan_track.size.x
+	if track_w < 8.0:
+		track_w = 280.0
+	var view := 1.0
+	if pan_layer != null and pan_layer.size.x > 1.0 and art_host != null:
+		view = clampf(art_host.size.x / pan_layer.size.x, 0.18, 1.0)
+	var thumb_w := maxf(36.0, track_w * view)
+	var travel := maxf(0.0, track_w - thumb_w)
+	var t := 0.0 if pan_max <= 0.0 else pan_x / pan_max
+	pan_thumb.position = Vector2(pan_track.position.x + travel * t, pan_track.position.y - 1.0)
+	pan_thumb.size = Vector2(thumb_w, 6.0)
+	if pan_hint != null:
+		pan_hint.visible = pan_max > 8.0
 
 
 func _label(text: String, size: int, color: Color, font: Font, align: HorizontalAlignment) -> Label:

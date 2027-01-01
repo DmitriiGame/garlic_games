@@ -191,6 +191,12 @@ func _initialize() -> void:
 			errors.append("нет осмотра в %s" % id)
 		if not world.playable(id):
 			errors.append("закрыта %s" % id)
+		for obj in world.inspect_objects():
+			if world.object_spot(str(obj.get("id", "")), id).is_empty():
+				errors.append("нет точки %s в %s" % [str(obj.get("id", "")), id])
+		for item in world.exits():
+			if world.exit_spot(str(item.get("to", "")), id).is_empty():
+				errors.append("нет выхода %s в %s" % [str(item.get("to", "")), id])
 	if errors.is_empty():
 		print("WORLD OK")
 		quit(0)

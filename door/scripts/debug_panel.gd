@@ -200,7 +200,7 @@ func _defaults() -> void:
 	World.set_cost("battle", 30)
 	World.set_cost("sleep", 240)
 	World.armed = false
-	World.inspect_grid = true
+	World.inspect_grid = false
 	World.follow_light()
 	idle = 0.24
 	interval_min = 2.80
@@ -713,7 +713,7 @@ func _load() -> void:
 	battle_on = bool(cfg.get_value(SECTION, "battle", battle_on))
 	battle_mul = _clampf(cfg, "battle_mul", battle_mul, 0.0, 2.0)
 	World.armed = bool(cfg.get_value(SECTION, "world_armed", World.armed))
-	World.inspect_grid = bool(cfg.get_value(SECTION, "inspect_grid", true))
+	World.inspect_grid = bool(cfg.get_value(SECTION, "inspect_grid", false))
 	World.light_follow = bool(cfg.get_value(SECTION, "light_follow", true))
 	World.light_minute = clampi(int(cfg.get_value(SECTION, "light_minute", World.clock_minute())), 0, 24 * 60 - 1)
 	_load_world_costs(cfg)

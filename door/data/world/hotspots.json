@@ -1,0 +1,105 @@
+{
+	"version": 1,
+	"rooms": {
+		"kitchen": {
+			"objects": {
+				"fridge": {"icon": "eye", "x": 0.333, "y": 0.68},
+				"pot": {"icon": "hand", "x": 0.50, "y": 0.62},
+				"sink": {"icon": "eye", "x": 0.70, "y": 0.52},
+				"window": {"icon": "eye", "x": 0.90, "y": 0.30},
+				"table": {"icon": "hand", "x": 0.54, "y": 0.80},
+				"cupboard": {"icon": "hand", "x": 0.52, "y": 0.28}
+			},
+			"exits": {
+				"corridor": {"x": 0.08, "y": 0.48},
+				"balcony": {"x": 0.90, "y": 0.46}
+			}
+		},
+		"hall": {
+			"objects": {
+				"sofa": {"icon": "hand", "x": 0.42, "y": 0.68},
+				"carpet": {"icon": "eye", "x": 0.46, "y": 0.90},
+				"clock": {"icon": "eye", "x": 0.50, "y": 0.38},
+				"window": {"icon": "eye", "x": 0.90, "y": 0.40},
+				"shelf": {"icon": "hand", "x": 0.36, "y": 0.34}
+			},
+			"exits": {
+				"corridor": {"x": 0.10, "y": 0.50}
+			}
+		},
+		"corridor": {
+			"objects": {
+				"meter": {"icon": "eye", "x": 0.50, "y": 0.40},
+				"coat": {"icon": "hand", "x": 0.24, "y": 0.48},
+				"runner": {"icon": "eye", "x": 0.50, "y": 0.80},
+				"doors": {"icon": "eye", "x": 0.50, "y": 0.58}
+			},
+			"exits": {
+				"entry": {"x": 0.08, "y": 0.48},
+				"hall": {"x": 0.38, "y": 0.48},
+				"kitchen": {"x": 0.62, "y": 0.46},
+				"bath": {"x": 0.90, "y": 0.48}
+			}
+		},
+		"entry": {
+			"objects": {
+				"door": {"icon": "eye", "x": 0.23, "y": 0.42},
+				"coats": {"icon": "hand", "x": 0.08, "y": 0.38},
+				"shoes": {"icon": "hand", "x": 0.12, "y": 0.84},
+				"drawer": {"icon": "hand", "x": 0.08, "y": 0.70},
+				"boards": {"icon": "eye", "x": 0.44, "y": 0.46}
+			},
+			"exits": {
+				"closet": {"x": 0.44, "y": 0.58},
+				"corridor": {"x": 0.78, "y": 0.48}
+			}
+		},
+		"bath": {
+			"objects": {
+				"tub": {"icon": "hand", "x": 0.18, "y": 0.68},
+				"mirror": {"icon": "eye", "x": 0.72, "y": 0.38},
+				"bsink": {"icon": "hand", "x": 0.72, "y": 0.62},
+				"towel": {"icon": "hand", "x": 0.86, "y": 0.52}
+			},
+			"exits": {
+				"corridor": {"x": 0.06, "y": 0.50},
+				"toilet": {"x": 0.50, "y": 0.48}
+			}
+		},
+		"toilet": {
+			"objects": {
+				"bowl": {"icon": "eye", "x": 0.51, "y": 0.70},
+				"tank": {"icon": "hand", "x": 0.51, "y": 0.52},
+				"vent": {"icon": "eye", "x": 0.88, "y": 0.14},
+				"paper": {"icon": "eye", "x": 0.36, "y": 0.54}
+			},
+			"exits": {
+				"bath": {"x": 0.14, "y": 0.48}
+			}
+		},
+		"balcony": {
+			"objects": {
+				"yard": {"icon": "eye", "x": 0.72, "y": 0.30},
+				"skis": {"icon": "hand", "x": 0.14, "y": 0.40},
+				"boxes": {"icon": "hand", "x": 0.08, "y": 0.62},
+				"bdoor": {"icon": "hand", "x": 0.32, "y": 0.40},
+				"chair": {"icon": "hand", "x": 0.23, "y": 0.70}
+			},
+			"exits": {
+				"kitchen": {"x": 0.32, "y": 0.52}
+			}
+		},
+		"closet": {
+			"objects": {
+				"cdoor": {"icon": "eye", "x": 0.50, "y": 0.38},
+				"jars": {"icon": "eye", "x": 0.88, "y": 0.28},
+				"bucket": {"icon": "hand", "x": 0.68, "y": 0.74},
+				"broom": {"icon": "hand", "x": 0.30, "y": 0.62},
+				"shelves": {"icon": "hand", "x": 0.12, "y": 0.36}
+			},
+			"exits": {
+				"entry": {"x": 0.50, "y": 0.58}
+			}
+		}
+	}
+}
